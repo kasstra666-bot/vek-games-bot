@@ -67,34 +67,35 @@ button{touch-action:manipulation}button:focus-visible{outline:2px solid #8cecf5;
 .character-equipment-key b{color:#80eff5}
 @media(max-width:370px){.character{min-height:300px}.character-svg{height:285px}}
 
-/* ART ATLAS: locations and expedition scenes */
+/* Individual high-resolution artwork files (uploaded to site/assets) */
 .region{position:relative;overflow:hidden;isolation:isolate;min-height:156px;padding-top:92px!important;text-align:left!important;background:#101a2c!important}
-.region:before{content:"";position:absolute;inset:0;z-index:-2;background-image:url("./vek-game-atlas.webp");background-size:400% 415%;background-repeat:no-repeat;opacity:.92;transition:transform .25s}
-.region:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#080d19 0%,#080d19d9 35%,#080d1960 75%,#080d1930)}
-.region:nth-child(1):before{background-position:0% 0%}
-.region:nth-child(2):before{background-position:33.333% 0%}
-.region:nth-child(3):before{background-position:66.666% 0%}
-.region:nth-child(4):before{background-position:100% 0%}
+.region:before{content:"";position:absolute;inset:0;z-index:0;background-size:cover;background-position:center;background-repeat:no-repeat;opacity:.96;transition:transform .25s}
+.region:nth-child(1):before{background-image:url("./assets/location-station.webp")}
+.region:nth-child(2):before{background-image:url("./assets/location-market.webp")}
+.region:nth-child(3):before{background-image:url("./assets/location-park.webp")}
+.region:nth-child(4):before{background-image:url("./assets/location-factory.webp")}
+.region:after{content:"";position:absolute;inset:35% 0 0;z-index:0;background:linear-gradient(transparent,#080d19f2)}
+.region>*{position:relative;z-index:1}
 .region .scene-icon{display:none}
-.region b,.region small{position:relative;z-index:1}
 .region b{font-size:14px;text-shadow:0 2px 8px #000}
 .region small{color:#e2e9f6}
 .region.selected{border-color:var(--cyan);box-shadow:0 0 0 2px #70e7f455,0 0 22px #70e7f433}
 .mission-card{position:relative;overflow:hidden;isolation:isolate}
-.atlas-mission{height:170px;margin:-2px -2px 14px;border-radius:14px;background-image:linear-gradient(0deg,#080d19aa,transparent 60%),url("./vek-game-atlas.webp");background-size:100% 100%,400% 415%;background-repeat:no-repeat}
-.atlas-mission.station{background-position:center,0% 0%}
-.atlas-mission.market{background-position:center,33.333% 0%}
-.atlas-mission.park{background-position:center,66.666% 0%}
-.atlas-mission.factory{background-position:center,100% 0%}
-.event-box{position:relative;overflow:hidden;background:linear-gradient(120deg,#111a2be8,#17152fe8),url("./vek-game-atlas.webp") center/cover!important}
-.event-box:before{content:"";display:block;height:116px;margin:-13px -13px 12px;background-image:url("./vek-game-atlas.webp");background-size:500% 415%;background-repeat:no-repeat;opacity:.9}
-.event-box:has(.r-common):before{background-position:0% 33.333%}
-.event-box:has(.r-uncommon):before{background-position:25% 33.333%}
-.event-box:has(.r-rare):before{background-position:50% 33.333%}
-.event-box:has(.r-epic):before{background-position:75% 33.333%}
-.event-box:has(.r-legendary):before{background-position:100% 33.333%}
-.character{background-image:linear-gradient(0deg,#10172944,#10172944),url("./vek-game-atlas.webp");background-size:cover;background-position:0% 33.333%}
-@media(max-width:390px){.region{min-height:140px;padding-top:78px!important}.atlas-mission{height:135px}.event-box:before{height:100px}}
+.atlas-mission{height:170px;margin:-2px -2px 14px;border-radius:14px;background-size:cover;background-position:center;background-repeat:no-repeat}
+.atlas-mission.station{background-image:linear-gradient(0deg,#080d19aa,transparent 60%),url("./assets/location-station.webp")}
+.atlas-mission.market{background-image:linear-gradient(0deg,#080d19aa,transparent 60%),url("./assets/location-market.webp")}
+.atlas-mission.park{background-image:linear-gradient(0deg,#080d19aa,transparent 60%),url("./assets/location-park.webp")}
+.atlas-mission.factory{background-image:linear-gradient(0deg,#080d19aa,transparent 60%),url("./assets/location-factory.webp")}
+.event-box{position:relative;overflow:hidden;background:linear-gradient(120deg,#111a2be8,#17152fe8)!important}
+.event-box:before{content:"";display:block;height:150px;margin:-13px -13px 12px;background-size:cover;background-position:center 42%;background-repeat:no-repeat;opacity:.98}
+.event-box:has(.r-common):before{background-image:url("./assets/event-1.webp")}
+.event-box:has(.r-uncommon):before{background-image:url("./assets/event-2.webp")}
+.event-box:has(.r-rare):before{background-image:url("./assets/event-3.webp")}
+.event-box:has(.r-epic):before{background-image:url("./assets/event-4.webp")}
+.event-box:has(.r-legendary):before{background-image:url("./assets/event-5.webp")}
+.character{background-image:none!important}
+@media(max-width:390px){.region{min-height:140px;padding-top:78px!important}.atlas-mission{height:135px}.event-box:before{height:128px}}
+
 
 </style></head>
 <body><main class="app">
