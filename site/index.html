@@ -169,6 +169,8 @@ body,.app,.panel,.mission-card,.event-box,.character{overflow-anchor:auto}
 .mission-detail{margin-top:13px;min-height:110px;overflow-anchor:none;scroll-margin:0}.mission-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:25px 18px;border:1px dashed #435a78;border-radius:16px;background:linear-gradient(140deg,#17263d,#111b2c)}.mission-empty>span{font-size:34px}.mission-empty b{font-size:14px}.mission-empty small{font-size:11px;color:#aebed2;max-width:270px;line-height:1.5}.mission-empty.compact{padding:19px}.active-mission{margin:0}.active-mission .event-box{margin-top:14px}.result-card{border-color:#4d8d8b;background:linear-gradient(145deg,#183b43,#17233b 70%)}.result-card h3{color:#8ff0d9}.result-card .action{width:100%;margin-top:12px}.result-card .event-choice{justify-content:center}
 .region{min-height:130px}.region.selected{border-color:#70e7f4;box-shadow:0 0 0 2px #70e7f455,0 0 20px #70e7f422}
 @media(max-width:390px){.location-card .atlas-mission{height:175px}.mission-option{min-height:78px;padding:9px}.mission-option-art{width:49px;height:49px;flex-basis:49px}}
+
+.loot-preview{display:block!important;margin-top:6px;color:#8ce8ce!important;font-size:10px!important;font-style:normal;font-weight:800;text-shadow:0 1px 4px #000}
 </style>
 /* Компактные характеристики экспедиции рядом с действиями */
 .compact-expedition-stats{margin:10px 0 0;padding:8px 10px;border-radius:12px;background:#111d30;border:1px solid #344b67}
@@ -252,7 +254,7 @@ function renderRegionMissions(){
  const r=regions[chosen],area=document.getElementById('missionArea');
  const locationImage='<div class="atlas-mission '+chosen+'"></div>';
  const locationMeta='<div class="location-overlay"><span class="eyebrow">ЛОКАЦИЯ ВЫБРАНА</span><h3>'+r.name+'</h3><p>'+r.label+' · СЛОЖНОСТЬ '+r.difficulty+'/4 · РИСК '+r.risk+'</p></div>';
- const tasks=r.tasks.map((t,i)=>'<button class="mission-option '+(selectedTaskIndex===i?'selected':'')+'" onclick="startMission('+i+')"><span class="mission-option-art" style="background-image:linear-gradient(145deg,#10243c66,#101729cc),url(\'./assets/location-'+chosen+'.webp\')">'+t[2]+'</span><span class="mission-option-copy"><small>ТОЧКА ИССЛЕДОВАНИЯ '+String(i+1).padStart(2,'0')+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em></span><span class="mission-option-arrow">›</span></button>').join('');
+ const tasks=r.tasks.map((t,i)=>'<button class="mission-option '+(selectedTaskIndex===i?'selected':'')+'" onclick="startMission('+i+')"><span class="mission-option-art" style="background-image:linear-gradient(145deg,#10243c66,#101729cc),url(\'./assets/location-'+chosen+'.webp\')">'+t[2]+'</span><span class="mission-option-copy"><small>ТОЧКА ИССЛЕДОВАНИЯ '+String(i+1).padStart(2,'0')+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">🎁 Добыча: '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+'</small></span><span class="mission-option-arrow">›</span></button>').join('');
  area.innerHTML='<div class="location-card">'+locationImage+locationMeta+'</div><div class="section mission-section-title"><h3>2. ВЫБЕРИ ЧТО ИССЛЕДОВАТЬ</h3><small>'+r.tasks.length+' точки интереса</small></div><div class="mission-options">'+tasks+'</div><div id="missionDetail" class="mission-detail">'+(activeRun?renderActiveMission():selectedTaskIndex!==null?'<div class="mission-empty compact"><span>📍</span><b>Исследование завершено</b><small>Выбери другую точку, чтобы отправиться дальше.</small></div>':'<div class="mission-empty compact"><span>👆</span><b>Выбери точку интереса</b><small>Нажми на любую карточку выше, чтобы увидеть событие и варианты действий.</small></div>')+'</div>';
 }
 function renderActiveMission(){
@@ -272,10 +274,10 @@ function startMission(index){
  activeRun={task:r.tasks[index],variant:index%3,event:rollEvent(chosen)};
  renderRegionMissions();
 }
+const taskLoot={station:[['cell',1],['circuit',1],['scrap',2],['medkit',1],['fabric',2]],market:[['fabric',2],['scrap',2],['circuit',1],['medkit',1],['cell',1]],park:[['herb',2],['water',2],['seed',1],['herb',3],['seed',2]],factory:[['scrap',3],['circuit',2],['cell',2],['alloy',1],['core',1]]};
 function resolveEvent(choice){
  if(!chosen||!activeRun)return;
  const r=regions[chosen],e=activeRun.event,ri=rarityInfo[e.rarity],m=ri.mult;
- const taskLoot={station:[['cell',1],['circuit',1],['scrap',2],['medkit',1],['fabric',2]],market:[['fabric',2],['scrap',2],['circuit',1],['medkit',1],['cell',1]],park:[['herb',2],['water',2],['seed',1],['herb',3],['seed',2]],factory:[['scrap',3],['circuit',2],['cell',2],['alloy',1],['core',1]]};
  const guaranteed=(taskLoot[chosen]||taskLoot.station)[selectedTaskIndex||0],guaranteedItem=guaranteed[0],guaranteedQty=guaranteed[1];
  state.inventory[guaranteedItem]=(state.inventory[guaranteedItem]||0)+guaranteedQty;
  let coins=Math.round((r.coins[0]+Math.random()*(r.coins[1]-r.coins[0]))*m),xp=Math.round((r.xp[0]+Math.random()*(r.xp[1]-r.xp[0]))*m),damage=Math.round(r.risk*(e.rarity==='legendary'?.75:e.rarity==='epic'?.5:e.rarity==='rare'?.35:.2)),drop=null;
