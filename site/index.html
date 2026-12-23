@@ -385,7 +385,9 @@ function chooseRegion(id){
  renderRegionMissions();
 }
 function startMission(index){
- if(!chosen||state.health<=0)return;
+ const area=document.getElementById('missionArea');
+ if(!chosen){if(area)area.innerHTML='<div class="mission-empty"><span>📍</span><b>Сначала выбери локацию</b><small>Нажми на одну из четырёх локаций выше.</small></div>';return}
+ if(state.health<=0){if(area){const note=area.querySelector('#missionDetail')||area;note.innerHTML='<div class="mission-empty"><span>❤️</span><b>Недостаточно здоровья для экспедиции</b><small>Восстанови здоровье предметом лечения, прежде чем отправляться.</small></div>'}return}
  const r=regions[chosen],enemies={station:[['Туннельный мародёр',38,7,8],['Бродячий дрон',32,8,10],['Сборщик металлолома',44,9,6]],market:[['Неоновый рейдер',48,10,8],['Охотник за головами',55,11,9],['Боевой дрон',42,12,11]],park:[['Одичавший мутант',62,12,7],['Заражённый охотник',58,13,10],['Панцирный зверь',72,14,5]],factory:[['Заводской ликвидатор',75,15,9],['Тяжёлый охранный робот',90,17,5],['Экспериментальный мутант',82,16,11]]};
  selectedTaskIndex=index;const scale=1+(state.level-1)*.025;
  if(Math.random()<.012){const b=bossCatalog[chosen],hp=Math.round((b.hp+regions[chosen].difficulty*10)*scale),attack=Math.round((b.attack+regions[chosen].difficulty)*scale);activeRun={task:r.tasks[index],variant:index%3,event:{rarity:'divine',title:'Пробуждение босса',place:regions[chosen].name,desc:'Из глубины локации выходит '+b.name+'. Победа гарантирует артефакт.',choices:[]},bossEvent:true,combat:{name:b.name,maxHp:hp,hp,attack,agility:5,rarity:'divine',artIndex:({station:3,market:7,park:11,factory:15})[chosen],energy:2,maxEnergy:6,turns:0,boss:true,pending:true,defending:false,defeated:false,lost:false,avoided:false}}}
