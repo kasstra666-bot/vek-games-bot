@@ -384,6 +384,79 @@ button:focus-visible{outline:2px solid #d8b16e;outline-offset:3px}
 @media(max-width:390px){#adventure .region{min-height:178px;padding:10px}#adventure .region-index{font-size:7px}#adventure .region>b{font-size:12px}#adventure .region .scene-icon{font-size:29px}#adventure .location-card .atlas-mission{height:185px}}
 @media(min-width:560px){#adventure>.region-grid{gap:12px}#adventure .region{min-height:220px;padding:15px}}
 
+
+/* Полная компоновка навигационной карты */
+# adventure-expedition-unused{display:none}
+#adventure.expedition-screen{padding-bottom:24px}
+#adventure .expedition-masthead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 14px;padding:17px;border:1px solid #53634c;border-radius:13px;background:linear-gradient(115deg,#202d24 0%,#17221c 55%,#18252a 100%);box-shadow:inset 0 1px #ffffff0b,0 10px 24px #0005}
+#adventure .expedition-masthead h2{margin:5px 0 6px;font-size:25px;line-height:1.05;letter-spacing:-.5px}
+#adventure .expedition-masthead p{margin:0;max-width:430px;color:#bdc8b8;font-size:11px;line-height:1.55}
+#adventure .expedition-radar{position:relative;flex:0 0 82px;width:82px;height:82px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid #8c9b6a;border-radius:50%;background:radial-gradient(circle,#43533b 0%,#1b2a20 55%,#111a16 57%);box-shadow:0 0 0 6px #a9b77b0c,0 0 24px #8eaa5533}
+#adventure .expedition-radar:before,#adventure .expedition-radar:after{content:"";position:absolute;background:#9bad7255}
+#adventure .expedition-radar:before{width:1px;height:100%}
+#adventure .expedition-radar:after{height:1px;width:100%}
+#adventure .expedition-radar i{position:absolute;width:9px;height:9px;border-radius:50%;background:#d7e89a;box-shadow:0 0 12px #d7e89a}
+#adventure .expedition-radar b{z-index:1;font-size:21px;color:#f0e8c8;text-shadow:0 2px 5px #000}
+#adventure .expedition-radar small{z-index:1;font-size:7px;letter-spacing:1px;color:#c5d39d}
+#adventure .expedition-status{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 1px 15px;padding:8px 10px;border:1px solid #354638;border-radius:6px;background:#111a14;color:#aab99c;font-size:8px;letter-spacing:.7px;font-weight:850}
+#adventure .expedition-status span{display:flex;align-items:center;gap:7px}
+#adventure .expedition-status span i{width:6px;height:6px;border-radius:50%;background:#9bc878;box-shadow:0 0 8px #9bc878}
+#adventure .expedition-status b{color:#d5c18a}
+#adventure .expedition-select-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 9px;padding:0 1px;border:0}
+#adventure .expedition-select-heading h3{margin:0;font-size:13px;letter-spacing:1px}
+#adventure .expedition-select-heading small{display:block;margin-top:3px;color:#aab5a3;font-size:9px}
+#adventure .expedition-step{font-size:9px;color:#bba878;letter-spacing:1px;font-weight:900}
+#adventure>.region-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px}
+#adventure .region{position:relative;display:flex;min-width:0;min-height:202px;flex-direction:column;align-items:flex-start;justify-content:flex-end;overflow:hidden;padding:11px;border:1px solid #59694f;border-radius:9px;background:#18221b;isolation:isolate;box-shadow:0 8px 18px #0005;text-align:left}
+#adventure .region:before{inset:0;z-index:-2;opacity:1;background-size:cover;background-position:center;transition:transform .35s,filter .2s}
+#adventure .region:after{inset:0;z-index:-1;background:linear-gradient(180deg,#0b110b0d 0%,#0b110b1c 35%,#0b110be8 100%)}
+#adventure .region[data-region="station"]:before{background-image:linear-gradient(135deg,#152a2b35,#101a20a8),url("./assets/location-station.webp")}
+#adventure .region[data-region="market"]:before{background-image:linear-gradient(135deg,#34204435,#101a20a8),url("./assets/location-market.webp")}
+#adventure .region[data-region="park"]:before{background-image:linear-gradient(135deg,#1d482b35,#101a20a8),url("./assets/location-park.webp")}
+#adventure .region[data-region="factory"]:before{background-image:linear-gradient(135deg,#5a351b35,#101a20a8),url("./assets/location-factory.webp")}
+#adventure .region:active{transform:scale(.985)}
+#adventure .region.selected{border:2px solid #e2c77f;box-shadow:0 0 0 2px #d8c17a35,0 10px 25px #0009}
+#adventure .region-index{position:absolute;top:9px;left:9px;padding:4px 6px;border:1px solid #c7cbb077;border-radius:3px;background:#101710c9;color:#e2d4aa;font-size:8px;letter-spacing:1px;font-weight:900}
+#adventure .region .scene-icon{margin:0 0 5px;font-size:27px;line-height:1;filter:drop-shadow(0 3px 5px #000)}
+#adventure .region>b{font-size:13px;line-height:1.2;color:#f0f0e5;text-shadow:0 2px 7px #000}
+#adventure .region>small{margin-top:4px;color:#c7d0c2;font-size:9px;line-height:1.3}
+#adventure .region-meta{display:flex;align-items:center;gap:5px;width:100%;margin-top:9px;padding-top:7px;border-top:1px solid #d6ddc344}
+#adventure .region-meta i{font-style:normal;color:#aeb9a5;font-size:7px;letter-spacing:.8px}
+#adventure .region-meta strong{color:#e3d09b;font-size:8px;letter-spacing:.4px}
+#adventure .region-meta em{margin-left:auto;color:#d9c68d;font-size:9px;font-style:normal;letter-spacing:2px}
+#adventure .region-enter{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:8px;color:#e1c783;font-size:8px;font-weight:900;letter-spacing:1px}
+#adventure .region-enter i{font-size:15px;font-style:normal}
+#adventure .mission-area{margin-top:12px}
+#adventure .mission-empty{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:18px;border:1px dashed #53634b;border-radius:10px;background:linear-gradient(120deg,#1d2a20,#111a15)}
+#adventure .mission-empty>span{display:grid;place-items:center;width:34px;height:34px;border:1px solid #71815c;border-radius:8px;color:#d6c58f;font-size:21px}
+#adventure .mission-empty>b{color:#e2e5d8;font-size:11px;letter-spacing:.7px}
+#adventure .mission-empty>small{color:#aeb9a7;font-size:10px;line-height:1.5}
+#adventure .location-card{position:relative;overflow:hidden;min-height:255px;margin-bottom:14px;border:1px solid #657451;border-radius:12px;background:#111a14;box-shadow:0 10px 25px #0007}
+#adventure .location-card .atlas-mission{height:255px;filter:saturate(.88) contrast(1.12);background-size:cover;background-position:center}
+#adventure .location-overlay{position:absolute;inset:auto 0 0;padding:48px 15px 14px;background:linear-gradient(0deg,#0c120df5 0%,#0c120dcc 55%,transparent 100%)}
+#adventure .location-overlay h3{margin:5px 0;font-size:23px;color:#f0eddf}
+#adventure .location-overlay p{margin:0;color:#d0d5c8;font-size:10px;letter-spacing:.4px}
+#adventure .location-overlay .back{margin-top:10px;padding:8px 11px;border-color:#7d895f;background:#283323;color:#e7d6a2;font-size:10px}
+#adventure .mission-section-title{display:flex;align-items:center;justify-content:space-between;margin:14px 0 9px;padding:0 1px 8px;border-bottom:1px solid #43503c}
+#adventure .mission-section-title h3{margin:0;font-size:12px;letter-spacing:.7px}
+#adventure .mission-section-title small{color:#bca978;font-size:9px}
+#adventure .mission-options{display:grid;grid-template-columns:1fr;gap:8px}
+#adventure .mission-option{display:grid;grid-template-columns:56px minmax(0,1fr) 14px;align-items:center;gap:10px;min-height:84px;padding:9px;border:1px solid #45523f;border-radius:9px;background:linear-gradient(105deg,#202a20,#141b16);text-align:left}
+#adventure .mission-option-art{display:grid;place-items:center;width:56px;height:56px;border:1px solid #647451;border-radius:7px;background-size:cover;background-position:center;font-size:25px}
+#adventure .mission-option-copy{display:flex;min-width:0;flex-direction:column;gap:3px}
+#adventure .mission-option-copy small{color:#c7b47e;font-size:8px;letter-spacing:.5px}
+#adventure .mission-option-copy b{color:#e8e9df;font-size:11px}
+#adventure .mission-option-copy em{color:#b8c0b2;font-size:9px;line-height:1.35;font-style:normal}
+#adventure .mission-option-copy .loot-preview{color:#a8c58f}
+#adventure .mission-option-arrow{color:#d2b878;font-size:20px}
+#adventure .mission-option.selected{border-color:#d5b36e;background:linear-gradient(105deg,#343b27,#19221a)}
+#adventure .mission-card,#adventure .active-mission{border-radius:10px;border-color:#485541;background:linear-gradient(145deg,#202a20,#121a15)}
+#adventure .expedition-log-head{display:flex;align-items:end;justify-content:space-between;margin:19px 0 8px;padding-top:13px;border-top:1px solid #344234}
+#adventure .expedition-log-head h2{margin:3px 0 0;font-size:17px}
+#adventure .expedition-log-head>span{color:#bba878;font-size:10px}
+#adventure .explore-log{font-size:10px;line-height:1.7;color:#b9c2b2}
+@media(max-width:370px){#adventure .expedition-masthead{padding:13px}#adventure .expedition-masthead h2{font-size:21px}#adventure .expedition-radar{flex-basis:66px;width:66px;height:66px}#adventure .region{min-height:184px;padding:9px}#adventure .region>b{font-size:12px}#adventure .region>small{font-size:8px}#adventure .region-meta{gap:3px}}
+@media(min-width:600px){#adventure>.region-grid{gap:13px}#adventure .region{min-height:235px;padding:15px}#adventure .region .scene-icon{font-size:34px}#adventure .region>b{font-size:15px}#adventure .mission-options{grid-template-columns:repeat(2,minmax(0,1fr))}#adventure .mission-option{min-height:100px}}
 </style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
@@ -404,16 +477,20 @@ button:focus-visible{outline:2px solid #d8b16e;outline-offset:3px}
 <div class="section"><h2>ЧТО ДЕЛАЕМ ДАЛЬШЕ?</h2><small>Основные разделы</small></div><div class="tiles">
 <button class="tile" onclick="show('adventure')"><span class="emoji">🗺️</span><b>Исследования</b><small>4 уникальных сектора</small></button><button class="tile" onclick="show('inventory')"><span class="emoji">🎒</span><b>Инвентарь</b><small>Собранные предметы</small></button><button class="tile" onclick="show('shop')"><span class="emoji">🛒</span><b>Магазин</b><small>Снаряжение и вещи</small></button><button class="tile" onclick="show('profile')"><span class="emoji">🧑‍🚀</span><b>Персонаж</b><small>Внешний вид и навыки</small></button><button class="tile" onclick="show('craft')"><span class="emoji">⚒️</span><b>Мастерская</b><small>Создавай снаряжение из найденных ресурсов</small></button>
 </div></section>
-<section id="adventure" class="panel"><button class="back" onclick="show('home')">← Назад</button><div class="eyebrow">ЭКСПЕДИЦИИ · СЕКТОР 07</div><h2>Исследование районов</h2><p class="page-intro">Сначала выбери район. Затем выбери конкретное место для исследования — локация останется на экране, пока ты изучаешь задания и забираешь награды.</p>
-<div class="section"><h3>1. ВЫБЕРИ ЛОКАЦИЮ</h3><small>Четыре района города</small></div>
+<section id="adventure" class="panel expedition-screen">
+<button class="back" onclick="show('home')">← Назад</button>
+<div class="expedition-masthead"><div><div class="eyebrow">VEK // НАВИГАЦИОННЫЙ ЦЕНТР</div><h2>Карта экспедиций</h2><p>Четыре сектора заброшенного города. Выбирай маршрут, оценивай угрозу и отправляйся за припасами.</p></div><div class="expedition-radar" aria-hidden="true"><i></i><b>07</b><small>СИГНАЛ</small></div></div>
+<div class="expedition-status"><span><i></i> СВЯЗЬ С СЕКТОРАМИ УСТАНОВЛЕНА</span><b>4 ЗОНЫ ДОСТУПНО</b></div>
+<div class="section expedition-select-heading"><div><h3>ВЫБЕРИ РАЙОН</h3><small>Сложность возрастает с каждым сектором</small></div><span class="expedition-step">01 / 04</span></div>
 <div class="region-grid">
-<button class="region" data-region="station" style="--scene:linear-gradient(145deg,#15516a,#1c244a 65%,#0d1427)" onclick="chooseRegion('station')"><span class="region-index">СЕКТОР 01 · ПОДЗЕМЬЕ</span><span class="scene-icon">🚇</span><b>Станция «Эхо»</b><small>Туннели · сигналы · ★☆☆☆</small><span class="region-enter">ИССЛЕДОВАТЬ <i>↗</i></span></button>
-<button class="region" data-region="market" style="--scene:linear-gradient(145deg,#4b365e,#182e4b 65%,#101729)" onclick="chooseRegion('market')"><span class="region-index">СЕКТОР 02 · ТОРГОВЛЯ</span><span class="scene-icon">🏙️</span><b>Неон-маркет</b><small>Рынок · тайники · ★★☆☆</small><span class="region-enter">ИССЛЕДОВАТЬ <i>↗</i></span></button>
-<button class="region" data-region="park" style="--scene:linear-gradient(145deg,#31513d,#1a3450 65%,#101729)" onclick="chooseRegion('park')"><span class="region-index">СЕКТОР 03 · ЗЕЛЁНАЯ ЗОНА</span><span class="scene-icon">🌿</span><b>Заросший парк</b><small>Руины · ресурсы · ★★★☆</small><span class="region-enter">ИССЛЕДОВАТЬ <i>↗</i></span></button>
-<button class="region" data-region="factory" style="--scene:linear-gradient(145deg,#65432d,#382b50 65%,#101729)" onclick="chooseRegion('factory')"><span class="region-index">СЕКТОР 04 · ПРОМЗОНА</span><span class="scene-icon">🏭</span><b>Старая фабрика</b><small>Механизмы · риск · ★★★★</small><span class="region-enter">ИССЛЕДОВАТЬ <i>↗</i></span></button>
+<button class="region" data-region="station" onclick="chooseRegion('station')"><span class="region-index">01 · ПОДЗЕМЬЕ</span><span class="scene-icon">🚇</span><b>Станция «Эхо»</b><small>Тоннели · заброшенные составы</small><span class="region-meta"><i>УГРОЗА</i><strong>НИЗКАЯ</strong><em>★☆☆☆</em></span><span class="region-enter">ОТКРЫТЬ СЕКТОР <i>↗</i></span></button>
+<button class="region" data-region="market" onclick="chooseRegion('market')"><span class="region-index">02 · ТОРГОВЛЯ</span><span class="scene-icon">🏙️</span><b>Неон-маркет</b><small>Тайники · торговые ряды</small><span class="region-meta"><i>УГРОЗА</i><strong>СРЕДНЯЯ</strong><em>★★☆☆</em></span><span class="region-enter">ОТКРЫТЬ СЕКТОР <i>↗</i></span></button>
+<button class="region" data-region="park" onclick="chooseRegion('park')"><span class="region-index">03 · ЗЕЛЁНАЯ ЗОНА</span><span class="scene-icon">🌿</span><b>Заросший парк</b><small>Мутанты · руины · ресурсы</small><span class="region-meta"><i>УГРОЗА</i><strong>ВЫСОКАЯ</strong><em>★★★☆</em></span><span class="region-enter">ОТКРЫТЬ СЕКТОР <i>↗</i></span></button>
+<button class="region" data-region="factory" onclick="chooseRegion('factory')"><span class="region-index">04 · ПРОМЗОНА</span><span class="scene-icon">🏭</span><b>Старая фабрика</b><small>Механизмы · опасные зоны</small><span class="region-meta"><i>УГРОЗА</i><strong>КРИТИЧЕСКАЯ</strong><em>★★★★</em></span><span class="region-enter">ОТКРЫТЬ СЕКТОР <i>↗</i></span></button>
 </div>
-<div id="missionArea" class="mission-area"><div class="mission-empty"><span>🧭</span><b>Район ещё не выбран</b><small>Выбери одну из четырёх локаций выше. Здесь появится её изображение и список доступных исследований.</small></div></div>
-<div class="section"><h2>ЖУРНАЛ ВЫЛАЗОК</h2><small id="runs">0 вылазок</small></div><div class="card explore-log" id="log">Пока пусто. Твоя первая экспедиция ещё впереди.</div></section>
+<div id="missionArea" class="mission-area"><div class="mission-empty"><span>⌖</span><b>ОЖИДАНИЕ ВЫБОРА МАРШРУТА</b><small>Выбери сектор на карте. Здесь появятся его обзор, уровень опасности и доступные точки исследования.</small></div></div>
+<div class="expedition-log-head"><div><div class="eyebrow">АРХИВ ОПЕРАЦИЙ</div><h2>Журнал вылазок</h2></div><span id="runs">0 вылазок</span></div><div class="card explore-log" id="log">Пока пусто. Твоя первая экспедиция ещё впереди.</div>
+</section>
 <section id="inventory" class="panel"><button class="back" onclick="show('home')">← Назад</button><div class="eyebrow">СНАРЯЖЕНИЕ · СКЛАД ВЫЖИВШЕГО</div><h2>Инвентарь</h2><p class="page-intro">Управляй комплектом, сравнивай характеристики и подбирай снаряжение для следующей вылазки.</p><div class="inventory-hero"><div><span class="eyebrow">АКТИВНЫЙ КОМПЛЕКТ</span><b>Экипировка оперативника</b><small>Шесть основных слотов снаряжения</small></div><span class="inventory-hero-mark">VEK<br>07</span></div><div class="character" id="inventoryAvatar"></div><div class="character-equipment-key" id="inventoryGearKey"></div><div class="inventory-section-title"><div><span class="eyebrow">ЗАЩИТА И СНАРЯЖЕНИЕ</span><h3>Надето на персонажа</h3></div><small>6 слотов</small></div><div id="equipmentSlots" class="gear-slots"></div><div id="gearCompare" class="notice">Сравнение характеристик появится при выборе предмета.</div><div class="inventory-section-title backpack-heading"><div><span class="eyebrow">СОДЕРЖИМОЕ СКЛАДА</span><h3>Рюкзак</h3></div><small>Предметы и материалы</small></div><div class="card" id="inventoryList"></div></section>
 <section id="shop" class="panel"><button class="back" onclick="show('home')">← Назад</button><h2>🛒 Торговый терминал</h2><p class="page-intro">Покупай экипировку и расходники или продавай найденные ресурсы. Создание предметов доступно только в мастерской.</p><div class="shop-tabs"><button class="shop-tab active" id="shopBuyTab" onclick="showShopTab('buy')">🛒 Покупка</button><button class="shop-tab" id="shopSellTab" onclick="showShopTab('sell')">💰 Продажа ресурсов</button></div><div id="shopBuyPanel"><div class="shop-banner"><div><span class="eyebrow">VEK // ТОРГОВАЯ СЕТЬ</span><h3>ПОСТАВКИ ЧЁРНОГО РЫНКА</h3><p>Ассортимент обновляется каждый час. Успей забрать нужные вещи до смены поставки.</p></div><div class="shop-banner-icon">🛒</div></div><div class="shop-rotation"><div><small>СЛЕДУЮЩАЯ ПОСТАВКА</small><b id="shopCountdown">--:--</b></div><div><small>ЛИМИТ ПОКУПКИ</small><b>2 шт. каждого товара / час</b></div></div><div class="shop-stock-heading"><h3>📦 ТЕКУЩИЙ АССОРТИМЕНТ</h3><small id="shopStockCount">12 товаров</small></div><div id="shopStock" class="shop-stock"></div><p class="notice" id="shopResult">Выбери товар. Лимит покупок обновится вместе с ассортиментом.</p></div><div id="shopSellPanel" style="display:none"><p class="muted">Выбери найденные ресурсы и продай их торговцу.</p><div class="card" id="resourceSales"></div><p class="notice" id="sellResult">Продажа ресурсов пополняет запас кредитов.</p></div></section>
 <section id="craft" class="panel"><button class="back" onclick="show('home')">← Назад</button><h2>⚒️ Мастерская</h2><p class="page-intro">Используй найденные материалы для создания снаряжения и полезных предметов. Весь крафт доступен только здесь, в мастерской.</p><div class="craft-banner"><div><span class="eyebrow">VEK // ПРОИЗВОДСТВО</span><h3>СОБЕРИ СНАРЯЖЕНИЕ САМ</h3><p>Каждая экспедиция может принести материалы для новых предметов.</p></div><div class="craft-banner-icon">⚒️</div></div><div class="section"><h3>📦 СКЛАД МАТЕРИАЛОВ</h3><small>Твои ресурсы</small></div><div id="craftResources" class="craft-resources"></div><div class="section"><h3>🧰 ЧЕРТЕЖИ</h3><small>Выбери предмет для создания</small></div><div id="craftRecipes" class="craft-recipes"></div><p id="craftResult" class="notice">Материалы можно найти во время экспедиций.</p></section>
