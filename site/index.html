@@ -172,7 +172,7 @@ body,.app,.panel,.mission-card,.event-box,.character{overflow-anchor:auto}
 @media(max-width:390px){.location-card .atlas-mission{height:175px}.mission-option{min-height:78px;padding:9px}.mission-option-art{width:49px;height:49px;flex-basis:49px}}
 
 .loot-preview{display:block!important;margin-top:6px;color:#8ce8ce!important;font-size:10px!important;font-style:normal;font-weight:800;text-shadow:0 1px 4px #000}
-.item-sprite{display:block;width:100%;height:100%;background-repeat:no-repeat;filter:drop-shadow(0 3px 5px #0008)}.gear-slot .item-sprite{width:34px;height:34px}.resource-icon .item-sprite,.recipe-icon .item-sprite{width:38px;height:38px}.loot-art .item-sprite{width:34px;height:34px}</style>
+.item-sprite{display:block;width:100%;height:100%;background-repeat:no-repeat;filter:drop-shadow(0 3px 5px #0008)}.gear-slot .item-sprite{width:34px;height:34px}.resource-icon .item-sprite,.recipe-icon .item-sprite{width:38px;height:38px}.loot-art .item-sprite{width:34px;height:34px}.combat-box{margin-top:12px;padding:14px;border:1px solid #a85d69;border-radius:16px;background:linear-gradient(145deg,#3a202b,#172033 75%);box-shadow:0 8px 22px #0004}.combat-enemy{text-align:center;padding:12px 8px}.combat-enemy-icon{font-size:58px;filter:drop-shadow(0 5px 8px #0008)}.combat-enemy h3{margin:5px 0 10px}.combat-hp{height:12px;background:#0b1220;border:1px solid #704653;border-radius:20px;overflow:hidden}.combat-hp i{display:block;height:100%;background:linear-gradient(90deg,#e84d62,#ff9b65);border-radius:20px}.combat-enemy small{display:block;color:#e4bdc6;margin-top:6px}.combat-vitals{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:11px;background:#111b2d;font-size:12px}.combat-hint{font-size:11px;color:#c3cee0}.combat-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.combat-actions .event-choice{margin:0;justify-content:center;align-items:center;text-align:center;font-weight:800}.combat-actions .retreat{grid-column:1/-1;border-color:#9b5963;color:#ffc0c8}.combat-win{border-color:#58b98c;background:linear-gradient(145deg,#193b35,#172033)}.combat-win .action{width:100%;margin-top:8px}</style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
 .compact-expedition-stats{margin:10px 0 0;padding:8px 10px;border-radius:12px;background:#111d30;border:1px solid #344b67}
@@ -270,6 +270,25 @@ function renderActiveMission(){
  const r=regions[chosen],t=activeRun.task,e=activeRun.event;
  return '<div class="mission-card active-mission"><div class="mission-head"><span class="eyebrow">АКТИВНОЕ ИССЛЕДОВАНИЕ</span><span class="difficulty">'+r.label+'</span></div><h3>'+t[2]+' '+t[0]+'</h3><p>'+t[1]+'</p><div class="reward">Награда: '+r.coins[0]+'–'+r.coins[1]+' ₡ · '+r.xp[0]+'–'+r.xp[1]+' XP · риск до '+r.risk+' HP</div><div class="event-box"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div><div id="expeditionStats" class="stats-strip compact-expedition-stats">'+compactStatsMarkup()+'</div></div>';
 }
+function renderActiveMission(){
+ if(!activeRun)return '';
+ const r=regions[chosen],t=activeRun.task,e=activeRun.event,f=activeRun.combat;let body='';
+ if(f&&!f.defeated&&!f.lost){const st=baseStats();body='<div class="combat-box"><div class="mission-head"><b>⚔️ ЗАСАДА! ПРОТИВНИК</b><span class="difficulty">БОЙ</span></div><div class="combat-enemy"><div class="combat-enemy-icon">'+(chosen==='factory'?'🤖':chosen==='park'?'🧟':chosen==='market'?'🥷':'👹')+'</div><h3>'+f.name+'</h3><div class="combat-hp"><i style="width:'+(100*f.hp/f.maxHp)+'%"></i></div><small>Здоровье противника: '+f.hp+' / '+f.maxHp+'</small></div><div class="combat-vitals"><span>❤️ Твоё здоровье: <b>'+state.health+'/'+maxHealth()+'</b></span><span>⚔️ Сила: <b>'+st.strength+'</b> · 🛡️ Защита: <b>'+st.defense+'</b> · ⚡ Ловкость: <b>'+st.agility+'</b></span></div><p class="combat-hint">Выбери действие. После твоего хода противник атакует.</p><div class="combat-actions"><button class="event-choice" onclick="combatAction(\'attack\')">⚔️ Обычная атака</button><button class="event-choice" onclick="combatAction(\'heavy\')">💥 Сильный удар</button><button class="event-choice" onclick="combatAction(\'defend\')">🛡️ Защищаться</button><button class="event-choice" onclick="combatAction(\'heal\')">🩹 Аптечка / бинт</button><button class="event-choice retreat" onclick="combatAction(\'flee\')">↩️ Отступить</button></div></div>'}
+ else if(f&&f.defeated){body='<div class="combat-box combat-win"><h3>🏆 Противник повержен!</h3><p>'+f.name+' больше не представляет угрозы. За победу начислено 12 XP и кредиты.</p><button class="action" onclick="continueAfterCombat()">Продолжить исследование →</button></div>'}
+ else if(f&&f.lost){body='<div class="combat-box"><h3>💀 Ты потерпел поражение</h3><p>Пришлось отступить. Награда за эту точку потеряна.</p><button class="action" onclick="clearMissionSelection()">Вернуться к карте</button></div>'}
+ else{body='<div class="event-box"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
+ return '<div class="mission-card active-mission"><div class="mission-head"><span class="eyebrow">АКТИВНОЕ ИССЛЕДОВАНИЕ</span><span class="difficulty">'+r.label+'</span></div><h3>'+t[2]+' '+t[0]+'</h3><p>'+t[1]+'</p><div class="reward">Награда: '+r.coins[0]+'–'+r.coins[1]+' ₡ · '+r.xp[0]+'–'+r.xp[1]+' XP · риск до '+r.risk+' HP</div>'+body+'<div id="expeditionStats" class="stats-strip compact-expedition-stats">'+compactStatsMarkup()+'</div></div>';
+}
+function combatAction(action){
+ if(!activeRun?.combat)return;const f=activeRun.combat,st=baseStats();if(f.defeated||f.lost)return;
+ if(action==='flee'){state.health=Math.max(1,state.health-Math.max(3,Math.round(f.attack*.7)));f.lost=true;state.log.unshift('Отступление от противника: '+f.name);state.log=state.log.slice(0,6);refresh();renderRegionMissions();return}
+ if(action==='heal'){const id=(state.inventory.medkit||0)>0?'medkit':(state.inventory.bandage||0)>0?'bandage':null;if(!id){const d=document.getElementById('missionDetail');if(d)d.insertAdjacentHTML('afterbegin','<p class="notice">Нет аптечки или бинтов.</p>');return}state.health=Math.min(maxHealth(),state.health+(id==='medkit'?35:20));state.inventory[id]--}
+ else if(action==='defend'){f.defending=true}
+ else{const heavy=action==='heavy';if(Math.random()<(heavy?.78:.94)){const damage=Math.max(2,Math.round(st.strength*(heavy?1.65:1)+Math.random()*4));f.hp=Math.max(0,f.hp-damage)}if(f.hp<=0){f.defeated=true;state.xp+=12;state.credits+=Math.round(5+f.maxHp*.08);while(state.xp>=100){state.xp-=100;state.level++;awardLevelPoints(state.level)}state.log.unshift('Победа над противником: '+f.name+' · +12 XP');state.log=state.log.slice(0,6);refresh();renderRegionMissions();return}}
+ if(!f.defeated){const dodge=Math.min(.35,st.agility*.012);if(Math.random()>dodge){const damage=Math.max(1,Math.round((f.attack-st.defense*.55)*(f.defending?.25:1)));state.health=Math.max(0,state.health-damage)}f.defending=false;if(state.health<=0){f.lost=true;state.health=1;state.log.unshift('Поражение в бою с '+f.name+'. Пришлось отступить.');state.log=state.log.slice(0,6)}}
+ refresh();renderRegionMissions();
+}
+function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;activeRun.combat=null;renderRegionMissions()}
 let selectedTaskIndex=null;
 function chooseRegion(id){
  chosen=id;activeRun=null;selectedTaskIndex=null;
@@ -277,9 +296,10 @@ function chooseRegion(id){
  renderRegionMissions();
 }
 function startMission(index){
- if(!chosen)return;
- const r=regions[chosen];selectedTaskIndex=index;
- activeRun={task:r.tasks[index],variant:index%3,event:rollEvent(chosen)};
+ if(!chosen||state.health<=0)return;
+ const r=regions[chosen],enemies={station:[['Туннельный мародёр',38,7,8],['Бродячий дрон',32,8,10],['Сборщик металлолома',44,9,6]],market:[['Неоновый рейдер',48,10,8],['Охотник за головами',55,11,9],['Боевой дрон',42,12,11]],park:[['Одичавший мутант',62,12,7],['Заражённый охотник',58,13,10],['Панцирный зверь',72,14,5]],factory:[['Заводской ликвидатор',75,15,9],['Тяжёлый охранный робот',90,17,5],['Экспериментальный мутант',82,16,11]]};
+ selectedTaskIndex=index;const danger={station:.22,market:.32,park:.4,factory:.5}[chosen]||.25,pool=enemies[chosen]||enemies.station,enemy=pool[Math.floor(Math.random()*pool.length)],fight=Math.random()<danger,scale=1+(state.level-1)*.08;
+ activeRun={task:r.tasks[index],variant:index%3,event:rollEvent(chosen),combat:fight?{name:enemy[0],maxHp:Math.round(enemy[1]*scale),hp:Math.round(enemy[1]*scale),attack:Math.round(enemy[2]*scale),agility:enemy[3],defending:false,defeated:false,lost:false}:null};
  renderRegionMissions();
 }
 const taskLoot={station:[['cell',1],['circuit',1],['scrap',2],['medkit',1],['fabric',2]],market:[['fabric',2],['scrap',2],['circuit',1],['medkit',1],['cell',1]],park:[['herb',2],['water',2],['seed',1],['herb',3],['seed',2]],factory:[['scrap',3],['circuit',2],['cell',2],['alloy',1],['core',1]]};
