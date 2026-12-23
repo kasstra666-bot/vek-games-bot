@@ -97,6 +97,25 @@ button{touch-action:manipulation}button:focus-visible{outline:2px solid #8cecf5;
 @media(max-width:390px){.region{min-height:140px;padding-top:78px!important}.atlas-mission{height:135px}.event-box:before{height:128px}}
 
 
+
+/* Удобная навигация и стабильная прокрутка */
+html{scroll-behavior:auto;scrollbar-gutter:stable}
+body{-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+.app{overflow-anchor:none}
+.panel{overflow-anchor:none}
+.top{position:relative;top:auto;backdrop-filter:none}
+.nav button{cursor:pointer;transition:background-color .16s,color .16s}
+.nav button.active{background:#20354a;color:#83eff7}
+.nav button:focus-visible,.tile:focus-visible,.region:focus-visible,.event-choice:focus-visible{outline:2px solid #83eff7;outline-offset:2px}
+.panel>h2{margin-top:5px}
+.panel>.back+h2{margin-top:0}
+.section{scroll-margin-top:12px}
+.mission-card,.event-box,.character,.atlas-mission{overflow-anchor:none;contain:layout paint}
+.character{contain:layout paint;flex-shrink:0}
+.character-svg{flex:none}
+.region,.tile,.class-card,.gear-slot,.stat{min-width:0}
+button{ -webkit-tap-highlight-color:transparent}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
@@ -156,7 +175,7 @@ function awardLevelPoints(newLevel){const amount=levelPointReward(newLevel);stat
 function renderSkillTree(){const points=document.getElementById('skillPoints'),tree=document.getElementById('skillTree');if(!points||!tree)return;points.textContent=state.skillPoints||0;tree.innerHTML=skillDefs.map(sk=>{const lv=state.skills[sk.id]||0,cost=skillCosts[sk.rarity],max=lv>=5,can=(state.skillPoints||0)>=cost&&!max;return '<div class="skill-card"><span class="skill-icon">'+sk.icon+'</span><div class="skill-info"><b>'+sk.name+' <span class="skill-rarity r-'+sk.rarity+'">'+skillRarityNames[sk.rarity]+'</span></b><small>'+sk.desc+' · Уровень '+lv+'/5 · Цена: '+cost+' очк.</small></div><button '+(can?'':'disabled')+' onclick="upgradeSkill(\''+sk.id+'\')">'+(max?'Макс.': 'Улучшить')+'</button></div>'}).join('')}
 function upgradeSkill(id){const sk=skillDefs.find(x=>x.id===id);if(!sk)return;const lv=state.skills[id]||0,cost=skillCosts[sk.rarity];if(lv>=5||state.skillPoints<cost)return;state.skillPoints-=cost;state.skills[id]=lv+1;refresh();renderSkillTree()}
 function save(){try{localStorage.setItem('vek-demo-save',JSON.stringify(state))}catch(e){}}
-function show(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));window.scrollTo(0,0)}
+let currentPage='home';const pageScroll={home:0,adventure:0,inventory:0,shop:0,profile:0};function show(id){if(!document.getElementById(id))return;pageScroll[currentPage]=window.scrollY;currentPage=id;document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav button').forEach(b=>{const active=b.dataset.page===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const target=Math.max(0,pageScroll[id]||0);requestAnimationFrame(()=>window.scrollTo({top:target,left:0,behavior:'instant'}))}
 function refresh(){document.getElementById('credits').textContent=state.credits;document.getElementById('xp').textContent=state.xp+'/100';document.getElementById('level').textContent=state.level;document.getElementById('profileLevel').textContent=state.level;document.getElementById('health').textContent=state.health+'/'+maxHealth();document.getElementById('xpbar').style.width=state.xp+'%';document.getElementById('progressText').textContent=state.xp+'%';document.getElementById('runs').textContent=state.runs+' вылазок';document.getElementById('log').innerHTML=state.log.length?state.log.map(x=>'• '+x).join('<br>'):'Пока пусто. Твоя первая экспедиция ещё впереди.';renderInventory();renderClass();renderSkillTree();save()}
 let activeRun=null;
 const regionEvents={
