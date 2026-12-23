@@ -367,11 +367,7 @@ function renderRegionMissions(){
  const tasks=showOptions?r.tasks.map((t,i)=>'<button class="mission-option" onclick="startMission('+i+')"><span class="mission-option-art" style="background-image:linear-gradient(145deg,#10243c66,#101729cc),url(\'./assets/location-'+chosen+'.webp\')">'+t[2]+'</span><span class="mission-option-copy"><small>ТОЧКА ИССЛЕДОВАНИЯ '+String(i+1).padStart(2,'0')+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">🎁 Добыча: '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+'</small></span><span class="mission-option-arrow">›</span></button>').join(''):'';
  area.innerHTML='<div class="location-card">'+locationImage+locationMeta+'</div>'+(showOptions?'<div class="section mission-section-title"><h3>2. ВЫБЕРИ ЧТО ИССЛЕДОВАТЬ</h3><small>'+r.tasks.length+' точки интереса</small></div><div class="mission-options">'+tasks+'</div>':'')+'<div id="missionDetail" class="mission-detail">'+(activeRun?renderActiveMission():'<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Можно выбрать следующую точку</h3><button class="action" onclick="clearMissionSelection()">Выбрать другое исследование</button></div>')+'</div>';
  if(!showOptions){const list=area.querySelector('.mission-options'),heading=area.querySelector('.mission-section-title');if(list)list.style.display='none';if(heading)heading.style.display='none'}
-}
-function renderActiveMission(){
- if(!activeRun)return '';
- const r=regions[chosen],t=activeRun.task,e=activeRun.event;
- return '<div class="mission-card active-mission"><div class="mission-head"><span class="eyebrow">АКТИВНОЕ ИССЛЕДОВАНИЕ</span><span class="difficulty">'+r.label+'</span></div><h3>'+t[2]+' '+t[0]+'</h3><p>'+t[1]+'</p><div class="reward">Награда: '+r.coins[0]+'–'+r.coins[1]+' ₡ · '+r.xp[0]+'–'+r.xp[1]+' XP · риск до '+r.risk+' HP</div><div class="event-box"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div><div id="expeditionStats" class="stats-strip compact-expedition-stats">'+compactStatsMarkup()+'</div></div>';
+ save();
 }
 function renderActiveMission(){
  if(!activeRun)return '';
