@@ -286,8 +286,8 @@ function resolveEvent(choice){
  let coins=Math.round((r.coins[0]+Math.random()*(r.coins[1]-r.coins[0]))*m),xp=Math.round((r.xp[0]+Math.random()*(r.xp[1]-r.xp[0]))*m),damage=Math.round(r.risk*(e.rarity==='legendary'?.75:e.rarity==='epic'?.5:e.rarity==='rare'?.35:.2)),drop=null;
  const safe=['careful','bypass','scan','stabilize'].includes(choice);
  if(safe){damage=Math.floor(damage*.35);coins=Math.round(coins*.85);xp=Math.round(xp*1.05)}else{coins=Math.round(coins*1.12);damage=Math.round(damage*1.25)}
- const chance={common:.4,uncommon:.55,rare:.72,epic:.9,legendary:1}[e.rarity];
- if(Math.random()<chance){const pool=e.rarity==='legendary'?['relic','core','circuit']:e.rarity==='epic'?['core','cell','circuit','scrap']:e.rarity==='rare'?['cell','scrap','fabric','circuit']:['cell','scrap','fabric'];drop=pool[Math.floor(Math.random()*pool.length)];state.inventory[drop]=(state.inventory[drop]||0)+1}
+ const chance={common:.35,uncommon:.55,rare:.78,epic:.94,legendary:1}[e.rarity];
+ if(Math.random()<chance){const pools=locationRarityLoot[chosen]||locationRarityLoot.station;const pool=pools[e.rarity]||pools.common;drop=pool[Math.floor(Math.random()*pool.length)];state.inventory[drop]=(state.inventory[drop]||0)+1}
  if(state.playerClass==='scout'&&Math.random()<.18)coins+=5;
  if(state.playerClass==='engineer'&&Math.random()<.25&&!drop){drop='scrap';state.inventory.scrap=(state.inventory.scrap||0)+1}
  state.credits+=coins;state.xp+=xp;state.health=Math.max(1,state.health-damage);state.runs++;
@@ -352,6 +352,50 @@ const craftRecipes=[
 ];
 const resourceInfo={scrap:{name:'Металлолом',icon:'⚙️',use:'Материал для крафта'},fabric:{name:'Плотная ткань',icon:'🧵',use:'Материал для изготовления экипировки и медицинских предметов'},cell:{name:'Энергоячейка',icon:'🔋',use:'Компонент для изготовления технологичного снаряжения'},circuit:{name:'Электронный модуль',icon:'🔌',use:'Материал для крафта'},core:{name:'Плазменное ядро',icon:'💠',use:'Редкий материал для крафта'},herb:{name:'Лечебные травы',icon:'🌿',use:'Восстанавливают 12 HP'},water:{name:'Чистая вода',icon:'💧',use:'Восстанавливает 8 HP'},seed:{name:'Редкие семена',icon:'🌱',use:'Ресурс для продажи'},alloy:{name:'Упрочнённый сплав',icon:'🧱',use:'Материал для крафта'}};
 const resourceSellPrices={scrap:4,fabric:3,cell:8,circuit:12,core:30,herb:2,water:1,seed:12,alloy:10,relic:50};
+
+/* Большая система локальных ресурсов: отдельные находки для каждой зоны и ранга экспедиции */
+const expandedResources={
+ subwayCopper:{name:'Медная обмотка',icon:'🧲',rarity:'common',desc:'Медные катушки из старых кабельных каналов.',price:5,zone:'Метро'},
+ transitToken:{name:'Жетон доступа',icon:'🎟️',rarity:'uncommon',desc:'Служебный жетон для старых транспортных систем.',price:9,zone:'Метро'},
+ signalCrystal:{name:'Кристалл сигнала',icon:'🔷',rarity:'rare',desc:'Кристалл, усиливающий радиосигналы.',price:22,zone:'Метро'},
+ phaseCoil:{name:'Фазовая катушка',icon:'🌀',rarity:'epic',desc:'Редкий компонент экспериментального оборудования.',price:42,zone:'Метро'},
+ echoRelic:{name:'Реликт «Эхо»',icon:'📡',rarity:'legendary',desc:'Уникальный передатчик, сохранивший неизвестный сигнал.',price:85,zone:'Метро'},
+ marketSpice:{name:'Пакет специй',icon:'🫙',rarity:'common',desc:'Уцелевшие товары из закрытых торговых рядов.',price:4,zone:'Маркет'},
+ synthFiber:{name:'Синтетическое волокно',icon:'🧶',rarity:'uncommon',desc:'Прочное волокно из складских материалов.',price:10,zone:'Маркет'},
+ holoChip:{name:'Голографический чип',icon:'💿',rarity:'rare',desc:'Модуль рекламных проекторов и торговых терминалов.',price:24,zone:'Маркет'},
+ blackPass:{name:'Чёрный пропуск',icon:'🪪',rarity:'epic',desc:'Поддельный пропуск к закрытым хранилищам.',price:46,zone:'Маркет'},
+ neonDiamond:{name:'Неоновый алмаз',icon:'💎',rarity:'legendary',desc:'Редкий синтетический камень с высокой энергопроводностью.',price:95,zone:'Маркет'},
+ wildMushroom:{name:'Светящийся гриб',icon:'🍄',rarity:'common',desc:'Гриб из тенистых участков парка.',price:4,zone:'Парк'},
+ resin:{name:'Живица',icon:'🟠',rarity:'uncommon',desc:'Застывшая смола древних деревьев.',price:9,zone:'Парк'},
+ bioSample:{name:'Биообразец',icon:'🧬',rarity:'rare',desc:'Образец необычного растения из теплицы.',price:23,zone:'Парк'},
+ moonPetal:{name:'Лунный лепесток',icon:'🌸',rarity:'epic',desc:'Редкий цветок, светящийся в темноте.',price:44,zone:'Парк'},
+ heartwood:{name:'Сердцевина древня',icon:'🌳',rarity:'legendary',desc:'Уникальная древесина с аномальной структурой.',price:90,zone:'Парк'},
+ steelBearing:{name:'Стальной подшипник',icon:'⚙️',rarity:'common',desc:'Износостойкий подшипник промышленного станка.',price:5,zone:'Фабрика'},
+ ceramicPlate:{name:'Керамическая пластина',icon:'🧱',rarity:'uncommon',desc:'Жаропрочная пластина из промышленного цеха.',price:11,zone:'Фабрика'},
+ servoMotor:{name:'Сервопривод',icon:'🔩',rarity:'rare',desc:'Точный привод для сложных механизмов.',price:26,zone:'Фабрика'},
+ reactorGlass:{name:'Реакторное стекло',icon:'🧪',rarity:'epic',desc:'Защитный материал из реакторного отсека.',price:49,zone:'Фабрика'},
+ singularityCore:{name:'Ядро сингулярности',icon:'🌌',rarity:'legendary',desc:'Чрезвычайно редкий источник энергии.',price:110,zone:'Фабрика'}
+};
+Object.entries(expandedResources).forEach(([id,r])=>{
+ itemInfo[id]={name:r.name,icon:r.icon,rarity:r.rarity,type:'Ресурс',desc:r.desc};
+ resourceInfo[id]={name:r.name,icon:r.icon,use:'Находка: '+r.zone+' · '+rarityInfo[r.rarity].name+' · можно продать'};
+ resourceSellPrices[id]=r.price;
+});
+const locationRarityLoot={
+ station:{
+ common:['subwayCopper','scrap','fabric'],uncommon:['transitToken','cell','circuit'],
+ rare:['signalCrystal','circuit','cell'],epic:['phaseCoil','core'],legendary:['echoRelic']},
+ market:{
+ common:['marketSpice','fabric','scrap'],uncommon:['synthFiber','seed','cell'],
+ rare:['holoChip','circuit','seed'],epic:['blackPass','core'],legendary:['neonDiamond']},
+ park:{
+ common:['wildMushroom','herb','water'],uncommon:['resin','seed','herb'],
+ rare:['bioSample','seed','water'],epic:['moonPetal','core'],legendary:['heartwood']},
+ factory:{
+ common:['steelBearing','scrap','alloy'],uncommon:['ceramicPlate','cell','alloy'],
+ rare:['servoMotor','circuit','alloy'],epic:['reactorGlass','core'],legendary:['singularityCore']}
+};
+
 function renderCraft(){
  const resources=document.getElementById('craftResources'),recipes=document.getElementById('craftRecipes');
  if(!resources||!recipes)return;
