@@ -325,8 +325,10 @@ function rollEvent(regionId){const n=Math.random(),rarity=n<.55?'common':n<.82?'
 function renderRegionMissions(){
  if(!chosen)return;
  const r=regions[chosen],area=document.getElementById('missionArea');
+ const regionGrid=document.querySelector('.region-grid');
+ if(regionGrid){regionGrid.style.display='none';if(regionGrid.previousElementSibling)regionGrid.previousElementSibling.style.display='none'}
  const locationImage='<div class="atlas-mission '+chosen+'"></div>';
- const locationMeta='<div class="location-overlay"><span class="eyebrow">ЛОКАЦИЯ ВЫБРАНА</span><h3>'+r.name+'</h3><p>'+r.label+' · СЛОЖНОСТЬ '+r.difficulty+'/4 · РИСК '+r.risk+'</p></div>';
+ const locationMeta='<div class="location-overlay"><span class="eyebrow">ЛОКАЦИЯ ВЫБРАНА</span><h3>'+r.name+'</h3><p>'+r.label+' · СЛОЖНОСТЬ '+r.difficulty+'/4 · РИСК '+r.risk+'</p><button class="back" style="margin-top:10px" onclick="toggleRegionSelection()">↔ Сменить локацию</button></div>';
  const showOptions=selectedTaskIndex===null&&!activeRun;
  const tasks=showOptions?r.tasks.map((t,i)=>'<button class="mission-option" onclick="startMission('+i+')"><span class="mission-option-art" style="background-image:linear-gradient(145deg,#10243c66,#101729cc),url(\'./assets/location-'+chosen+'.webp\')">'+t[2]+'</span><span class="mission-option-copy"><small>ТОЧКА ИССЛЕДОВАНИЯ '+String(i+1).padStart(2,'0')+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">🎁 Добыча: '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+'</small></span><span class="mission-option-arrow">›</span></button>').join(''):'';
  area.innerHTML='<div class="location-card">'+locationImage+locationMeta+'</div>'+(showOptions?'<div class="section mission-section-title"><h3>2. ВЫБЕРИ ЧТО ИССЛЕДОВАТЬ</h3><small>'+r.tasks.length+' точки интереса</small></div><div class="mission-options">'+tasks+'</div>':'')+'<div id="missionDetail" class="mission-detail">'+(activeRun?renderActiveMission():'<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Можно выбрать следующую точку</h3><button class="action" onclick="clearMissionSelection()">Выбрать другое исследование</button></div>')+'</div>';
@@ -393,8 +395,18 @@ function combatAction(action){
 
 function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;const bossWon=!!activeRun.combat.boss;activeRun.combat=null;if(bossWon)activeRun=null;renderRegionMissions()}
 let selectedTaskIndex=null;
+function toggleRegionSelection(){
+ const grid=document.querySelector('.region-grid');
+ const heading=grid?.previousElementSibling;
+ if(!grid)return;
+ const opening=grid.style.display==='none';
+ grid.style.display=opening?'grid':'none';
+ if(heading)heading.style.display=opening?'':'none';
+}
 function chooseRegion(id){
  chosen=id;activeRun=null;selectedTaskIndex=null;
+ const grid=document.querySelector('.region-grid');
+ if(grid){grid.style.display='none';if(grid.previousElementSibling)grid.previousElementSibling.style.display='none'}
  document.querySelectorAll('.region').forEach(x=>x.classList.toggle('selected',x.dataset.region===id));
  renderRegionMissions();
 }
