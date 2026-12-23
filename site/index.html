@@ -258,7 +258,7 @@ for(const [zone,loc] of Object.entries(gearLocations)){
     const id='gear_'+zone+'_'+slotKey+'_'+tier+'_'+(v+1);
     const mult=loc.factor*gearTierFactors[tier]*(1+v*.055);
     const bonus={};for(const [stat,value] of Object.entries(slot.base))bonus[stat]=gearRound(value*mult);
-    const model=loc.names[v]+' '+slot.forms[v]+' '+gearVariantNames[v];
+    const model=loc.names[v]+' комплект: '+slot.forms[v]+' '+gearVariantNames[v];
     const name=loc.theme+' '+model;
     const it={name,icon:slot.icon,rarity:tier,type:'Снаряжение',slot:slot.slot,zone,zoneName:loc.label,desc:'Экипировка локации «'+loc.label+'». '+gearTierNames[tier]+' уровень. '+(v===0?'Лёгкая модель для мобильности.':v===1?'Усиленная модель с дополнительными пластинами.':'Специализированная модель с улучшенной защитой и креплениями.'),bonus,gearArt:true,gearVariant:v,gearZone:zone};
     itemInfo[id]=it;gearCatalog.push({id,zone,tier,slot:slotKey,variant:v});
@@ -284,8 +284,10 @@ function gearIllustration(it,id){
  it.slot==='feet'?'<path d="M22 69H46L50 76H22ZM54 69H76L80 76H54Z" fill="'+accent+'"/><path d="M28 56H44M57 56H73" stroke="'+loc.color+'" stroke-width="4"/>':
  it.slot==='hands'?'<path d="M32 34L43 28L49 48L55 28L68 34L70 65H30Z" fill="#17263a" stroke="'+accent+'" stroke-width="2"/><path d="M39 40L43 58M50 39V60M61 40L57 58" stroke="'+loc.color+'" stroke-width="3"/>':
  '<path d="M35 25V70M65 25V70M35 42H65M35 60H65" stroke="'+accent+'" stroke-width="3"/><rect x="40" y="32" width="20" height="23" rx="5" fill="'+loc.color+'" opacity=".65"/>';
- const marks=Array.from({length:v+1},(_,n)=>'<circle cx="'+(37+n*13)+'" cy="88" r="3" fill="'+rarity+'"/>').join('');
- return '<span class="gear-art"><svg viewBox="0 0 100 100" role="img" aria-label="'+it.name+'"><defs><linearGradient id="g'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+loc.color+'" stop-opacity=".5"/><stop offset="1" stop-color="#101827"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="17" fill="url(#g'+id+')" stroke="'+rarity+'" stroke-width="3"/><path d="'+d+'" transform="translate(0 0)" fill="'+rarity+'" fill-opacity=".28" stroke="'+rarity+'" stroke-width="4" stroke-linejoin="round"/>'+deco+'<path d="M18 16L28 16M72 16H82" stroke="'+loc.color+'" stroke-width="2"/>'+marks+'</svg></span>';
+ const marks=Array.from({length:gearTiers.indexOf(it.rarity)+1},(_,n)=>'<circle cx="'+(24+n*13)+'" cy="88" r="3" fill="'+rarity+'"/>').join('');
+ const zoneDetail=it.gearZone==='station'?'<path d="M18 29H29V40H18ZM71 60H82V71H71Z" fill="none" stroke="'+loc.color+'" stroke-width="2"/><path d="M23 34H28M76 65H81" stroke="'+rarity+'" stroke-width="2"/>':it.gearZone==='market'?'<path d="M18 25V76M25 25V76M75 25V76M82 25V76" stroke="'+loc.color+'" stroke-width="2" opacity=".9"/><path d="M18 48H28M72 48H82" stroke="'+rarity+'" stroke-width="3"/>':it.gearZone==='park'?'<path d="M20 72Q35 58 27 35Q43 43 42 22M80 72Q65 58 73 35Q57 43 58 22" fill="none" stroke="'+loc.color+'" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="34" r="3" fill="'+rarity+'"/><circle cx="73" cy="34" r="3" fill="'+rarity+'"/>':'<circle cx="23" cy="29" r="5" fill="none" stroke="'+loc.color+'" stroke-width="2"/><circle cx="77" cy="29" r="5" fill="none" stroke="'+loc.color+'" stroke-width="2"/><path d="M18 29H28M72 29H82M18 72H28M72 72H82" stroke="'+rarity+'" stroke-width="3"/>';
+ const rarityCore=it.rarity==='legendary'?'<path d="M50 8L54 15L50 22L46 15Z" fill="'+rarity+'" stroke="#fff" stroke-width="1"/>':it.rarity==='epic'?'<path d="M50 9L55 16L50 23L45 16Z" fill="'+rarity+'"/>':it.rarity==='rare'?'<circle cx="50" cy="15" r="4" fill="'+rarity+'"/>':'';
+ return '<span class="gear-art"><svg viewBox="0 0 100 100" role="img" aria-label="'+it.name+'"><defs><linearGradient id="g'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+loc.color+'" stop-opacity=".5"/><stop offset="1" stop-color="#101827"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="17" fill="url(#g'+id+')" stroke="'+rarity+'" stroke-width="3"/><path d="'+d+'" transform="translate(0 0)" fill="'+rarity+'" fill-opacity=".28" stroke="'+rarity+'" stroke-width="4" stroke-linejoin="round"/>'+deco+zoneDetail+rarityCore+'<path d="M18 16L28 16M72 16H82" stroke="'+loc.color+'" stroke-width="2"/>'+marks+'</svg></span>';
 }
 
 let chosen=null;
