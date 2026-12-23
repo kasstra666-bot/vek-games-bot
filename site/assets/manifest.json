@@ -1,0 +1,247 @@
+{
+  "jacket": {
+    "file": "jacket.webp",
+    "row": 1,
+    "column": 1
+  },
+  "hood": {
+    "file": "hood.webp",
+    "row": 1,
+    "column": 2
+  },
+  "vest": {
+    "file": "vest.webp",
+    "row": 1,
+    "column": 3
+  },
+  "cargo_pants": {
+    "file": "cargo_pants.webp",
+    "row": 1,
+    "column": 4
+  },
+  "boots_courier": {
+    "file": "boots_courier.webp",
+    "row": 1,
+    "column": 5
+  },
+  "mechanic_gloves": {
+    "file": "mechanic_gloves.webp",
+    "row": 1,
+    "column": 6
+  },
+  "scavenger_backpack": {
+    "file": "scavenger_backpack.webp",
+    "row": 1,
+    "column": 7
+  },
+  "scout_helmet": {
+    "file": "scout_helmet.webp",
+    "row": 2,
+    "column": 1
+  },
+  "raider_armor": {
+    "file": "raider_armor.webp",
+    "row": 2,
+    "column": 2
+  },
+  "tactical_pants": {
+    "file": "tactical_pants.webp",
+    "row": 2,
+    "column": 3
+  },
+  "tracker_boots": {
+    "file": "tracker_boots.webp",
+    "row": 2,
+    "column": 4
+  },
+  "reinforced_gloves": {
+    "file": "reinforced_gloves.webp",
+    "row": 2,
+    "column": 5
+  },
+  "expedition_backpack": {
+    "file": "expedition_backpack.webp",
+    "row": 2,
+    "column": 6
+  },
+  "medkit": {
+    "file": "medkit.webp",
+    "row": 2,
+    "column": 7
+  },
+  "bandage": {
+    "file": "bandage.webp",
+    "row": 3,
+    "column": 1
+  },
+  "energy_cell": {
+    "file": "energy_cell.webp",
+    "row": 3,
+    "column": 2
+  },
+  "steel_gears": {
+    "file": "steel_gears.webp",
+    "row": 3,
+    "column": 3
+  },
+  "reactor_lantern": {
+    "file": "reactor_lantern.webp",
+    "row": 3,
+    "column": 4
+  },
+  "signal_crystal": {
+    "file": "signal_crystal.webp",
+    "row": 3,
+    "column": 5
+  },
+  "cloth": {
+    "file": "cloth.webp",
+    "row": 3,
+    "column": 6
+  },
+  "herb": {
+    "file": "herb.webp",
+    "row": 3,
+    "column": 7
+  },
+  "canteen": {
+    "file": "canteen.webp",
+    "row": 4,
+    "column": 1
+  },
+  "seed_pouch": {
+    "file": "seed_pouch.webp",
+    "row": 4,
+    "column": 2
+  },
+  "metal_ingots": {
+    "file": "metal_ingots.webp",
+    "row": 4,
+    "column": 3
+  },
+  "circuit_board": {
+    "file": "circuit_board.webp",
+    "row": 4,
+    "column": 4
+  },
+  "copper_spool": {
+    "file": "copper_spool.webp",
+    "row": 4,
+    "column": 5
+  },
+  "transit_token": {
+    "file": "transit_token.webp",
+    "row": 4,
+    "column": 6
+  },
+  "neon_crystal": {
+    "file": "neon_crystal.webp",
+    "row": 4,
+    "column": 7
+  },
+  "phase_coil": {
+    "file": "phase_coil.webp",
+    "row": 5,
+    "column": 1
+  },
+  "blue_relic": {
+    "file": "blue_relic.webp",
+    "row": 5,
+    "column": 2
+  },
+  "spice_pouch": {
+    "file": "spice_pouch.webp",
+    "row": 5,
+    "column": 3
+  },
+  "synthetic_fiber": {
+    "file": "synthetic_fiber.webp",
+    "row": 5,
+    "column": 4
+  },
+  "holo_chip": {
+    "file": "holo_chip.webp",
+    "row": 5,
+    "column": 5
+  },
+  "black_pass": {
+    "file": "black_pass.webp",
+    "row": 5,
+    "column": 6
+  },
+  "neon_diamond": {
+    "file": "neon_diamond.webp",
+    "row": 5,
+    "column": 7
+  },
+  "mutant_mushroom": {
+    "file": "mutant_mushroom.webp",
+    "row": 6,
+    "column": 1
+  },
+  "resin_lump": {
+    "file": "resin_lump.webp",
+    "row": 6,
+    "column": 2
+  },
+  "bio_sample": {
+    "file": "bio_sample.webp",
+    "row": 6,
+    "column": 3
+  },
+  "moon_petal": {
+    "file": "moon_petal.webp",
+    "row": 6,
+    "column": 4
+  },
+  "heartwood": {
+    "file": "heartwood.webp",
+    "row": 6,
+    "column": 5
+  },
+  "steel_bearing": {
+    "file": "steel_bearing.webp",
+    "row": 6,
+    "column": 6
+  },
+  "ceramic_plate": {
+    "file": "ceramic_plate.webp",
+    "row": 6,
+    "column": 7
+  },
+  "servo_motor": {
+    "file": "servo_motor.webp",
+    "row": 7,
+    "column": 1
+  },
+  "reactor_glass": {
+    "file": "reactor_glass.webp",
+    "row": 7,
+    "column": 2
+  },
+  "singularity_core": {
+    "file": "singularity_core.webp",
+    "row": 7,
+    "column": 3
+  },
+  "radio": {
+    "file": "radio.webp",
+    "row": 7,
+    "column": 4
+  },
+  "scanner": {
+    "file": "scanner.webp",
+    "row": 7,
+    "column": 5
+  },
+  "flashlight": {
+    "file": "flashlight.webp",
+    "row": 7,
+    "column": 6
+  },
+  "toolkit": {
+    "file": "toolkit.webp",
+    "row": 7,
+    "column": 7
+  }
+}
