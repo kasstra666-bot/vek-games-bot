@@ -303,7 +303,7 @@ function combatAction(action){
  refresh();renderRegionMissions();
 }
 
-function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;activeRun.combat=null;renderRegionMissions()}
+function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;const bossWon=!!activeRun.combat.boss;activeRun.combat=null;if(bossWon)activeRun=null;renderRegionMissions()}
 let selectedTaskIndex=null;
 function chooseRegion(id){
  chosen=id;activeRun=null;selectedTaskIndex=null;
