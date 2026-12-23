@@ -458,6 +458,42 @@ button:focus-visible{outline:2px solid #d8b16e;outline-offset:3px}
 @media(max-width:370px){#adventure .expedition-masthead{padding:13px}#adventure .expedition-masthead h2{font-size:21px}#adventure .expedition-radar{flex-basis:66px;width:66px;height:66px}#adventure .region{min-height:184px;padding:9px}#adventure .region>b{font-size:12px}#adventure .region>small{font-size:8px}#adventure .region-meta{gap:3px}}
 @media(min-width:600px){#adventure>.region-grid{gap:13px}#adventure .region{min-height:235px;padding:15px}#adventure .region .scene-icon{font-size:34px}#adventure .region>b{font-size:15px}#adventure .mission-options{grid-template-columns:repeat(2,minmax(0,1fr))}#adventure .mission-option{min-height:100px}}
 
+/* Карта на главном экране: те же стили, что и у отдельной вкладки */
+#home .home-map-section{margin-top:14px}
+#home .worldmap-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;margin:12px 0;border:1px solid #43513d;border-radius:6px;background:#111a14;color:#aeb99e;font-size:8px;font-weight:900;letter-spacing:.8px}
+#home .worldmap-toolbar span{display:flex;align-items:center;gap:7px}
+#home .worldmap-toolbar span i{width:7px;height:7px;border-radius:50%;background:#9dc879;box-shadow:0 0 9px #9dc879}
+#home .worldmap-toolbar b{color:#d5c18a}
+#home .city-map-frame{overflow:hidden;border:1px solid #687653;border-radius:11px;background:#17231d;box-shadow:0 12px 28px #0008}
+#home .city-map-topline,#home .city-map-coordinates{display:flex;justify-content:space-between;gap:6px;padding:9px 10px;color:#aab798;font-size:7px;font-weight:900;letter-spacing:1px;background:#101812}
+#home .city-map-topline{border-bottom:1px solid #526044}
+#home .city-map-topline b{color:#d6c28c}
+#home .city-map{position:relative;width:100%;aspect-ratio:4/5;overflow:hidden;background:#26372d}
+#home .city-map-art{display:block;width:100%;height:100%}
+#home .map-sector{appearance:none;cursor:pointer;position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:35%;min-height:66px;padding:7px 5px;border:1px solid #a7b78b;border-radius:8px;background:#111b16e8;box-shadow:0 4px 15px #0009;color:#f0eddc;text-align:center;pointer-events:auto;transition:transform .15s,border-color .15s,box-shadow .15s}
+#home .map-sector small{font-size:6px;color:#bdcba7;letter-spacing:.7px}
+#home .map-sector b{font-size:9px;line-height:1.2}
+#home .map-sector em{font-size:8px;color:#e0c98a;font-style:normal;letter-spacing:2px}
+#home .map-sector:active{transform:scale(.96)}
+#home .map-sector:focus-visible{outline:2px solid #f0df9b;outline-offset:3px}
+#home .map-sector-ring{width:9px;height:9px;border:2px solid #e8d99c;border-radius:50%;box-shadow:0 0 0 5px #d9c88b2a,0 0 13px #e9d89b}
+#home .station-sector{top:8%;left:7%;border-color:#77b6b6}
+#home .market-sector{top:9%;right:6%;border-color:#bb91c7}
+#home .park-sector{bottom:12%;left:7%;border-color:#88b97e}
+#home .factory-sector{right:6%;bottom:11%;border-color:#c49a69}
+#home .map-central{position:absolute;left:50%;top:49%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;width:76px;height:76px;border:1px solid #d4c58e;border-radius:50%;background:#18231de8;box-shadow:0 0 0 8px #d5c58b18,0 0 30px #cbbd7a55;color:#e8dfb7}
+#home .map-central i{width:8px;height:8px;border-radius:50%;background:#e8d99c;box-shadow:0 0 12px #e8d99c}
+#home .map-central b{font-size:15px;letter-spacing:2px}
+#home .map-central small{font-size:6px;letter-spacing:1px}
+#home .city-map-coordinates{border-top:1px solid #526044;font-size:6px;color:#84947e}
+#home .map-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 1px}
+#home .map-legend span{display:flex;align-items:center;gap:6px;color:#b5c0ad;font-size:8px;font-weight:800;letter-spacing:.3px}
+#home .legend-dot{width:8px;height:8px;border-radius:50%}
+#home .legend-dot.safe{background:#82b9a0}#home .legend-dot.medium{background:#c7b66f}#home .legend-dot.danger{background:#d28b55}#home .legend-dot.extreme{background:#c76c62}
+#home .map-route-note{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #47563e;border-radius:8px;background:linear-gradient(110deg,#202c20,#141c16)}
+#home .map-route-note b{font-size:9px;color:#dfc88d;letter-spacing:.7px}
+#home .map-route-note small{font-size:10px;line-height:1.45;color:#b5c0ad}
+@media(max-width:370px){#home .map-sector{width:37%;min-height:59px;padding:5px 3px}#home .map-sector b{font-size:8px}#home .map-sector small{font-size:5px}#home .map-central{width:64px;height:64px}}
 /* Самостоятельная вкладка интерактивной карты города */
 #worldmap.world-map-screen{padding-bottom:25px}
 #worldmap .worldmap-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;margin:12px 0;border:1px solid #43513d;border-radius:6px;background:#111a14;color:#aeb99e;font-size:8px;font-weight:900;letter-spacing:.8px}
