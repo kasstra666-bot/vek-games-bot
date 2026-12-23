@@ -180,7 +180,7 @@ body,.app,.panel,.mission-card,.event-box,.character{overflow-anchor:auto}
 </main><nav class="nav" aria-label="Основная навигация"><button class="active" data-page="home" onclick="show('home')"><strong>⌂</strong>Главная</button><button data-page="adventure" onclick="show('adventure')"><strong>🗺</strong>Карта</button><button data-page="inventory" onclick="show('inventory')"><strong>🎒</strong>Снаряжение</button><button data-page="shop" onclick="show('shop')"><strong>🛒</strong>Магазин</button><button data-page="craft" onclick="show('craft')"><strong>⚒️</strong>Крафт</button><button data-page="profile" onclick="show('profile')"><strong>☻</strong>Герой</button></nav>
 <script>
 const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();const u=tg.initDataUnsafe?.user;if(u?.first_name)document.getElementById('playerName').textContent=u.first_name}
-const defaults={credits:100,xp:0,level:1,health:100,playerClass:'scout',classChangedAt:null,skillPoints:0,skills:{},inventory:{jacket:1,medkit:1,cell:2},equipment:{head:null,body:null,legs:null,feet:null,hands:null,back:null},runs:0,log:[]};
+const defaults={credits:100,xp:0,level:1,health:100,playerClass:'scout',classChangedAt:null,skillPoints:0,skills:{},inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{head:null,body:null,legs:null,feet:null,hands:null,back:null},runs:0,log:[]};
 let state;try{state={...defaults,...JSON.parse(localStorage.getItem('vek-demo-save')||'{}')};state.inventory={...defaults.inventory,...state.inventory};state.equipment={...defaults.equipment,...state.equipment};state.skills={...defaults.skills,...state.skills};state.skillPoints=Number(state.skillPoints)||0}catch(e){state={...defaults}}
 const regions={
 station:{name:'Станция «Эхо»',difficulty:1,label:'ЛЁГКАЯ',risk:3,coins:[12,22],xp:[16,25],tasks:[['Проверить заброшенный поезд','В старом составе остались закрытые багажные отсеки. Осмотри вагоны и проверь, нет ли внутри припасов.','🚇'],['Восстановить питание платформы','У сломанной панели мигает аварийный индикатор. Найди энергоячейку и запусти освещение платформы.','⚡'],['Проследить сигнал из тоннеля','Из глубины тоннеля доносится повторяющийся радиосигнал. Определи его источник и не потеряй путь назад.','📡'],['Открыть служебный шкаф','За стойкой дежурного найден запертый шкаф с инструментами и картами метро.','🧰'],['Осмотреть затопленный переход','Вода скрывает часть старых путей. Проверь проход и забери уцелевшие припасы.','💧']]},
@@ -253,6 +253,34 @@ function renderCharacter(){
  if(key){const slots=[['head','🪖'],['body','🦺'],['legs','👖'],['feet','🥾'],['hands','🧤'],['back','🎒']];key.innerHTML=slots.map(([slot,icon])=>'<span>'+icon+' <b>'+(eqName(slot))+'</b></span>').join('')}
 }
 function eqName(slot){const id=state.equipment?.[slot];return id&&itemInfo[id]?itemInfo[id].name:'пусто'}
+
+const craftRecipes=[
+{id:'helmet',name:'Шлем дозорного',icon:'🪖',desc:'+3 защита',cost:{scrap:4,fabric:1,circuit:1}},
+{id:'chest',name:'Бронежилет рейдера',icon:'🦺',desc:'+6 защита · +5 здоровье',cost:{scrap:6,fabric:3,circuit:1}},
+{id:'pants',name:'Тактические штаны',icon:'👖',desc:'+2 защита · +1 ловкость',cost:{scrap:3,fabric:3}},
+{id:'boots',name:'Ботинки следопыта',icon:'🥾',desc:'+3 ловкость',cost:{scrap:3,fabric:2,cell:1}},
+{id:'gloves',name:'Усиленные перчатки',icon:'🧤',desc:'+5 защита',cost:{scrap:4,fabric:1}},
+{id:'backpack',name:'Экспедиционный рюкзак',icon:'🎒',desc:'+15 здоровье · +1 ловкость',cost:{scrap:5,fabric:4,circuit:2,cell:1}}
+];
+const resourceInfo={scrap:{name:'Металлолом',icon:'⚙️'},fabric:{name:'Плотная ткань',icon:'🧵'},cell:{name:'Энергоячейка',icon:'🔋'},circuit:{name:'Электронный модуль',icon:'🔌'},core:{name:'Плазменное ядро',icon:'💠'}};
+function renderCraft(){
+ const resources=document.getElementById('craftResources'),recipes=document.getElementById('craftRecipes');
+ if(!resources||!recipes)return;
+ resources.innerHTML=Object.entries(resourceInfo).map(([id,r])=>'<div class="craft-resource"><span class="resource-icon">'+r.icon+'</span><div><b>'+r.name+'</b><small>Материал</small></div><strong>×'+(state.inventory[id]||0)+'</strong></div>').join('');
+ recipes.innerHTML=craftRecipes.map(r=>{const it=itemInfo[r.id],owned=state.inventory[r.id]||0,can=Object.entries(r.cost).every(([id,n])=>(state.inventory[id]||0)>=n),costs=Object.entries(r.cost).map(([id,n])=>'<span class="recipe-cost '+((state.inventory[id]||0)<n?'missing':'')+'">'+(resourceInfo[id]?.icon||'📦')+' '+(resourceInfo[id]?.name||id)+': '+(state.inventory[id]||0)+'/'+n+'</span>').join('');return '<div class="recipe-card"><div class="recipe-head"><span class="recipe-icon">'+r.icon+'</span><div><b>'+r.name+'</b><small>'+r.desc+' · В рюкзаке: '+owned+'</small></div><span class="rarity '+rarityInfo[it.rarity].cls+'">'+rarityInfo[it.rarity].name+'</span></div><div class="recipe-costs">'+costs+'</div><button class="craft-btn" '+(can?'':'disabled')+' onclick="craftItem(\''+r.id+'\')">'+(can?'⚒️ Создать предмет':'Не хватает материалов')+'</button></div>'}).join('');
+}
+function craftItem(id){
+ const r=craftRecipes.find(x=>x.id===id);if(!r)return;
+ const missing=Object.entries(r.cost).filter(([key,n])=>(state.inventory[key]||0)<n);
+ const result=document.getElementById('craftResult');
+ if(missing.length){if(result)result.textContent='Не хватает материалов для создания предмета.';return}
+ Object.entries(r.cost).forEach(([key,n])=>state.inventory[key]-=n);
+ state.inventory[id]=(state.inventory[id]||0)+1;
+ if(result)result.textContent='Успешно создано: '+itemInfo[id].name+'. Предмет уже находится в инвентаре!';
+ state.log.unshift('Создано: '+itemInfo[id].name);state.log=state.log.slice(0,6);
+ refresh();show('craft');
+}
+
 function renderInventory(){const slots=[['head','ШЛЕМ'],['body','НАГРУДНИК'],['legs','ШТАНЫ'],['feet','БОТИНКИ'],['hands','ПЕРЧАТКИ'],['back','РЮКЗАК']];document.getElementById('equipmentSlots').innerHTML=slots.map(([slot,label])=>{const id=state.equipment[slot],it=id?itemInfo[id]:null,rr=it?rarityInfo[it.rarity]:null;return '<div class="gear-slot"><small>'+label+'</small><b>'+(it?it.icon+' '+it.name:'Пусто')+'</b>'+(it?'<span class="rarity '+rr.cls+'">'+rr.name+'</span><small>'+bonusText(it.bonus)+'</small><br><button class="equip-btn" onclick="unequip(\''+slot+'\')">Снять</button>':'<span class="muted">Слот свободен</span>')+'</div>'}).join('');renderCharacter();document.getElementById('inventoryList').innerHTML=Object.entries(state.inventory).filter(([k,v])=>v>0).map(([k,v])=>{const it=itemInfo[k]||{name:k,icon:'📦',rarity:'common',type:'Предмет'},rr=rarityInfo[it.rarity];return '<div class="item"><div class="item-art">'+it.icon+'</div><div class="item-info"><b>'+it.name+'</b><small>'+it.type+' · <span class="rarity '+rr.cls+'">'+rr.name+'</span></small><small>'+(it.desc||'')+'</small><small>'+bonusText(it.bonus)+'</small></div>'+(it.slot?'<div class="gear-actions"><button class="equip-btn" onclick="compareGear(\''+k+'\')">Сравнить</button><button class="equip-btn" onclick="equip(\''+k+'\')">Надеть</button></div>':'<b>×'+v+'</b>')+'</div>'}).join('')||'Рюкзак пуст.'}
 
 refresh();
