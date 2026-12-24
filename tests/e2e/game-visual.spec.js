@@ -136,7 +136,7 @@ test('inventory and workshop filters preserve all gameplay actions', async ({ pa
   await expect(page.locator('#craftRecipes')).toContainText('Капюшон дозорного');
   await page.locator('#craftSearch').fill('');
   await page.locator('#craftFilters button[data-filter="all"]').click();
-  await expect(page.locator('#craftRecipes .recipe-card').count()).resolves.toBeGreaterThan(0);
+  await expect(page.locator('#craftRecipes .recipe-card').first()).toBeVisible();
 
   expect(pageErrors, 'uncaught errors while filtering inventory and workshop').toEqual([]);
 });
