@@ -876,7 +876,7 @@ function combatAction(action){
  if(action==='flee'){state.health=Math.max(1,state.health-applyIncomingDamage(Math.max(3,Math.round(f.attack*.45))));f.lost=true;state.log.unshift('Отступление от противника: '+f.name);state.log=state.log.slice(0,6);refresh();renderRegionMissions();return}
  const costs={attack:1,heavy:3,power:3,quickstep:2,surge:2,defend:0,heal:2,artifact:3},cost=costs[action];if(cost===undefined)return;
  const equipped=getEquippedArtifact();
- if(action==='heal'&&!(state.inventory.medkit>0||state.inventory.bandage>0)){f.notice='Нет аптечки или бинтов.';renderRegionMissions();return}
+ if(action==='heal'&&!(state.inventory.medkit>0||state.inventory.bandage>0)){f.notice='Нет аптечки или бинтов.';renderRegionMissions();return}if(action==='heal'&&state.health>=maxHealth()){f.notice='Здоровье уже полностью восстановлено.';renderRegionMissions();return}
  if(action==='artifact'&&(!equipped||!['rare','epic','legendary'].includes(equipped.rarity))){f.notice='Надень редкий, эпический или легендарный артефакт.';renderRegionMissions();return}
  f.statusNotice='';f.energy=Number.isFinite(f.energy)?f.energy:2;f.maxEnergy=f.maxEnergy||6;
  if(f.energy<cost){f.notice='Недостаточно энергии: нужно '+cost+', сейчас '+f.energy+'. Следующий ход восстановит 2 очка.';renderRegionMissions();return}
