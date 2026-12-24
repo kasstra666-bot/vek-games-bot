@@ -1124,7 +1124,8 @@ const expandedResources={
 };
 Object.entries(expandedResources).forEach(([id,r])=>{
  itemInfo[id]={name:r.name,icon:r.icon,rarity:r.rarity,type:'Ресурс',desc:r.desc};
- resourceInfo[id]={name:r.name,icon:r.icon,use:'Находка: '+r.zone+' · '+rarityInfo[r.rarity].name+' · можно продать'};
+ const regionalCraftMaterials=new Set(['signalCrystal','phaseCoil','holoChip','blackPass','neonDiamond','synthFiber','bioSample','moonPetal','heartwood','resin','servoMotor','reactorGlass','singularityCore','ceramicPlate']);
+resourceInfo[id]={name:r.name,icon:r.icon,use:'Находка: '+r.zone+' · '+rarityInfo[r.rarity].name+' · '+(regionalCraftMaterials.has(id)?'компонент регионального чертежа':'можно продать')};
  resourceSellPrices[id]=r.price;
 });
 const locationRarityLoot={
