@@ -1323,7 +1323,7 @@ function combatAction(action){
  refresh();renderRegionMissions();
 }
 
-function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;const bossWon=!!activeRun.combat.boss,storyBoss=!!activeRun.storyBoss;activeRun.combat=null;if(bossWon){if(storyBoss)advanceStory(chosen,selectedTaskIndex);activeRun=null}if(storyBoss)refresh();renderRegionMissions()}
+function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;const bossWon=!!activeRun.combat.boss;activeRun.combat=null;if(bossWon){advanceStory(chosen,selectedTaskIndex);activeRun=null;refresh()}renderRegionMissions()}
 function continueAfterAvoid(){if(!activeRun?.combat?.avoided)return;activeRun.combat=null;renderRegionMissions()}
 let selectedTaskIndex=Number.isInteger(state.selectedTaskIndex)?state.selectedTaskIndex:null;
 function openRegionFromMap(id){if(!regions[id])return;show('adventure');chooseRegion(id,'map')}
