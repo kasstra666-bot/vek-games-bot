@@ -830,7 +830,7 @@ function addExperience(amount){state.xp+=amount;while(state.xp>=100){state.xp-=1
 function fleeCombat(){
  if(!activeRun||!activeRun.combat)return;
  const f=activeRun.combat;
- if(f.pending||f.boss||f.defeated||f.lost||f.avoided)return;
+ if(f.pending||f.defeated||f.lost||f.avoided)return;
  state.health=Math.max(1,state.health-applyIncomingDamage(Math.max(3,Math.round(f.attack*.45))));
  state.log.unshift('Сбежал из боя с '+f.name+'. Награда за эту точку не получена.');
  state.log=state.log.slice(0,6);
