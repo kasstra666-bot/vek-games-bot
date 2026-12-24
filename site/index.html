@@ -1351,7 +1351,7 @@ function resolveEvent(choice){
  damage=applyIncomingDamage(damage);
  if(state.playerClass==='scout'){if(Math.random()<.18)coins+=5;if(!drop&&Math.random()<.12){const scoutPool=(locationRarityLoot[chosen]?.[e.rarity]||locationRarityLoot[chosen]?.common||['scrap']);drop=scoutPool[Math.floor(Math.random()*scoutPool.length)];state.inventory[drop]=(state.inventory[drop]||0)+1}}
  if(state.playerClass==='engineer'&&Math.random()<.25&&!drop){drop='scrap';state.inventory.scrap=(state.inventory.scrap||0)+1}
- if(state.shelterStaff?.engineer&&Math.random()<.10+shelterStaffRank('engineer')*.05+(state.shelterStaffStories?.engineer?.completed ? .05 : 0)&&!drop){drop='scrap';state.inventory.scrap=(state.inventory.scrap||0)+1}
+ if(state.shelterStaff?.engineer&&Math.random()<.10+shelterStaffRank('engineer')*.05+(state.shelterStaffStories?.engineer?.choice==='salvage' ? .05 : 0)&&!drop){drop='scrap';state.inventory.scrap=(state.inventory.scrap||0)+1}
  if(chosen==='factory'&&state.shelterStaffStories?.engineer?.choice==='precision'&&Math.random()<.05){state.inventory.circuit=(state.inventory.circuit||0)+1;}
  state.credits+=coins;addExperience(xp);state.health=Math.max(1,state.health-damage);const regen=Math.min(maxHealth()-state.health,Math.floor(maxHealth()*talentBonus('regen')/100));if(regen>0)state.health+=regen;state.runs++;if(chosen==='factory')advanceShelterStaff('engineer');advanceShelterStaff('quartermaster');advanceShelterStaff('scout');advanceStory(chosen,selectedTaskIndex);
  const it=drop?itemInfo[drop]:null,gearIt=gearDrop?itemInfo[gearDrop]:null,guaranteedInfo=itemInfo[guaranteedItem];
