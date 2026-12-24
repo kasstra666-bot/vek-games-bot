@@ -156,3 +156,5 @@ test('combat HUD fixture stays readable and contained on mobile and desktop', as
   expect(sizes.document).toBeLessThanOrEqual(sizes.viewport + 1);
   expect(sizes.combat).toBeLessThanOrEqual(sizes.viewport + 1);
 });
+
+// CI trigger branch: this file is otherwise identical to the combat HUD PR test suite.
