@@ -1733,7 +1733,6 @@ refresh();
 if(!state.tutorialCompleted){const tutorialRoot=document.createElement('div');tutorialRoot.id='tutorialOverlay';tutorialRoot.className='tutorial-overlay';document.body.appendChild(tutorialRoot);renderTutorialOverlay()}
 if(chosen)renderRegionMissions();
 updateShopClock();setInterval(updateShopClock,1000);
-</script><script src="./world-system.js">
 function toggleMoreNav(force){
  const menu=document.getElementById('moreNav'),trigger=document.querySelector('.more-nav-trigger');
  if(!menu)return;
@@ -1743,5 +1742,6 @@ function toggleMoreNav(force){
 }
 document.addEventListener('keydown',event=>{if(event.key==='Escape')toggleMoreNav(false)});
 document.addEventListener('click',event=>{const menu=document.getElementById('moreNav'),trigger=document.querySelector('.more-nav-trigger');if(menu&&menu.classList.contains('open')&&!menu.contains(event.target)&&!trigger?.contains(event.target))toggleMoreNav(false)});
-</script>
+
+</script><script src="./world-system.js"></script>
 </body></html>
