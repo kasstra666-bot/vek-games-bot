@@ -109,3 +109,34 @@ test('visible local images load successfully', async ({ page }) => {
   );
   expect(brokenImages, 'broken images already requested by the page').toEqual([]);
 });
+
+test('inventory and workshop filters preserve all gameplay actions', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/');
+
+  await page.locator('.nav button[data-page="inventory"]').click();
+  await expect(page.locator('#inventoryToolbar')).toBeVisible();
+  await page.locator('#inventoryFilters button[data-filter="equipment"]').click();
+  await expect(page.locator('#inventoryFilters button[data-filter="equipment"]')).toHaveClass(/active/);
+  await page.locator('#inventorySearch').fill('no-such-item-vek');
+  await expect(page.locator('#inventoryList')).toContainText('По выбранной категории предметов нет');
+  await page.locator('#inventorySearch').fill('');
+  await page.locator('#inventoryFilters button[data-filter="all"]').click();
+  await expect(page.locator('#inventorySort')).toBeVisible();
+
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="craft"]').click();
+  await expect(page.locator('#craftFilters')).toBeVisible();
+  await page.locator('#craftFilters button[data-filter="equipment"]').click();
+  await expect(page.locator('#craftFilters button[data-filter="equipment"]')).toHaveClass(/active/);
+  await expect(page.locator('#craftRecipes .recipe-card').first()).toBeVisible();
+  await page.locator('#craftSearch').fill('Капюшон');
+  await expect(page.locator('#craftRecipes .recipe-card')).toHaveCount(1);
+  await expect(page.locator('#craftRecipes')).toContainText('Капюшон дозорного');
+  await page.locator('#craftSearch').fill('');
+  await page.locator('#craftFilters button[data-filter="all"]').click();
+  await expect(page.locator('#craftRecipes .recipe-card').first()).toBeVisible();
+
+  expect(pageErrors, 'uncaught errors while filtering inventory and workshop').toEqual([]);
+});
