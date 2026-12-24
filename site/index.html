@@ -741,6 +741,13 @@ function gearIllustration(it,id){
  return '<span class="gear-art"><svg viewBox="0 0 100 100" role="img" aria-label="'+it.name+'"><defs><linearGradient id="g'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+loc.color+'" stop-opacity=".5"/><stop offset="1" stop-color="#101827"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="17" fill="url(#g'+id+')" stroke="'+rarity+'" stroke-width="3"/><path d="'+d+'" transform="translate(0 0)" fill="'+rarity+'" fill-opacity=".28" stroke="'+rarity+'" stroke-width="4" stroke-linejoin="round"/>'+deco+zoneDetail+rarityCore+'<path d="M18 16L28 16M72 16H82" stroke="'+loc.color+'" stroke-width="2"/>'+marks+'</svg></span>';
 }
 
+const regionalCraftGear={
+ echo_visor:{name:'Визор «Эхо»',icon:'🪖',rarity:'epic',type:'Снаряжение',slot:'head',desc:'Шлем с фазовым фильтром, настроенным на сигналы станции «Эхо».',bonus:{defense:5,agility:2},gearArt:true,gearVariant:1,gearZone:'station'},
+ neon_carapace:{name:'Неоновый панцирь',icon:'🦺',rarity:'epic',type:'Снаряжение',slot:'body',desc:'Броня подпольных аукционов с усиленным каркасом и световыми пластинами.',bonus:{defense:8,health:8,strength:2},gearArt:true,gearVariant:2,gearZone:'market'},
+ bio_frame:{name:'Биокаркас прародителя',icon:'🎒',rarity:'epic',type:'Снаряжение',slot:'back',desc:'Живой каркас, укреплённый смолой и волокнами древнего сада.',bonus:{health:22,agility:4},gearArt:true,gearVariant:2,gearZone:'park'},
+ omega_grips:{name:'Экзоперчатки Ω',icon:'🧤',rarity:'legendary',type:'Снаряжение',slot:'hands',desc:'Промышленный экзокаркас с сервоприводами и реакторной защитой.',bonus:{defense:13,strength:5},gearArt:true,gearVariant:2,gearZone:'factory'}
+};
+Object.assign(itemInfo,regionalCraftGear);
 let chosen=state.chosenRegion&&regions[state.chosenRegion]?state.chosenRegion:null;
 const classes={scout:{name:'Разведчик',icon:'🛰️',strength:4,defense:3,agility:8,health:100,desc:'Ловкий исследователь: иногда находит дополнительные ресурсы и кредиты.'},soldier:{name:'Боец',icon:'🛡️',strength:8,defense:7,agility:3,health:120,desc:'Броня и выносливость снижают получаемый урон от атак и опасностей на 12%.'},engineer:{name:'Инженер',icon:'⚙️',strength:4,defense:5,agility:5,health:100,desc:'Техническая смекалка: шанс найти дополнительный металлолом, если другая добыча не выпала.'},medic:{name:'Медик',icon:'🧬',strength:3,defense:5,agility:4,health:115,desc:'Медицинская подготовка повышает эффективность лечения расходниками на 20%.'}};
 function classCooldownLeft(){return state.classChangedAt?Math.max(0,86400000-(Date.now()-state.classChangedAt)):0}
@@ -1046,6 +1053,10 @@ const craftRecipes=[
 {id:'boots',name:'Ботинки следопыта',icon:'🥾',desc:'+3 ловкость',cost:{scrap:3,fabric:2,cell:1}},
 {id:'gloves',name:'Усиленные перчатки',icon:'🧤',desc:'+5 защита',cost:{scrap:4,fabric:1}},
 {id:'backpack',name:'Экспедиционный рюкзак',icon:'🎒',desc:'+15 здоровье · +1 ловкость',cost:{scrap:5,fabric:4,circuit:2,cell:1}},
+{id:'echo_visor',name:'Визор «Эхо»',icon:'🪖',desc:'Эпический · +5 защита · +2 ловкость',cost:{signalCrystal:2,phaseCoil:1,circuit:2,scrap:5}},
+{id:'neon_carapace',name:'Неоновый панцирь',icon:'🦺',desc:'Эпический · +8 защита · +8 здоровье · +2 сила',cost:{holoChip:2,blackPass:1,neonDiamond:1,synthFiber:3}},
+{id:'bio_frame',name:'Биокаркас прародителя',icon:'🎒',desc:'Эпический · +22 здоровье · +4 ловкость',cost:{bioSample:2,moonPetal:1,heartwood:1,resin:3}},
+{id:'omega_grips',name:'Экзоперчатки Ω',icon:'🧤',desc:'Легендарный · +13 защита · +5 сила',cost:{servoMotor:2,reactorGlass:2,singularityCore:1,ceramicPlate:4}},
 {id:'medkit',name:'Аптечка',icon:'🩹',desc:'Восстанавливает 35 здоровья',cost:{fabric:2,herb:2,scrap:1}},
 {id:'bandage',name:'Полевой бинт',icon:'🩹',desc:'Восстанавливает 20 здоровья',cost:{fabric:1,herb:1}},
 ];
