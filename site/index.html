@@ -552,7 +552,47 @@ button:focus-visible{outline:2px solid #d8b16e;outline-offset:3px}
 .active-mission{margin-bottom:10px}
 .gear-actions .equip-btn{font-size:10px;padding:6px 8px}
 @media(max-width:360px){.compact-stat span{font-size:10px}}
-.combat-enemy-art{width:100%;height:190px;border-radius:14px;border:1px solid #52647d;background-color:#101a2b;background-image:url('./assets/enemy-sheet.webp');background-repeat:no-repeat;background-size:400% 400%;margin:8px 0 12px}.combat-energy{margin:10px 0;padding:10px;border:1px solid #3d6079;border-radius:12px;background:#102238}.combat-energy-head{display:flex;justify-content:space-between;font-weight:850}.combat-energy .bar{height:9px;margin-top:7px}.combat-cost{font-size:10px;color:#aebfd3}.combat-actions .event-choice:disabled{opacity:.35}.combat-note{padding:8px 10px;border-radius:9px;background:#26334c;color:#d8eaff;font-size:11px;margin:8px 0}.combat-box.fx-critical{animation:combatCritical .48s ease}.combat-box.fx-double{animation:combatDouble .58s ease}.combat-box.fx-hit{animation:combatHit .3s ease}.combat-box.fx-miss{animation:combatMiss .42s ease}.combat-box.fx-dodge{animation:combatDodge .55s ease}.combat-box.fx-enemy-special{animation:combatSpecial .62s ease}.combat-box.fx-artifact{animation:combatArtifact .55s ease}.combat-box.fx-win{animation:combatWin .8s ease}.combat-note.fx-critical{border:1px solid #ffbd62;background:linear-gradient(100deg,#633b25,#30263b);color:#ffe0a5}.combat-note.fx-double{border:1px solid #70e8dc;background:linear-gradient(100deg,#174c51,#25324a);color:#a8fff2}.combat-note.fx-dodge{border:1px solid #79d9ff;background:linear-gradient(100deg,#17405c,#25324a);color:#c5efff}.combat-note.fx-enemy-special{border:1px solid #ed7890;background:linear-gradient(100deg,#592538,#30243c);color:#ffc0ce}.combat-note.fx-win{border:1px solid #76e5ad}@keyframes combatCritical{0%{filter:brightness(1)}35%{filter:brightness(1.8) saturate(1.5);box-shadow:0 0 30px #ffb34c99}100%{filter:brightness(1)}}@keyframes combatDouble{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-5px);box-shadow:0 0 22px #69e9dc88}40%,80%{transform:translateX(5px)}}@keyframes combatHit{0%,100%{transform:translateX(0)}35%{transform:translateX(-3px)}70%{transform:translateX(3px)}}@keyframes combatMiss{0%,100%{opacity:1}45%{opacity:.55;transform:translateX(7px)}}@keyframes combatDodge{0%,100%{transform:translateX(0)}30%{transform:translateX(9px);filter:brightness(1.35)}65%{transform:translateX(-5px)}}@keyframes combatSpecial{0%,100%{filter:brightness(1)}35%{filter:brightness(1.55);box-shadow:0 0 28px #ed789099}70%{filter:brightness(1.12)}}@keyframes combatArtifact{0%,100%{filter:brightness(1)}45%{filter:brightness(1.7);box-shadow:0 0 28px #8a8cff99}}@keyframes combatWin{0%{transform:scale(.985);filter:brightness(1)}45%{transform:scale(1.012);filter:brightness(1.55);box-shadow:0 0 34px #68e8a899}100%{transform:scale(1);filter:brightness(1)}}.artifact-gear-slot{border-color:#9c75c8;background:linear-gradient(145deg,#2a2044,#121d30)}.artifact-active-note{color:#e0caff;font-size:10px;line-height:1.4}.rarity-gear-glow{filter:drop-shadow(0 0 7px currentColor)}</style>
+.combat-enemy-art{width:100%;height:190px;border-radius:14px;border:1px solid #52647d;background-color:#101a2b;background-image:url('./assets/enemy-sheet.webp');background-repeat:no-repeat;background-size:400% 400%;margin:8px 0 12px}.combat-energy{margin:10px 0;padding:10px;border:1px solid #3d6079;border-radius:12px;background:#102238}.combat-energy-head{display:flex;justify-content:space-between;font-weight:850}.combat-energy .bar{height:9px;margin-top:7px}.combat-cost{font-size:10px;color:#aebfd3}.combat-actions .event-choice:disabled{opacity:.35}.combat-note{padding:8px 10px;border-radius:9px;background:#26334c;color:#d8eaff;font-size:11px;margin:8px 0}.combat-box.fx-critical{animation:combatCritical .48s ease}.combat-box.fx-double{animation:combatDouble .58s ease}.combat-box.fx-hit{animation:combatHit .3s ease}.combat-box.fx-miss{animation:combatMiss .42s ease}.combat-box.fx-dodge{animation:combatDodge .55s ease}.combat-box.fx-enemy-special{animation:combatSpecial .62s ease}.combat-box.fx-artifact{animation:combatArtifact .55s ease}.combat-box.fx-win{animation:combatWin .8s ease}.combat-note.fx-critical{border:1px solid #ffbd62;background:linear-gradient(100deg,#633b25,#30263b);color:#ffe0a5}.combat-note.fx-double{border:1px solid #70e8dc;background:linear-gradient(100deg,#174c51,#25324a);color:#a8fff2}.combat-note.fx-dodge{border:1px solid #79d9ff;background:linear-gradient(100deg,#17405c,#25324a);color:#c5efff}.combat-note.fx-enemy-special{border:1px solid #ed7890;background:linear-gradient(100deg,#592538,#30243c);color:#ffc0ce}.combat-note.fx-win{border:1px solid #76e5ad}@keyframes combatCritical{0%{filter:brightness(1)}35%{filter:brightness(1.8) saturate(1.5);box-shadow:0 0 30px #ffb34c99}100%{filter:brightness(1)}}@keyframes combatDouble{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-5px);box-shadow:0 0 22px #69e9dc88}40%,80%{transform:translateX(5px)}}@keyframes combatHit{0%,100%{transform:translateX(0)}35%{transform:translateX(-3px)}70%{transform:translateX(3px)}}@keyframes combatMiss{0%,100%{opacity:1}45%{opacity:.55;transform:translateX(7px)}}@keyframes combatDodge{0%,100%{transform:translateX(0)}30%{transform:translateX(9px);filter:brightness(1.35)}65%{transform:translateX(-5px)}}@keyframes combatSpecial{0%,100%{filter:brightness(1)}35%{filter:brightness(1.55);box-shadow:0 0 28px #ed789099}70%{filter:brightness(1.12)}}@keyframes combatArtifact{0%,100%{filter:brightness(1)}45%{filter:brightness(1.7);box-shadow:0 0 28px #8a8cff99}}@keyframes combatWin{0%{transform:scale(.985);filter:brightness(1)}45%{transform:scale(1.012);filter:brightness(1.55);box-shadow:0 0 34px #68e8a899}100%{transform:scale(1);filter:brightness(1)}}.artifact-gear-slot{border-color:#9c75c8;background:linear-gradient(145deg,#2a2044,#121d30)}.artifact-active-note{color:#e0caff;font-size:10px;line-height:1.4}.rarity-gear-glow{filter:drop-shadow(0 0 7px currentColor)}
+/* Компактный боевой экран для телефонов */
+@media(max-width:600px){
+ .active-mission:has(.combat-box:not(.combat-win))>.mission-head,
+ .active-mission:has(.combat-box:not(.combat-win))>h3,
+ .active-mission:has(.combat-box:not(.combat-win))>p:not(.combat-hint),
+ .active-mission:has(.combat-box:not(.combat-win))>.reward,
+ .active-mission:has(.combat-box:not(.combat-win))>#expeditionStats{display:none!important}
+ .active-mission:has(.combat-box:not(.combat-win)){padding:8px;margin:0}
+ .active-mission:has(.combat-box:not(.combat-win)) .combat-box{margin:0;padding:9px;border-radius:12px}
+ .combat-box .mission-head{margin-bottom:2px}
+ .combat-enemy{padding:3px 4px 5px}
+ .combat-enemy-art{height:64px!important;width:64px!important;margin:0 auto 3px!important;background-size:400% 400%}
+ .combat-enemy-icon{font-size:38px}
+ .combat-enemy h3{font-size:15px;margin:1px 0 4px}
+ .combat-hp{height:8px}
+ .combat-enemy small{font-size:9px;margin-top:3px}
+ .combat-vitals{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;padding:6px 8px;font-size:10px}
+ .combat-tactics{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:5px 0}
+ .combat-tactics>div{padding:5px 3px;gap:1px;text-align:center;border-radius:7px}
+ .combat-tactics small{font-size:7px;letter-spacing:0;line-height:1.15}
+ .combat-tactics b{font-size:13px}
+ .combat-tactics em{font-size:7px;line-height:1.1}
+ .combat-round{font-size:8px;margin:2px 0 4px}
+ .combat-energy{margin:5px 0;padding:6px 8px;border-radius:8px}
+ .combat-energy-head{font-size:10px}
+ .combat-energy .bar{height:6px;margin-top:4px}
+ .combat-cost{font-size:8px}
+ .combat-hint{font-size:9px;margin:4px 0}
+ .combat-note{font-size:9px;padding:5px 7px;margin:4px 0}
+ .combat-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .combat-actions .event-choice{min-height:38px;padding:6px 4px;font-size:9px;line-height:1.2;border-radius:8px}
+ .combat-actions .retreat{grid-column:1/-1;min-height:30px}
+ .active-mission+.event-choice{margin-top:5px;padding:7px;font-size:10px}
+}
+@media(max-width:380px){
+ .combat-actions .event-choice{font-size:8px;padding:5px 2px}
+ .combat-vitals{font-size:9px}
+ .combat-tactics small{font-size:6px}
+}
+</style>
 </head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
