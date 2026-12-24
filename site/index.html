@@ -1158,7 +1158,7 @@ function combatAction(action){
  if(action==='avoid'){const damage=applyIncomingDamage(Math.max(2,Math.round(f.attack*.3)));state.health=Math.max(1,state.health-damage);f.avoided=true;f.avoidDamage=damage;state.log.unshift('Избежал встречи с '+f.name+'. Потеряно '+damage+' здоровья.');state.log=state.log.slice(0,6);refresh();renderRegionMissions();return}
  if(f.pending)return;
  if(action==='flee'){state.health=Math.max(1,state.health-applyIncomingDamage(Math.max(3,Math.round(f.attack*.45))));f.lost=true;state.log.unshift('Отступление от противника: '+f.name);state.log=state.log.slice(0,6);refresh();renderRegionMissions();return}
- const costs={attack:1,heavy:3,power:3,quickstep:2,surge:2,defend:0,heal:2,artifact:3},cost=costs[action];if(cost===undefined)return;
+ const costs={attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,artifact:3},cost=costs[action];if(cost===undefined)return;
  const equipped=getEquippedArtifact();
  if(action==='heal'&&!(state.inventory.medkit>0||state.inventory.bandage>0)){f.notice='Нет аптечки или бинтов.';renderRegionMissions();return}if(action==='heal'&&state.health>=maxHealth()){f.notice='Здоровье уже полностью восстановлено.';renderRegionMissions();return}
  if(action==='artifact'&&(!equipped||!['rare','epic','legendary'].includes(equipped.rarity))){f.notice='Надень редкий, эпический или легендарный артефакт.';renderRegionMissions();return}
