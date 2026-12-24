@@ -706,6 +706,12 @@ button:focus-visible{outline:2px solid #d8b16e;outline-offset:3px}
 .nav button{flex:0 0 49px;min-width:49px;min-height:49px;justify-content:center;gap:2px;scroll-snap-align:center;padding:3px 1px}
 .nav button strong{font-size:19px;line-height:1.1}
 .nav button{scroll-snap-align:center}
+/* Выбор района централизован на единственной городской карте */
+.expedition-map-gateway{display:flex;flex-direction:column;gap:12px;margin:14px 0 18px;padding:15px;border:1px solid #58664a;border-radius:10px;background:linear-gradient(145deg,#202b21,#131b16);box-shadow:0 8px 20px #0005}
+.expedition-map-gateway>div{display:flex;flex-direction:column;gap:6px}
+.expedition-map-gateway>div>b{font-size:13px;color:#e5e7d9}
+.expedition-map-gateway>div>small{font-size:10px;line-height:1.5;color:#b5c0ae}
+.expedition-map-gateway .action{width:100%;display:flex;justify-content:space-between;align-items:center}
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
@@ -756,13 +762,7 @@ button:focus-visible{outline:2px solid #d8b16e;outline-offset:3px}
 <button class="back" onclick="show('home')">← Назад</button>
 <div class="expedition-masthead"><div><div class="eyebrow">VEK // НАВИГАЦИОННЫЙ ЦЕНТР</div><h2>Карта экспедиций</h2><p>Четыре сектора заброшенного города. Выбирай маршрут, оценивай угрозу и отправляйся за припасами.</p></div><div class="expedition-radar" aria-hidden="true"><i></i><b>07</b><small>СИГНАЛ</small></div></div>
 <div class="expedition-status"><span><i></i> СВЯЗЬ С СЕКТОРАМИ УСТАНОВЛЕНА</span><b>4 ЗОНЫ ДОСТУПНО</b></div>
-<div class="section expedition-select-heading"><div><h3>ВЫБЕРИ РАЙОН</h3><small>Сложность возрастает с каждым сектором</small></div><span class="expedition-step">01 / 04</span></div>
-<div class="region-grid">
-<button class="region" data-region="station" onclick="chooseRegion('station')"><span class="region-index">01 · ПОДЗЕМЬЕ</span><span class="scene-icon">🚇</span><b>Станция «Эхо»</b><small>Тоннели · заброшенные составы</small><span class="region-meta"><i>УГРОЗА</i><strong>НИЗКАЯ</strong><em>★☆☆☆</em></span><span class="region-enter">ОТКРЫТЬ СЕКТОР <i>↗</i></span></button>
-<button class="region" data-region="market" onclick="chooseRegion('market')"><span class="region-index">02 · ТОРГОВЛЯ</span><span class="scene-icon">🏙️</span><b>Неон-маркет</b><small>Тайники · торговые ряды</small><span class="region-meta"><i>УГРОЗА</i><strong>СРЕДНЯЯ</strong><em>★★☆☆</em></span><span class="region-enter">ОТКРЫТЬ СЕКТОР <i>↗</i></span></button>
-<button class="region" data-region="park" onclick="chooseRegion('park')"><span class="region-index">03 · ЗЕЛЁНАЯ ЗОНА</span><span class="scene-icon">🌿</span><b>Заросший парк</b><small>Мутанты · руины · ресурсы</small><span class="region-meta"><i>УГРОЗА</i><strong>ВЫСОКАЯ</strong><em>★★★☆</em></span><span class="region-enter">ОТКРЫТЬ СЕКТОР <i>↗</i></span></button>
-<button class="region" data-region="factory" onclick="chooseRegion('factory')"><span class="region-index">04 · ПРОМЗОНА</span><span class="scene-icon">🏭</span><b>Старая фабрика</b><small>Механизмы · опасные зоны</small><span class="region-meta"><i>УГРОЗА</i><strong>КРИТИЧЕСКАЯ</strong><em>★★★★</em></span><span class="region-enter">ОТКРЫТЬ СЕКТОР <i>↗</i></span></button>
-</div>
+<div class="expedition-map-gateway"><div><span class="eyebrow">ЕДИНАЯ НАВИГАЦИЯ</span><b>Выбор района доступен только на карте города</b><small>Открой атлас и выбери нужный сектор. Здесь останутся только задания выбранной локации.</small></div><button class="action" onclick="show('worldmap')">🗺 ОТКРЫТЬ КАРТУ ГОРОДА <span>↗</span></button></div>
 <div id="missionArea" class="mission-area"><div class="mission-empty"><span>⌖</span><b>ОЖИДАНИЕ ВЫБОРА МАРШРУТА</b><small>Выбери сектор на карте. Здесь появятся его обзор, уровень опасности и доступные точки исследования.</small></div></div>
 <div class="expedition-log-head"><div><div class="eyebrow">АРХИВ ОПЕРАЦИЙ</div><h2>Журнал вылазок</h2></div><span id="runs">0 вылазок</span></div><div class="card explore-log" id="log">Пока пусто. Твоя первая экспедиция ещё впереди.</div>
 </section>
@@ -954,7 +954,7 @@ function renderRegionMissions(){
  const regionGrid=document.querySelector('.region-grid');
  if(regionGrid){regionGrid.style.display='none';if(regionGrid.previousElementSibling)regionGrid.previousElementSibling.style.display='none'}
  const locationImage='<div class="atlas-mission '+chosen+'"></div>';
- const locationMeta='<div class="location-overlay"><span class="eyebrow">ЛОКАЦИЯ ВЫБРАНА</span><h3>'+r.name+'</h3><p>'+r.label+' · СЛОЖНОСТЬ '+r.difficulty+'/4 · РИСК '+r.risk+'</p><button class="back" style="margin-top:10px" onclick="toggleRegionSelection()">↔ Сменить локацию</button></div>';
+ const locationMeta='<div class="location-overlay"><span class="eyebrow">ЛОКАЦИЯ ВЫБРАНА</span><h3>'+r.name+'</h3><p>'+r.label+' · СЛОЖНОСТЬ '+r.difficulty+'/4 · РИСК '+r.risk+'</p><button class="back" style="margin-top:10px" onclick="show('worldmap')">🗺 Открыть карту и выбрать другой район</button></div>';
  const showOptions=selectedTaskIndex===null&&!activeRun;
  const tasks=showOptions?r.tasks.map((t,i)=>'<button class="mission-option" onclick="startMission('+i+')"><span class="mission-option-art" style="background-image:linear-gradient(145deg,#10243c66,#101729cc),url(\'./assets/location-'+chosen+'.webp\')">'+t[2]+'</span><span class="mission-option-copy"><small>ТОЧКА ИССЛЕДОВАНИЯ '+String(i+1).padStart(2,'0')+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">🎁 База: '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+' · бонус за редкость события</small></span><span class="mission-option-arrow">›</span></button>').join(''):'';
  area.innerHTML='<div class="location-card">'+locationImage+locationMeta+'</div>'+(showOptions?'<div class="section mission-section-title"><h3>2. ВЫБЕРИ ЧТО ИССЛЕДОВАТЬ</h3><small>'+r.tasks.length+' точки интереса</small></div><div class="mission-options">'+tasks+'</div>':'')+'<div id="missionDetail" class="mission-detail">'+(activeRun?renderActiveMission():'<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Можно выбрать следующую точку</h3><button class="action" onclick="clearMissionSelection()">Выбрать другое исследование</button></div>')+'</div>';
@@ -1072,17 +1072,9 @@ function combatAction(action){
 function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;const bossWon=!!activeRun.combat.boss;activeRun.combat=null;if(bossWon)activeRun=null;renderRegionMissions()}
 function continueAfterAvoid(){if(!activeRun?.combat?.avoided)return;activeRun.combat=null;renderRegionMissions()}
 let selectedTaskIndex=Number.isInteger(state.selectedTaskIndex)?state.selectedTaskIndex:null;
-function toggleRegionSelection(){
- const grid=document.querySelector('.region-grid');
- const heading=grid?.previousElementSibling;
- if(!grid)return;
- const opening=grid.style.display==='none';
- grid.style.display=opening?'grid':'none';
- if(heading)heading.style.display=opening?'':'none';
-}
-function openRegionFromMap(id){if(!regions[id])return;show('adventure');chooseRegion(id)}
-function chooseRegion(id){
- if(!regions[id])return;
+function openRegionFromMap(id){if(!regions[id])return;show('adventure');chooseRegion(id,'map')}
+function chooseRegion(id,source){
+ if(source!=='map'||!regions[id])return;
  if(activeRun){
   const area=document.getElementById('missionArea');
   if(area){const note=area.querySelector('.mission-detail');if(note)note.insertAdjacentHTML('afterbegin','<p class="notice">⚠️ Сначала заверши текущую экспедицию или нажми «Вернуться к выбору исследования». Прогресс активной вылазки сохранён.</p>')}
