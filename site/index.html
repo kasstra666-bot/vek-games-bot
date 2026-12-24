@@ -1072,7 +1072,7 @@ const shelterPersonnel=[
 function renderShelterStaff(){
  const root=document.getElementById("shelterStaff");if(!root)return;
  root.innerHTML=shelterPersonnel.map(p=>{const hired=!!state.shelterStaff[p.id],enough=Object.entries(p.cost).every(([k,v])=>k==="credits"?state.credits>=v:(state.inventory[k]||0)>=v),cost=Object.entries(p.cost).map(([k,v])=>k==="credits"?"₡ "+v:v+" "+(shelterResourceLabels[k]||k)).join(" · ");
- return '<article class="shelter-staff-card '+(hired?"hired":"")+'"><div class="shelter-staff-person"><span>'+p.icon+'</span><div><b>'+p.name+'</b><small>'+p.role+'</small></div></div><p>'+p.story+'</p><div class="shelter-staff-bonus">'+p.bonus+'</div><div class="shelter-cost">'+(hired?"НАНЯТ · НА ПОСТУ":cost)+'</div><button class="shelter-upgrade" '+(hired||!enough?"disabled":"")+' onclick="hireShelterStaff(\\''+p.id+'\\')">'+(hired?"СОТРУДНИЧАЕТ":"ПРЕДЛОЖИТЬ КОНТРАКТ")+'</button></article>';}).join("");
+ return '<article class="shelter-staff-card '+(hired?"hired":"")+'"><div class="shelter-staff-person"><span>'+p.icon+'</span><div><b>'+p.name+'</b><small>'+p.role+'</small></div></div><p>'+p.story+'</p><div class="shelter-staff-bonus">'+p.bonus+'</div><div class="shelter-cost">'+(hired?"НАНЯТ · НА ПОСТУ":cost)+'</div><button class="shelter-upgrade" '+(hired||!enough?"disabled":"")+' onclick="hireShelterStaff(&quot;'+p.id+ '&quot;)">'+(hired?"СОТРУДНИЧАЕТ":"ПРЕДЛОЖИТЬ КОНТРАКТ")+'</button></article>';}).join("");
 }
 function hireShelterStaff(id){
  const p=shelterPersonnel.find(x=>x.id===id);if(!p||state.shelterStaff[id])return;
@@ -1312,7 +1312,7 @@ function resolveEvent(choice){
  damage=Math.round(damage*(1-(state.shelter?.radio||0)*.08));
  if(safe){damage=Math.floor(damage*.35);coins=Math.round(coins*.85);xp=Math.round(xp*1.05)}else{coins=Math.round(coins*1.12);damage=Math.round(damage*1.25)}
  const chance={common:.35,uncommon:.55,rare:.78,epic:.94,legendary:1}[e.rarity];
- if(Math.random()<Math.min(.99,chance+(passive==='resources'?bonus/100:0)+talentBonus('loot')/100+(state.shelterStaff?.scout?.08:0))){const pools=locationRarityLoot[chosen]||locationRarityLoot.station;const pool=pools[e.rarity]||pools.common;drop=pool[Math.floor(Math.random()*pool.length)];state.inventory[drop]=(state.inventory[drop]||0)+1}
+ if(Math.random()<Math.min(.99,chance+(passive==='resources'?bonus/100:0)+talentBonus('loot')/100+(state.shelterStaff?.scout?0.08:0))){const pools=locationRarityLoot[chosen]||locationRarityLoot.station;const pool=pools[e.rarity]||pools.common;drop=pool[Math.floor(Math.random()*pool.length)];state.inventory[drop]=(state.inventory[drop]||0)+1}
  let gearDrop=null;
  const gearDropChance=Math.min(.5,({common:.12,uncommon:.17,rare:.23,epic:.30,legendary:.38}[e.rarity]||.12)+(state.shelter?.workshop||0)*.04);
  if(Math.random()<gearDropChance){
