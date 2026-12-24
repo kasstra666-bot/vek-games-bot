@@ -7,6 +7,10 @@ const navigationPages = [
   ['shelter', 'Убежище'],
   ['worldmap', 'Карта'],
   ['inventory', 'Снаряжение'],
+  ['shop', 'Магазин'],
+  ['craft', 'Мастерская'],
+  ['profile', 'Герой'],
+  ['story', 'Сюжет'],
   ['guide', 'Справочник']
 ];
 
@@ -45,6 +49,7 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
 
   await page.goto('/');
   await expect(page.locator('.nav button')).toHaveCount(5);
+  await expect(page.locator('#moreNav button[data-page]')).toHaveCount(5);
 
   const screenshotDir = testInfo.outputPath('screenshots');
   fs.mkdirSync(screenshotDir, { recursive: true });
