@@ -140,3 +140,19 @@ test('inventory and workshop filters preserve all gameplay actions', async ({ pa
 
   expect(pageErrors, 'uncaught errors while filtering inventory and workshop').toEqual([]);
 });
+
+test('combat HUD fixture stays readable and contained on mobile and desktop', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.nav button[data-page="worldmap"]').click();
+  await page.getByRole('button', { name: /Открыть экспедиции: Станция/ }).click();
+  await expect(page.locator('#adventure')).toHaveClass(/active/);
+  await page.locator('#missionArea').evaluate(root => {
+    root.innerHTML = '<section class="combat-box"><div class="mission-head combat-topline">⚔️ БОЕВОЙ КОНТАКТ</div><div class="combat-enemy"><div class="combat-enemy-art" role="img" aria-label="Противник"></div><h3>Мародёр из тоннеля</h3><div class="combat-health-line"><span>СОСТОЯНИЕ ЦЕЛИ</span><b>64 / 90 HP</b></div><div class="combat-hp" role="progressbar" aria-label="Здоровье противника" aria-valuenow="64"><i style="width:71%"></i></div></div><section class="combat-player-panel" aria-label="Состояние персонажа"><div class="combat-player-heading"><span>ТВОЁ СОСТОЯНИЕ</span><b>72 / 100 HP</b></div><div class="combat-player-hp"><i style="width:72%"></i></div><div class="combat-vitals"><span>Сила <b>18</b></span><span>Защита <b>12</b></span><span>Ловкость <b>14</b></span></div></section><div class="combat-tactics"><div><small>КРИТИЧЕСКИЙ УДАР</small><b>12%</b></div><div><small>УКЛОНЕНИЕ</small><b>18%</b></div></div><div class="combat-energy"><div class="combat-energy-head"><span>ЭНЕРГИЯ</span><b>4 / 6</b></div><div class="bar"><i style="width:66%"></i></div></div><div class="combat-action-label">ТАКТИЧЕСКИЕ ДЕЙСТВИЯ</div><div class="combat-actions"><button class="event-choice">Обычная атака</button><button class="event-choice">Сильный удар</button><button class="event-choice retreat">Отступить</button></div></section>';
+  });
+  await expect(page.locator('.combat-player-panel')).toBeVisible();
+  await expect(page.locator('.combat-hp[role="progressbar"]')).toHaveAttribute('aria-valuenow', '64');
+  await expect(page.locator('.combat-actions .event-choice')).toHaveCount(3);
+  const sizes = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, combat: document.querySelector('.combat-box').getBoundingClientRect().width }));
+  expect(sizes.document).toBeLessThanOrEqual(sizes.viewport + 1);
+  expect(sizes.combat).toBeLessThanOrEqual(sizes.viewport + 1);
+});
