@@ -3,14 +3,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const navigationPages = [
-  ['home', 'Главная'],
+  ['home', 'База'],
   ['shelter', 'Убежище'],
   ['worldmap', 'Карта'],
   ['inventory', 'Снаряжение'],
   ['shop', 'Магазин'],
   ['craft', 'Мастерская'],
   ['profile', 'Герой'],
-  ['story', 'Сюжет']
+  ['story', 'Сюжет'],
+  ['guide', 'Справочник']
 ];
 
 test.beforeEach(async ({ page }) => {
@@ -47,13 +48,20 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
   page.on('pageerror', error => pageErrors.push(error.message));
 
   await page.goto('/');
-  await expect(page.locator('.nav button')).toHaveCount(navigationPages.length);
+  await expect(page.locator('.nav button')).toHaveCount(5);
+  await expect(page.locator('#moreNav button[data-page]')).toHaveCount(5);
 
   const screenshotDir = testInfo.outputPath('screenshots');
   fs.mkdirSync(screenshotDir, { recursive: true });
 
   for (const [id] of navigationPages) {
-    await page.locator(`.nav button[data-page="${id}"]`).click();
+    if (['shop', 'craft', 'profile', 'story', 'guide'].includes(id)) {
+      await page.locator('.more-nav-trigger').click();
+      await expect(page.locator('#moreNav')).toHaveClass(/open/);
+      await page.locator(`#moreNav button[data-page="${id}"]`).click();
+    } else {
+      await page.locator(`.nav button[data-page="${id}"]`).click();
+    }
     const panel = page.locator(`#${id}`);
     await expect(panel).toHaveClass(/active/);
     await expect(panel).toBeVisible();
