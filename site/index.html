@@ -1112,7 +1112,7 @@ function openShelterRelation(key){
 function resolveShelterRelation(key,choice){
  const d=shelterRelationDefs.find(x=>x.key===key),b=state.shelterStaffBonds?.[key],option=d?.choices.find(x=>x[0]===choice);
  if(!d||!b||b.resolved||!option||!d.ids.every(id=>state.shelterStaff?.[id]))return;
- b.resolved=true;b.choice=choice;b.bond=1;
+ b.resolved=true;b.choice=choice;b.bond=3;
  if(option[3]==='credits')state.credits+=option[4];else state.inventory[option[3]]=(state.inventory[option[3]]||0)+option[4];
  const reward=option[3]==='credits'?'₡ '+option[4]:option[4]+' '+(shelterResourceLabels[option[3]]||option[3]);
  state.log.unshift('Убежище: '+d.names+' разрешили конфликт «'+d.title+'». Получено: '+reward+'.');state.log=state.log.slice(0,6);
