@@ -1,0 +1,12 @@
+{
+  "name": "vek-games-browser-tests",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "playwright": "^1.55.0"
+  }
+}
