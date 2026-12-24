@@ -1122,10 +1122,10 @@ const expandedResources={
  reactorGlass:{name:'Реакторное стекло',icon:'🧪',rarity:'epic',desc:'Защитный материал из реакторного отсека.',price:49,zone:'Фабрика'},
  singularityCore:{name:'Ядро сингулярности',icon:'🌌',rarity:'legendary',desc:'Чрезвычайно редкий источник энергии.',price:110,zone:'Фабрика'}
 };
+const regionalCraftMaterials=new Set(['signalCrystal','phaseCoil','holoChip','blackPass','neonDiamond','synthFiber','bioSample','moonPetal','heartwood','resin','servoMotor','reactorGlass','singularityCore','ceramicPlate']);
 Object.entries(expandedResources).forEach(([id,r])=>{
  itemInfo[id]={name:r.name,icon:r.icon,rarity:r.rarity,type:'Ресурс',desc:r.desc};
- const regionalCraftMaterials=new Set(['signalCrystal','phaseCoil','holoChip','blackPass','neonDiamond','synthFiber','bioSample','moonPetal','heartwood','resin','servoMotor','reactorGlass','singularityCore','ceramicPlate']);
-resourceInfo[id]={name:r.name,icon:r.icon,use:'Находка: '+r.zone+' · '+rarityInfo[r.rarity].name+' · '+(regionalCraftMaterials.has(id)?'компонент регионального чертежа':'можно продать')};
+ resourceInfo[id]={name:r.name,icon:r.icon,use:'Находка: '+r.zone+' · '+rarityInfo[r.rarity].name+' · '+(regionalCraftMaterials.has(id)?'компонент регионального чертежа':'можно продать')};
  resourceSellPrices[id]=r.price;
 });
 const locationRarityLoot={
