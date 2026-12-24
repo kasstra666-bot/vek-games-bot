@@ -712,24 +712,85 @@ button:focus-visible{outline:2px solid #d8b16e;outline-offset:3px}
 .expedition-map-gateway>div>b{font-size:13px;color:#e5e7d9}
 .expedition-map-gateway>div>small{font-size:10px;line-height:1.5;color:#b5c0ae}
 .expedition-map-gateway .action{width:100%;display:flex;justify-content:space-between;align-items:center}
+
+/* VEK / убежище: главный экран-командный центр */
+.home-command-scene{min-height:188px;background:linear-gradient(90deg,#17221b 0%,#17221beF 42%,#17221b55 100%),linear-gradient(0deg,#111a15aa,#111a1533),url('./assets/city-map.webp') center 43%/cover no-repeat;border-color:#586449;box-shadow:inset 0 0 0 1px #d2d4a411,0 12px 28px #0007}
+.home-command-scene:after{content:"";position:absolute;right:12px;top:42px;width:112px;height:112px;border:1px solid #c2ce9a33;border-radius:50%;box-shadow:0 0 0 10px #c2ce9a0a,0 0 0 22px #c2ce9a08;pointer-events:none}
+.home-scene-stamp{position:relative;display:flex;justify-content:space-between;align-items:center;max-width:205px;margin-top:17px;padding:7px 9px;border-left:2px solid #b9c58e;background:#0a120c99;color:#aeb99a;font-size:7px;letter-spacing:1px;font-weight:900}
+.home-scene-stamp b{font-size:13px;color:#d9d8b4;letter-spacing:2px}
+.home-section-label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.home-section-label>div{display:flex;flex-direction:column;gap:2px}
+.home-section-label>div>span{font-size:9px;font-weight:950;letter-spacing:1.15px;color:#d3d8bd}
+.home-section-label small{font-size:8px;color:#909c89}
+.home-section-label>b{font-size:8px;letter-spacing:1px;color:#b8c49a}
+.home-dossier{margin-top:12px;padding:12px;border:1px solid #465440;border-radius:11px;background:linear-gradient(145deg,#1b2921,#101914 72%);box-shadow:0 8px 20px #0004}
+.home-dossier .home-section-label{margin-bottom:8px}
+.home-dossier .home-section-label>b{display:grid;place-items:center;width:29px;height:29px;border:1px solid #69734c;border-radius:7px;background:#2a3525;color:#d5d7a8;font-size:16px}
+.home-dossier-main{display:flex;justify-content:space-between;align-items:end;gap:8px}
+.home-dossier-main>div:first-child{display:flex;flex-direction:column;gap:2px}
+.home-dossier-main small,.home-health-readout>span{font-size:7px;letter-spacing:.8px;color:#9eaa91;font-weight:900}
+.home-dossier-main strong{font-size:21px;line-height:1.1;color:#f0efdf}
+.home-dossier-main em{font-size:7px;font-style:normal;color:#a7b197;letter-spacing:.7px}
+.home-health-readout{display:flex;flex-direction:column;align-items:end;gap:2px}
+.home-health-readout b{font-size:13px;color:#d7d8b5}
+.home-health-track,.home-xp-track{height:6px;overflow:hidden;border-radius:8px;background:#303b2d}
+.home-health-track{margin-top:9px}
+.home-health-track i,.home-xp-track i{display:block;height:100%;width:100%;border-radius:8px;background:linear-gradient(90deg,#8eaa70,#c3c98b);transition:width .25s}
+.home-xp-line{display:flex;justify-content:space-between;gap:8px;margin:10px 0 5px;font-size:7px;letter-spacing:.6px;color:#9eaa91;font-weight:900}
+.home-xp-line b{color:#d4d0a5}
+.home-xp-track{height:4px;background:#303b2d}
+.home-xp-track i{background:linear-gradient(90deg,#9eaa70,#d2bd79)}
+.home-dossier-foot{display:flex;justify-content:space-between;gap:6px;margin-top:11px;padding-top:8px;border-top:1px solid #a8b79a2b;color:#899783;font-size:7px;letter-spacing:.5px;font-weight:900}
+.home-dossier-foot b{color:#e0d8ad;font-size:9px}
+.home-city-heading{margin:16px 2px 8px}
+.home-city-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.home-sector-card{position:relative;overflow:hidden;min-width:0;padding:10px;border:1px solid #3b4938;border-radius:9px;background:linear-gradient(145deg,#202c22,#111a15)}
+.home-sector-card:after{content:"";position:absolute;right:-13px;top:-17px;width:54px;height:54px;border:1px solid #c4c99a20;border-radius:50%;box-shadow:0 0 0 7px #c4c99a08}
+.home-sector-card>small{display:block;color:#8f9b83;font-size:7px;letter-spacing:.8px;font-weight:900}
+.home-sector-card>b{display:block;margin:3px 0 5px;color:#e4e7d6;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-sector-risk{display:flex;align-items:center;gap:5px;color:var(--sector-color);font-size:7px;letter-spacing:.6px;font-weight:950}
+.home-sector-risk i{width:6px;height:6px;border-radius:50%;background:var(--sector-color);box-shadow:0 0 7px var(--sector-color)}
+.home-sector-meter{display:flex;gap:3px;margin-top:8px}
+.home-sector-meter i{height:3px;flex:1;border-radius:4px;background:#394336}
+.home-sector-meter i.on{background:var(--sector-color)}
+.home-ops-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:9px}
+.home-ops-card{min-width:0;padding:11px;border:1px solid #3b4938;border-radius:10px;background:linear-gradient(145deg,#1a261e,#101813)}
+.home-ops-card .home-section-label{margin-bottom:8px}
+.home-objectives{display:grid;gap:9px}
+.home-objective{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center}
+.home-objective b{font-size:9px;color:#dce2cf;font-weight:800}
+.home-objective>span{font-size:8px;color:#b5bd9d;font-weight:900;font-variant-numeric:tabular-nums}
+.home-objective-track{grid-column:1/-1;height:4px;border-radius:5px;background:#303b2d;overflow:hidden}
+.home-objective-track i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#849b68,#c1c58d)}
+.home-activity{display:grid;gap:7px}
+.home-activity-item{position:relative;padding-left:12px;color:#c5cdb9;font-size:9px;line-height:1.4}
+.home-activity-item:before{content:"";position:absolute;left:0;top:4px;width:5px;height:5px;border-radius:50%;background:#b4c18a;box-shadow:0 0 6px #b4c18a66}
+.home-activity-empty{padding:8px;border:1px dashed #4a5743;border-radius:7px;color:#899783;font-size:8px;line-height:1.5}
+@media(min-width:430px){.home-ops-grid{grid-template-columns:1fr 1fr}.home-command-scene{min-height:205px}.home-sector-card{padding:12px}}
+@media(max-width:360px){.home-dossier-foot{font-size:6px}.home-dossier-foot b{font-size:8px}.home-sector-card>b{font-size:10px}}
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
 <section id="home" class="panel active">
-<div class="home-command">
+<div class="home-command home-command-scene">
  <div class="home-command-head"><div><div class="home-kicker">VEK GAMES <span>/ УБЕЖИЩЕ 07</span></div><h1>Центр выживших</h1></div><div class="home-live"><i></i> СИСТЕМА АКТИВНА</div></div>
- <p>Город опасен. Проверь снаряжение и выбери следующий маршрут.</p>
- 
- <div class="home-command-foot"><span>СВЯЗЬ С СЕКТОРАМИ</span><b>4 / 4 ДОСТУПНО</b></div>
+ <p>Последний опорный пункт в мёртвом городе. Сводка состояния убежища и оперативника.</p>
+ <div class="home-scene-stamp"><span>ПОСТ АВТОНОМНОГО УПРАВЛЕНИЯ</span><b>07-A</b></div>
+ <div class="home-command-foot"><span>СВЯЗЬ С ГОРОДОМ</span><b>КАНАЛ ЗАЩИЩЁН · 4 СЕКТОРА</b></div>
 </div>
-<div class="home-status-title"><span>СОСТОЯНИЕ ОПЕРАТИВНИКА</span><small>ТЕКУЩИЙ СТАТУС</small></div>
-<div class="home-stats">
- <div class="home-stat health"><span class="home-stat-icon">✚</span><div><small>ЗДОРОВЬЕ</small><b id="health">100/100</b></div><i>●</i></div>
- <div class="home-stat level"><span class="home-stat-icon">⬆</span><div><small>УРОВЕНЬ</small><b id="level">1</b></div><i>●</i></div>
- <div class="home-stat xp-stat"><span class="home-stat-icon">◇</span><div><small>ОПЫТ</small><b id="xp">0/100</b></div><i>●</i></div>
+<div class="home-dossier">
+ <div class="home-section-label"><div><span>ЛИЧНОЕ ДЕЛО</span><small>Состояние оперативника</small></div><b id="homeClassIcon">◈</b></div>
+ <div class="home-dossier-main"><div><small>ОПЕРАТИВНИК · <span id="homeClassName">РАЗВЕДЧИК</span></small><strong>УР. <span id="level">1</span></strong><em id="homeGearCount">ЭКИПИРОВКА: 0 / 6</em></div><div class="home-health-readout"><span>ЗДОРОВЬЕ</span><b id="health">100/100</b></div></div>
+ <div class="home-health-track"><i id="homeHealthBar"></i></div>
+ <div class="home-xp-line"><span>ПРОГРЕСС РАЗВИТИЯ</span><b><span id="xp">0/100</span> · <span id="progressText">0%</span></b></div><div class="home-xp-track"><i id="xpbar"></i></div>
+ <div class="home-dossier-foot"><span>₡ <b id="homeCredits">0</b> КРЕДИТОВ</span><span>АРТЕФАКТЫ <b id="homeArtifacts">0</b></span><span>БОССЫ <b id="homeBosses">0</b></span></div>
 </div>
-<div class="home-progress"><div><b>ПРОГРЕСС РАЗВИТИЯ</b><span id="progressText">0%</span></div><div class="bar"><i id="xpbar"></i></div></div>
-
+<div class="home-section-label home-city-heading"><div><span>ГОРОДСКАЯ СВОДКА</span><small>Уровень угрозы по районам</small></div><b>СЕКТОР 07</b></div>
+<div class="home-city-grid" id="homeCityGrid"></div>
+<div class="home-ops-grid">
+ <div class="home-ops-card"><div class="home-section-label"><div><span>ЗАДАЧИ ВЫЖИВШЕГО</span><small>Личные ориентиры</small></div><b>ЦЕЛИ</b></div><div id="homeObjectives" class="home-objectives"></div></div>
+ <div class="home-ops-card home-archive"><div class="home-section-label"><div><span>АРХИВ ОПЕРАЦИЙ</span><small>Последние записи</small></div><b id="homeRuns">0</b></div><div id="homeActivity" class="home-activity"></div></div>
+</div>
 </section>
 <section id="worldmap" class="panel world-map-screen">
 
@@ -903,7 +964,25 @@ function renderSkillTree(){const points=document.getElementById('skillPoints'),t
 function upgradeSkill(id){const sk=skillDefs.find(x=>x.id===id);if(!sk)return;const lv=state.skills[id]||0,cost=skillCosts[sk.rarity],unlocked=sk.requires.every(req=>(state.skills[req]||0)>0);if(lv>=5||state.skillPoints<cost||!unlocked)return;state.skillPoints-=cost;state.skills[id]=lv+1;refresh();renderSkillTree()}
 function save(){try{const snapshot={...state,chosenRegion:chosen||null,activeRun:activeRun||null,selectedTaskIndex:selectedTaskIndex??null};localStorage.setItem('vek-demo-save',JSON.stringify(snapshot))}catch(e){}}
 let currentPage='home';const pageScroll={home:0,worldmap:0,adventure:0,inventory:0,shop:0,craft:0,profile:0};function show(id){if(!document.getElementById(id))return;pageScroll[currentPage]=window.scrollY;currentPage=id;document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav button').forEach(b=>{const active=b.dataset.page===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const target=Math.max(0,pageScroll[id]||0);requestAnimationFrame(()=>window.scrollTo({top:target,left:0,behavior:'instant'}))}
-function refresh(){document.getElementById('credits').textContent=state.credits;document.getElementById('xp').textContent=state.xp+'/100';document.getElementById('level').textContent=state.level;document.getElementById('profileLevel').textContent=state.level;document.getElementById('health').textContent=state.health+'/'+maxHealth();document.getElementById('xpbar').style.width=state.xp+'%';document.getElementById('progressText').textContent=state.xp+'%';document.getElementById('runs').textContent=state.runs+' вылазок';document.getElementById('log').innerHTML=state.log.length?state.log.map(x=>'• '+x).join('<br>'):'Пока пусто. Твоя первая экспедиция ещё впереди.';renderInventory();renderClass();renderSkillTree();renderCraft();renderShop();save()}
+function renderHomeDashboard(){
+ const cl=classes[state.playerClass]||classes.scout;
+ const healthMax=Math.max(1,maxHealth()),healthPct=Math.max(0,Math.min(100,state.health/healthMax*100));
+ document.getElementById('homeClassIcon').textContent=cl.icon;
+ document.getElementById('homeClassName').textContent=cl.name.toUpperCase();
+ document.getElementById('homeGearCount').textContent='ЭКИПИРОВКА: '+Object.values(state.equipment||{}).filter(Boolean).length+' / 6';
+ document.getElementById('homeHealthBar').style.width=healthPct+'%';
+ document.getElementById('homeCredits').textContent=Number(state.credits)||0;
+ document.getElementById('homeArtifacts').textContent=(state.artifacts||[]).length;
+ document.getElementById('homeBosses').textContent=Number(state.bossesDefeated)||0;
+ document.getElementById('homeRuns').textContent=(Number(state.runs)||0)+' ВЫЛАЗОК';
+ const threat=risk=>risk<=4?{label:'НИЗКАЯ УГРОЗА',color:'#9fbd7e',level:1}:risk<=8?{label:'СРЕДНЯЯ УГРОЗА',color:'#d2bd79',level:2}:risk<=12?{label:'ВЫСОКАЯ УГРОЗА',color:'#d69a62',level:3}:{label:'КРИТИЧЕСКАЯ',color:'#d87868',level:4};
+ document.getElementById('homeCityGrid').innerHTML=Object.entries(regions).map(([id,r],index)=>{const t=threat(r.risk);return '<div class="home-sector-card" style="--sector-color:'+t.color+'"><small>СЕКТОР 0'+(index+1)+' · СЛОЖНОСТЬ '+r.difficulty+'/4</small><b>'+r.name+'</b><span class="home-sector-risk"><i></i>'+t.label+'</span><span class="home-sector-meter">'+[1,2,3,4].map(n=>'<i class="'+(n<=t.level?'on':'')+'"></i>').join('')+'</span></div>'}).join('');
+ const objectives=[{name:'Провести 3 вылазки',value:Math.min(3,Number(state.runs)||0),max:3},{name:'Собрать 10 металлолома',value:Math.min(10,Number(state.inventory?.scrap)||0),max:10},{name:'Победить босса',value:Math.min(1,Number(state.bossesDefeated)||0),max:1}];
+ document.getElementById('homeObjectives').innerHTML=objectives.map(o=>'<div class="home-objective"><b>'+o.name+'</b><span>'+o.value+' / '+o.max+'</span><div class="home-objective-track"><i style="width:'+(o.value/o.max*100)+'%"></i></div></div>').join('');
+ const activity=(state.log||[]).slice(0,3);
+ document.getElementById('homeActivity').innerHTML=activity.length?activity.map(x=>'<div class="home-activity-item">'+String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')+'</div>').join(''):'<div class="home-activity-empty">Записей пока нет. История операций появится после первых вылазок.</div>';
+}
+function refresh(){document.getElementById('credits').textContent=state.credits;document.getElementById('xp').textContent=state.xp+'/100';document.getElementById('level').textContent=state.level;document.getElementById('profileLevel').textContent=state.level;document.getElementById('health').textContent=state.health+'/'+maxHealth();document.getElementById('xpbar').style.width=state.xp+'%';document.getElementById('progressText').textContent=state.xp+'%';document.getElementById('runs').textContent=state.runs+' вылазок';document.getElementById('log').innerHTML=state.log.length?state.log.map(x=>'• '+x).join('<br>'):'Пока пусто. Твоя первая экспедиция ещё впереди.';renderInventory();renderClass();renderSkillTree();renderCraft();renderShop();renderHomeDashboard();save()}
 let activeRun=state.activeRun&&typeof state.activeRun==='object'?state.activeRun:null;
 const regionEvents={
 station:[['common','Брошенный рюкзак','Платформа станции «Эхо»','У колонны забыли потёртый рюкзак. Внутри слышен тихий звон.'],['uncommon','Запертый вагон','Старый поезд в тоннеле','Двери вагона заклинило, но внутри видны ящики с припасами.'],['rare','Скрытая диспетчерская','Подземный пост управления','За стеновой панелью обнаружен работающий терминал управления путями.'],['epic','Поезд-призрак','Закрытая ветка метро','На пустой ветке сам собой включился состав. Внутри мерцает голубой свет.'],['legendary','Ядро последнего сигнала','Нулевая платформа','Под платформой найден передатчик, который продолжает посылать сигнал сквозь разрушенный город.']],
