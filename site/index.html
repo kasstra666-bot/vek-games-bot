@@ -636,30 +636,102 @@ button:focus-visible{outline:2px solid #d8b16e;outline-offset:3px}
 .home-hero+.stats{margin-top:12px}
 @media(max-width:390px){.home-hero{min-height:300px;padding:15px}.home-hero-copy{max-width:78%;margin:21px 0 18px}.home-signal-core{right:5%;top:29%;width:82px;height:82px;opacity:.8}.home-hero h1{font-size:26px}.home-hero p{font-size:10px}.home-hero-footer{font-size:6px}}
 @media(max-width:340px){.home-signal-core{right:3%;width:70px;height:70px}.home-hero-copy{max-width:82%}.signal-status{font-size:7px}}
+</style><style>
+/* Mobile-first home dashboard */
+#home{padding-bottom:10px}
+.home-command{position:relative;overflow:hidden;padding:17px 15px 12px;border:1px solid #53604b;border-radius:13px;background:linear-gradient(128deg,#202b26 0%,#17231f 55%,#283328 100%);box-shadow:0 12px 28px #0006}
+.home-command:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;background:linear-gradient(90deg,transparent 0 66%,#b9c69a0c 66.2% 66.6%,transparent 66.8%),repeating-linear-gradient(0deg,transparent 0 25px,#d3d9c009 26px 27px),radial-gradient(ellipse at 92% 22%,#c5c58c22,transparent 35%)}
+.home-command>*{position:relative}
+.home-command-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.home-kicker{font-size:9px;letter-spacing:1.3px;color:#c3cba9;font-weight:900}
+.home-kicker span{color:#8f9d87}
+.home-command h1{margin:5px 0 0;font-size:clamp(22px,6vw,28px);line-height:1.12;color:#f0efdf;letter-spacing:-.4px}
+.home-live{flex-shrink:0;display:flex;align-items:center;gap:5px;padding:6px 7px;border:1px solid #77916a66;border-radius:5px;color:#b9d2a4;font-size:7px;font-weight:900;letter-spacing:.5px;background:#0c1710a8}
+.home-live i{width:6px;height:6px;border-radius:50%;background:#9ac77c;box-shadow:0 0 8px #9ac77c}
+.home-command>p{max-width:290px;margin:9px 0 12px;color:#c0c9b7;font-size:11px;line-height:1.45}
+.home-main-actions{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(112px,.8fr);gap:7px}
+.home-primary,.home-secondary{min-width:0;min-height:58px;border-radius:8px;display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer}
+.home-primary{padding:9px 10px;border:1px solid #c4c99b;background:linear-gradient(110deg,#c5ce9e,#aeb88e);color:#1b251c;box-shadow:0 4px 12px #0004}
+.home-action-symbol{font-size:23px;line-height:1}
+.home-primary span:nth-child(2){display:flex;flex:1;flex-direction:column;gap:3px}
+.home-primary b{font-size:10px;letter-spacing:.4px}
+.home-primary small{font-size:8px;color:#46523d}
+.home-primary>strong{font-size:21px}
+.home-secondary{justify-content:center;padding:8px 7px;border:1px solid #65735d;background:#111b16;color:#d6ddc6;font-size:8px;font-weight:900;letter-spacing:.3px}
+.home-secondary>span{font-size:18px;color:#c6cf9c}.home-secondary b{font-size:13px;color:#d9c68f}
+.home-command-foot{display:flex;justify-content:space-between;gap:8px;margin-top:11px;padding-top:8px;border-top:1px solid #a8b79a35;font-size:7px;letter-spacing:.8px;color:#9ba98f;font-weight:900}
+.home-command-foot b{color:#cbd6ac}
+.home-status-title,.home-section-head{display:flex;justify-content:space-between;align-items:end;gap:8px;margin:16px 2px 8px}
+.home-status-title span,.home-section-head>div>span{font-size:9px;font-weight:950;letter-spacing:1px;color:#d1d8c1}
+.home-status-title small,.home-section-head small{font-size:8px;color:#899783}
+.home-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.home-stat{min-width:0;display:flex;align-items:center;gap:7px;padding:10px 8px;border:1px solid #344638;border-radius:9px;background:linear-gradient(145deg,#1b2922,#111b17)}
+.home-stat-icon{display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border-radius:7px;background:#2a3b2b;color:#c8d59c;font-size:15px}
+.home-stat>div{min-width:0;display:flex;flex-direction:column;gap:2px}
+.home-stat small{font-size:7px;color:#9eaa96;letter-spacing:.6px;font-weight:900}
+.home-stat b{font-size:13px;color:#edf0df;white-space:nowrap}
+.home-stat>i{display:none}
+.home-progress{margin-top:8px;padding:10px 11px;border:1px solid #344638;border-radius:9px;background:#121c17}
+.home-progress>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#aebba3;font-size:8px;font-weight:900;letter-spacing:.6px}
+.home-progress>div:first-child span{color:#d7c58c;font-size:10px}
+.home-progress .bar{height:6px;margin-top:8px;background:#29372b}
+.home-progress .bar i{background:linear-gradient(90deg,#a8c184,#d3c58c)}
+.home-section-head{margin-top:17px;margin-bottom:8px}
+.home-section-head>div{display:flex;flex-direction:column;gap:2px}
+.home-section-head>div>span{font-size:9px}
+.home-section-head>div>small{font-size:8px;color:#8e9b88}
+.home-section-head>b{font-size:8px;color:#9aa68e;letter-spacing:1px}
+.home-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.home-shortcut{min-width:0;min-height:61px;display:flex;align-items:center;gap:8px;padding:9px 8px;border:1px solid #354637;border-radius:9px;background:linear-gradient(145deg,#1c2a22,#121b17);color:#e8ecdc;text-align:left;cursor:pointer}
+.shortcut-icon{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border:1px solid #536548;border-radius:8px;background:#293a2b;color:#d1d9a5;font-size:17px}
+.home-shortcut>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.home-shortcut b{font-size:10px;white-space:nowrap}
+.home-shortcut small{font-size:8px;color:#9eaa99;line-height:1.25}
+.home-shortcut>i{font-size:18px;color:#c5c99a;font-style:normal}
+.home-shortcut:active,.home-primary:active,.home-secondary:active,.home-map-preview:active{transform:scale(.985);filter:brightness(1.12)}
+.home-map-preview{position:relative;display:block;width:100%;height:112px;overflow:hidden;margin-top:12px;padding:0;border:1px solid #56664c;border-radius:10px;background:#17251b;text-align:left;color:#f0efdf;cursor:pointer}
+.home-map-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 43%;opacity:.66}
+.home-map-shade{position:absolute;inset:0;background:linear-gradient(90deg,#0b130feF 0%,#101a14c9 55%,#101a1466 100%),linear-gradient(0deg,#080e0b88,transparent)}
+.home-map-copy{position:absolute;left:12px;top:14px;display:flex;flex-direction:column;gap:4px}
+.home-map-copy small{font-size:7px;color:#c2cba9;font-weight:900;letter-spacing:1px}
+.home-map-copy b{font-size:15px}
+.home-map-copy em{font-size:9px;color:#b5c0a8;font-style:normal}
+.home-map-open{position:absolute;right:10px;bottom:10px;padding:6px 8px;border:1px solid #8b9871;border-radius:5px;background:#111a15d9;color:#d6dfbf;font-size:8px;font-weight:900;letter-spacing:.5px}
+.home-map-open b{margin-left:5px;color:#d8c58a}
+@media(max-width:370px){.home-command{padding:14px 11px 10px}.home-command h1{font-size:22px}.home-live{font-size:6px;padding:5px}.home-primary{gap:6px;padding:8px}.home-primary b{font-size:9px}.home-secondary{font-size:7px}.home-stat{padding:9px 6px;gap:5px}.home-stat-icon{flex-basis:22px;width:22px;height:22px;font-size:13px}.home-stat b{font-size:12px}.home-shortcut{padding:8px 6px;gap:6px}.home-shortcut b{font-size:9px}.home-shortcut small{font-size:7px}}
+@media(min-width:520px){.home-command,.home-progress,.home-stats,.home-shortcuts,.home-map-preview,.home-status-title,.home-section-head{max-width:560px;margin-left:auto;margin-right:auto}.home-command{padding:20px}.home-map-preview{height:145px}}
+/* Bottom navigation: thumb-friendly horizontal rail on narrow phones */
+.nav{justify-content:flex-start;gap:3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-left:7px;padding-right:7px}
+.nav::-webkit-scrollbar{display:none}
+.nav button{flex:0 0 49px;min-width:49px;min-height:49px;justify-content:center;gap:2px;scroll-snap-align:center;padding:3px 1px}
+.nav button strong{font-size:19px;line-height:1.1}
+.nav button{scroll-snap-align:center}
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
 <section id="home" class="panel active">
-<div class="hero home-hero"><div class="home-hero-top"><span class="eyebrow">VEK // ЦЕНТР УПРАВЛЕНИЯ</span><span class="signal-status"><i></i> СИГНАЛ СТАБИЛЕН</span></div><div class="home-hero-copy"><div class="home-hero-code">ПОСЛЕДНИЙ СИГНАЛ · СЕКТОР 07</div><h1>ГОРОД ЖДЁТ<br>ТВОЕГО ШАГА</h1><p>Связь с районами восстановлена частично. Проверь карту, подготовь снаряжение и отправляйся за припасами.</p><button class="cta home-map-cta" onclick="show('worldmap')">ОТКРЫТЬ КАРТУ РАЙОНОВ <span>↗</span></button></div><div class="home-signal-core" aria-hidden="true"><i></i><b>VEK</b><small>07 / LINK</small></div><div class="home-hero-footer"><span>УЗЕЛ СВЯЗИ: АКТИВЕН</span><span>4 СЕКТОРА ДОСТУПНО</span></div></div>
-<div class="stats"><div class="stat"><small>УРОВЕНЬ</small><b id="level">1</b></div><div class="stat"><small>ЗДОРОВЬЕ</small><b id="health">100/100</b></div><div class="stat"><small>ОПЫТ</small><b id="xp">0/100</b></div></div>
-<div class="section"><h2>ПРОГРЕСС ИССЛЕДОВАНИЯ</h2><small id="progressText">0%</small></div><div class="card"><b>Следопыт пустого города</b><div class="bar"><i id="xpbar"></i></div></div><div class="home-map-section"><div class="section"><h2>КАРТА ЭКСПЕДИЦИЙ</h2><small>Выбери район прямо на карте</small></div><div class="worldmap-toolbar"><span><i></i> КАРТА ОБНОВЛЕНА</span><b>СЕКТОР 07 · 4 РАЙОНА</b></div>
-<div class="city-map-frame">
-<div class="city-map-topline"><span>VEK CARTOGRAPHY DIVISION</span><b>MAP / 07-A</b></div>
-<div class="city-map">
-<img class="city-map-art" src="./assets/city-map.webp" alt="Карта разрушенного города: метро, Неон-маркет, заросший парк и старая фабрика" loading="eager">
-<button class="map-sector station-sector" onclick="openRegionFromMap('station')" aria-label="Открыть экспедиции: Станция Эхо"><span class="map-sector-icon">🚇</span><span class="map-sector-ring"></span><small>01 / UNDERGROUND</small><b>СТАНЦИЯ «ЭХО»</b><em>★☆☆☆</em></button>
-<button class="map-sector market-sector" onclick="openRegionFromMap('market')" aria-label="Открыть экспедиции: Неон-маркет"><span class="map-sector-icon">🏙️</span><span class="map-sector-ring"></span><small>02 / TRADE DISTRICT</small><b>НЕОН-МАРКЕТ</b><em>★★☆☆</em></button>
-<button class="map-sector park-sector" onclick="openRegionFromMap('park')" aria-label="Открыть экспедиции: Заросший парк"><span class="map-sector-icon">🌿</span><span class="map-sector-ring"></span><small>03 / GREEN ZONE</small><b>ЗАРОСШИЙ ПАРК</b><em>★★★☆</em></button>
-<button class="map-sector factory-sector" onclick="openRegionFromMap('factory')" aria-label="Открыть экспедиции: Старая фабрика"><span class="map-sector-icon">🏭</span><span class="map-sector-ring"></span><small>04 / INDUSTRIAL</small><b>СТАРАЯ ФАБРИКА</b><em>★★★★</em></button>
-<div class="map-central"><i></i><b>VEK</b><small>УЗЕЛ СВЯЗИ</small></div>
+<div class="home-command">
+ <div class="home-command-head"><div><div class="home-kicker">VEK GAMES <span>/ УБЕЖИЩЕ 07</span></div><h1>Центр выживших</h1></div><div class="home-live"><i></i> СИСТЕМА АКТИВНА</div></div>
+ <p>Город опасен. Проверь снаряжение и выбери следующий маршрут.</p>
+ <div class="home-main-actions"><button class="home-primary" onclick="show('adventure')"><span class="home-action-symbol">⌖</span><span><b>НАЧАТЬ ВЫЛАЗКУ</b><small>Выбрать сектор и задание</small></span><strong>›</strong></button><button class="home-secondary" onclick="show('worldmap')"><span>▦</span> КАРТА ГОРОДА <b>↗</b></button></div>
+ <div class="home-command-foot"><span>СВЯЗЬ С СЕКТОРАМИ</span><b>4 / 4 ДОСТУПНО</b></div>
 </div>
-<div class="city-map-coordinates"><span>LAT 07.04.21</span><span>GRID 4×4 / URBAN RUINS</span><span>LONG 19.88.03</span></div>
+<div class="home-status-title"><span>СОСТОЯНИЕ ОПЕРАТИВНИКА</span><small>ТЕКУЩИЙ СТАТУС</small></div>
+<div class="home-stats">
+ <div class="home-stat health"><span class="home-stat-icon">✚</span><div><small>ЗДОРОВЬЕ</small><b id="health">100/100</b></div><i>●</i></div>
+ <div class="home-stat level"><span class="home-stat-icon">⬆</span><div><small>УРОВЕНЬ</small><b id="level">1</b></div><i>●</i></div>
+ <div class="home-stat xp-stat"><span class="home-stat-icon">◇</span><div><small>ОПЫТ</small><b id="xp">0/100</b></div><i>●</i></div>
 </div>
-<div class="map-legend"><span><i class="legend-dot safe"></i> НИЗКАЯ УГРОЗА</span><span><i class="legend-dot medium"></i> СРЕДНЯЯ</span><span><i class="legend-dot danger"></i> ВЫСОКАЯ</span><span><i class="legend-dot extreme"></i> КРИТИЧЕСКАЯ</span></div>
-<div class="map-route-note"><b>⌖ ЦЕНТРАЛЬНЫЙ УЗЕЛ VEK</b><small>Выбери район прямо на карте — откроется экран заданий этого сектора.</small></div></div>
-<div class="section"><h2>ЧТО ДЕЛАЕМ ДАЛЬШЕ?</h2><small>Основные разделы</small></div><div class="tiles">
-<button class="tile" onclick="show('inventory')"><span class="emoji">🎒</span><b>Инвентарь</b><small>Собранные предметы</small></button><button class="tile" onclick="show('shop')"><span class="emoji">🛒</span><b>Магазин</b><small>Снаряжение и вещи</small></button><button class="tile" onclick="show('profile')"><span class="emoji">🧑‍🚀</span><b>Персонаж</b><small>Внешний вид и навыки</small></button><button class="tile" onclick="show('craft')"><span class="emoji">⚒️</span><b>Мастерская</b><small>Создавай снаряжение из найденных ресурсов</small></button>
-</div></section>
+<div class="home-progress"><div><b>ПРОГРЕСС РАЗВИТИЯ</b><span id="progressText">0%</span></div><div class="bar"><i id="xpbar"></i></div></div>
+<div class="home-section-head"><div><span>ИНФРАСТРУКТУРА</span><small>Быстрый доступ</small></div><b>01 — 04</b></div>
+<div class="home-shortcuts">
+ <button class="home-shortcut" onclick="show('inventory')"><span class="shortcut-icon">▤</span><span><b>Снаряжение</b><small>Инвентарь и экипировка</small></span><i>›</i></button>
+ <button class="home-shortcut" onclick="show('profile')"><span class="shortcut-icon">◉</span><span><b>Оперативник</b><small>Характеристики и навыки</small></span><i>›</i></button>
+ <button class="home-shortcut" onclick="show('shop')"><span class="shortcut-icon">₡</span><span><b>Торговый узел</b><small>Покупка и продажа ресурсов</small></span><i>›</i></button>
+ <button class="home-shortcut" onclick="show('craft')"><span class="shortcut-icon">⚒</span><span><b>Мастерская</b><small>Создание предметов</small></span><i>›</i></button>
+</div>
+<button class="home-map-preview" onclick="show('worldmap')"><img src="./assets/city-map.webp" alt="" loading="lazy"><span class="home-map-shade"></span><span class="home-map-copy"><small>НАВИГАЦИОННЫЙ ЦЕНТР · СЕКТОР 07</small><b>Карта заброшенного города</b><em>4 района · разная степень угрозы</em></span><span class="home-map-open">ОТКРЫТЬ <b>↗</b></span></button>
+</section>
 <section id="worldmap" class="panel world-map-screen">
 <button class="back" onclick="show('home')">← Назад</button>
 <div class="eyebrow">VEK // ГОРОДСКОЙ АТЛАС</div><h2>Карта города</h2>
