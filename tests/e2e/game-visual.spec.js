@@ -1,0 +1,103 @@
+const { test, expect } = require('@playwright/test');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const navigationPages = [
+  ['home', 'Главная'],
+  ['shelter', 'Убежище'],
+  ['worldmap', 'Карта'],
+  ['inventory', 'Снаряжение'],
+  ['shop', 'Магазин'],
+  ['craft', 'Мастерская'],
+  ['profile', 'Герой'],
+  ['story', 'Сюжет']
+];
+
+test.beforeEach(async ({ page }) => {
+  // Use an isolated starter profile. No real player's save is read or modified.
+  await page.addInitScript(() => {
+    localStorage.setItem('vek-demo-save', JSON.stringify({
+      tutorialCompleted: true,
+      tutorialStep: 0
+    }));
+  });
+
+  // Telegram's SDK is not needed for browser layout/gameplay checks.
+  await page.route('https://telegram.org/**', route => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript',
+    body: ''
+  }));
+});
+
+test('game boots without uncaught JavaScript errors', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+
+  await page.goto('/');
+  await expect(page.locator('.nav')).toBeVisible();
+  await expect(page.locator('#credits')).toHaveText('100');
+  await expect(page.locator('#home')).toHaveClass(/active/);
+  await expect(page.locator('#tutorialOverlay')).toHaveCount(0);
+  expect(pageErrors, 'uncaught browser errors').toEqual([]);
+});
+
+test('all primary screens render, navigate and fit the viewport', async ({ page }, testInfo) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+
+  await page.goto('/');
+  await expect(page.locator('.nav button')).toHaveCount(navigationPages.length);
+
+  const screenshotDir = testInfo.outputPath('screenshots');
+  fs.mkdirSync(screenshotDir, { recursive: true });
+
+  for (const [id] of navigationPages) {
+    await page.locator(`.nav button[data-page="${id}"]`).click();
+    const panel = page.locator(`#${id}`);
+    await expect(panel).toHaveClass(/active/);
+    await expect(panel).toBeVisible();
+
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth
+    }));
+    expect(
+      dimensions.document,
+      `horizontal overflow on screen "${id}" at ${dimensions.viewport}px`
+    ).toBeLessThanOrEqual(dimensions.viewport + 1);
+
+    await page.screenshot({
+      path: path.join(screenshotDir, `${id}.png`),
+      fullPage: true,
+      animations: 'disabled'
+    });
+  }
+
+  // Exercise the real map-to-expedition navigation as well as the bottom menu.
+  await page.locator('.nav button[data-page="worldmap"]').click();
+  await page.getByRole('button', { name: /Открыть экспедиции: Станция/ }).click();
+  await expect(page.locator('#adventure')).toHaveClass(/active/);
+  await expect(page.locator('#missionArea')).toContainText(/Станция|ОЖИДАНИЕ ВЫБОРА МАРШРУТА/);
+  await page.screenshot({
+    path: path.join(screenshotDir, 'adventure.png'),
+    fullPage: true,
+    animations: 'disabled'
+  });
+
+  expect(pageErrors, 'uncaught browser errors while navigating').toEqual([]);
+});
+
+test('visible local images load successfully', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.nav button[data-page="worldmap"]').click();
+  await expect(page.locator('.city-map-art')).toBeVisible();
+  await expect.poll(async () => page.locator('.city-map-art').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+
+  const brokenImages = await page.locator('img').evaluateAll(images =>
+    images
+      .filter(img => img.complete && img.naturalWidth === 0)
+      .map(img => img.getAttribute('src') || img.alt || '(image without source)')
+  );
+  expect(brokenImages, 'broken images already requested by the page').toEqual([]);
+});
