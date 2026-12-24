@@ -94,8 +94,11 @@ startMission=function(index){
  state.worldOps.huntRegion=null;save();renderRegionMissions();
 };
 resolveEvent=function(choice){
- const id=chosen,before=Number(state.runs)||0;
- baseResolveEvent(choice);
+ const id=chosen,before=Number(state.runs)||0,r=id?regions[id]:null,original=r?{coins:r.coins,xp:r.xp,risk:r.risk}:null,fx=id?regionFactor(id):{reward:1,risk:1};
+ try{
+  if(r&&original){r.coins=original.coins.map(v=>Math.max(1,Math.round(v*fx.reward)));r.xp=original.xp.map(v=>Math.max(1,Math.round(v*fx.reward)));r.risk=Math.max(1,Math.round(original.risk*fx.risk))}
+  baseResolveEvent(choice);
+ }finally{if(r&&original){r.coins=original.coins;r.xp=original.xp;r.risk=original.risk}}
  if(id&&Number(state.runs)>before&&state.story?.completed){
   const c=ensureWorldOps().contracts[id];if(!c.bossDone)c.runs=Math.min(2,c.runs+1);
   save();renderOperationsBoard();
