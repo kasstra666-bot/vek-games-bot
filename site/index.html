@@ -924,9 +924,9 @@ function combatAction(action){
  else if(action==='surge'){f.nextDamageBoost=1.5;f.notice='🔥 Боевой настрой активирован: следующая атака нанесёт на 50% больше урона.';f.effect='artifact'}
  else if(action==='defend'){f.defending=true;f.playerArmor={turns:2,reduction:.35};f.notice='Защитная стойка: урон снижен, броня действует на 2 атаки.'}
  else if(action==='artifact'){
-  if(equipped.rarity==='rare'){const damage=Math.max(2,Math.round(st.strength*2.3+Math.random()*4));f.hp=Math.max(0,f.hp-damage);f.notice='💠 Импульсный удар наносит '+damage+' урона!';f.effect='artifact'}
+  if(equipped.rarity==='rare'){const moveBoost=f.nextDamageBoost||1,guard=f.enemyGuard?0.72:1;f.nextDamageBoost=0;f.enemyGuard=0;const damage=Math.max(2,Math.round((st.strength*2.3+Math.random()*4)*moveBoost*guard));f.hp=Math.max(0,f.hp-damage);f.notice='💠 Импульсный удар наносит '+damage+' урона!';f.effect='artifact'}
   else if(equipped.rarity==='epic'){f.artifactShield=true;f.notice='🛡️ Фазовый щит готов полностью поглотить следующую атаку.';f.effect='artifact'}
-  else{const damage=Math.max(3,Math.round(st.strength*2.9+Math.random()*6)),heal=Math.min(Math.ceil(maxHealth()*.17),maxHealth()-state.health);f.hp=Math.max(0,f.hp-damage);state.health+=heal;f.notice='🌌 Сингулярный разлом: '+damage+' урона и +'+heal+' HP.';f.effect='artifact'}
+  else{const moveBoost=f.nextDamageBoost||1,guard=f.enemyGuard?0.72:1;f.nextDamageBoost=0;f.enemyGuard=0;const damage=Math.max(3,Math.round((st.strength*2.9+Math.random()*6)*moveBoost*guard)),heal=Math.min(Math.ceil(maxHealth()*.17),maxHealth()-state.health);f.hp=Math.max(0,f.hp-damage);state.health+=heal;f.notice='🌌 Сингулярный разлом: '+damage+' урона и +'+heal+' HP.';f.effect='artifact'}
  }
  else{
   const heavy=action==='heavy',powerMove=action==='power',moveBoost=f.nextDamageBoost||1;
