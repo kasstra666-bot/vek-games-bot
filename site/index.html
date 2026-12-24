@@ -1225,7 +1225,29 @@ function normalizeSavedState(){
  Object.keys(state.shopPurchases).forEach(id=>{state.shopPurchases[id]=Math.min(SHOP_HOURLY_LIMIT,integer(state.shopPurchases[id],0))});
  if(!chosen||!regions[chosen]){chosen=null;activeRun=null;selectedTaskIndex=null}
  else if(selectedTaskIndex!==null&&(!Number.isInteger(selectedTaskIndex)||selectedTaskIndex<0||selectedTaskIndex>=regions[chosen].tasks.length)){selectedTaskIndex=null;activeRun=null}
- if(activeRun&&(!activeRun.task||!activeRun.event)){activeRun=null;selectedTaskIndex=null}
+ if(activeRun&&(!Array.isArray(activeRun.task)||activeRun.task.length<3||!activeRun.event||typeof activeRun.event!=='object'||Array.isArray(activeRun.event))){activeRun=null;selectedTaskIndex=null}
+ if(activeRun){
+  if(!Array.isArray(activeRun.event.choices))activeRun.event.choices=activeRun.event.rarity==='divine'?[]:[['careful','Действовать осторожно','Проверить окружение и снизить риск.'],['search','Рискнуть ради добычи','Попытаться получить больше ресурсов.']];
+  if(activeRun.combat!==null&&(typeof activeRun.combat!=='object'||Array.isArray(activeRun.combat)))activeRun.combat=null;
+  if(activeRun.combat){
+   const c=activeRun.combat;
+   c.maxEnergy=6;c.energy=Math.min(6,integer(c.energy,2));c.turns=integer(c.turns,0);
+   c.maxHp=Math.max(1,integer(c.maxHp,integer(c.hp,1,1),1));c.hp=Math.min(c.maxHp,integer(c.hp,c.maxHp));
+   c.attack=integer(c.attack,1,1);c.baseAttack=integer(c.baseAttack,c.attack,1);c.agility=integer(c.agility,5);
+   c.phase=Math.min(3,integer(c.phase,1,1));c.artIndex=Math.min(15,integer(c.artIndex,0));
+   c.name=typeof c.name==='string'?c.name:'Противник';c.rarity=rarityInfo[c.rarity]?c.rarity:'common';
+   c.pending=!!c.pending;c.boss=!!c.boss;c.defeated=!!c.defeated;c.lost=!!c.lost;c.avoided=!!c.avoided;
+   c.enemyGuard=c.enemyGuard?1:0;c.artifactShield=!!c.artifactShield;c.guaranteedDodge=!!c.guaranteedDodge;
+   c.nextDamageBoost=Number(c.nextDamageBoost)===1.5?1.5:0;c.enemyPierce=Math.max(0,Math.min(.9,Number(c.enemyPierce)||0));c.enemyDamageMult=Math.max(.5,Math.min(2.5,Number(c.enemyDamageMult)||1));
+   const cleanStatuses=value=>{const out={};if(value&&typeof value==='object'&&!Array.isArray(value))['poison','bleed','stun'].forEach(type=>{const v=value[type];if(v&&typeof v==='object'){const turns=Math.min(10,integer(v.turns,0));if(turns>0)out[type]={turns,damage:integer(v.damage,0)}}});return out};
+   c.enemyStatuses=cleanStatuses(c.enemyStatuses);c.playerStatuses=cleanStatuses(c.playerStatuses);
+   const resist={};if(c.statusResistances&&typeof c.statusResistances==='object')['poison','bleed','stun'].forEach(type=>{if(c.statusResistances[type]!==undefined)resist[type]=Math.max(0,Math.min(1,Number(c.statusResistances[type])||0))});c.statusResistances=resist;
+   if(c.pendingPlayerStatus&&['poison','bleed'].includes(c.pendingPlayerStatus.type))c.pendingPlayerStatus={type:c.pendingPlayerStatus.type,turns:Math.min(5,integer(c.pendingPlayerStatus.turns,1,1)),damage:integer(c.pendingPlayerStatus.damage,1,1)};else c.pendingPlayerStatus=null;
+   if(c.playerArmor&&typeof c.playerArmor==='object')c.playerArmor={turns:Math.min(2,integer(c.playerArmor.turns,0)),reduction:Math.max(0,Math.min(.75,Number(c.playerArmor.reduction)||.35))};else c.playerArmor=null;
+   c.notice=typeof c.notice==='string'?c.notice:'';c.statusNotice=typeof c.statusNotice==='string'?c.statusNotice:'';
+   if(!['critical','double','hit','miss','dodge','artifact','enemy-special','win'].includes(c.effect))c.effect='';
+  }
+ }
  state.health=Math.min(state.health,maxHealth());
 }
 normalizeSavedState();
