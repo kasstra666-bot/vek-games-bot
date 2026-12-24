@@ -950,7 +950,13 @@ function toggleRegionSelection(){
 }
 function openRegionFromMap(id){if(!regions[id])return;show('adventure');chooseRegion(id)}
 function chooseRegion(id){
- chosen=id;activeRun=null;selectedTaskIndex=null;
+ if(!regions[id])return;
+ if(activeRun){
+  const area=document.getElementById('missionArea');
+  if(area){const note=area.querySelector('.mission-detail');if(note)note.insertAdjacentHTML('afterbegin','<p class="notice">⚠️ Сначала заверши текущую экспедицию или нажми «Вернуться к выбору исследования». Прогресс активной вылазки сохранён.</p>')}
+  return;
+ }
+ chosen=id;selectedTaskIndex=null;
  const grid=document.querySelector('.region-grid');
  if(grid){grid.style.display='none';if(grid.previousElementSibling)grid.previousElementSibling.style.display='none'}
  document.querySelectorAll('.region').forEach(x=>x.classList.toggle('selected',x.dataset.region===id));
