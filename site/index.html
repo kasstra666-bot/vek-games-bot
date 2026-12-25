@@ -1782,7 +1782,7 @@ async function submitServerCombatAction(action){
 }
 async function combatAction(action){
  if(!activeRun?.combat)return;const f=activeRun.combat,st=baseStats();if(f.defeated||f.lost||f.avoided||f.serverBusy)return;
- if(action==='engage'){f.pending=false;refresh();renderRegionMissions();return}
+ if(action==='engage'){f.pending=false;renderRegionMissions();return}
  if(f.serverAuthoritative&&action==='avoid'){f.notice='Скрытное прохождение будет доступно после переноса событий на сервер.';renderRegionMissions();return}
  if(action==='avoid'&&f.boss)return;
  if(action==='avoid'){const damage=applyIncomingDamage(Math.max(2,Math.round(f.attack*.3)));state.health=Math.max(1,state.health-damage);f.avoided=true;f.avoidDamage=damage;state.log.unshift('Избежал встречи с '+f.name+'. Потеряно '+damage+' здоровья.');state.log=state.log.slice(0,6);refresh();renderRegionMissions();return}
