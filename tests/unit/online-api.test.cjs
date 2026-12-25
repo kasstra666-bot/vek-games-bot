@@ -453,3 +453,73 @@ test('server rejects invalid consumables, stale revisions and string revisions',
   assert.equal(stringRevision.status,400);
   assert.equal(fixture.getRevision(),3);
 });
+
+
+test('server upgrades shelter facility, charges authoritative costs and grants medbay health', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({
+    playerClass:'scout',health:70,credits:100,
+    inventory:{scrap:8,fabric:6},shelter:{medbay:0,generator:0,radio:0,workshop:0},
+    equipment:{},skills:{}
+  },5);
+  const response = await worker.fetch(new Request('https://api.example/api/player/shelter/upgrade', {
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({facilityId:'medbay',expectedRevision:5})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.level,1);
+  assert.equal(result.snapshot.shelter.medbay,1);
+  assert.equal(result.snapshot.credits,15);
+  assert.equal(result.snapshot.inventory.scrap,undefined);
+  assert.equal(result.snapshot.inventory.fabric,undefined);
+  assert.equal(result.snapshot.health,82);
+  assert.equal(result.cloudSave.revision,6);
+  assert.equal(fixture.getRevision(),6);
+});
+
+test('server applies shelter upgrade costs for all facilities and refuses max level', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSkillEnv({
+    credits:1000,inventory:{scrap:100,fabric:100,cell:100,circuit:100,alloy:100},
+    shelter:{medbay:0,generator:0,radio:0,workshop:0},equipment:{}
+  },1);
+  for (const facilityId of ['generator','radio','workshop']) {
+    const response=await worker.fetch(new Request('https://api.example/api/player/shelter/upgrade',{
+      method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+      body:JSON.stringify({facilityId,expectedRevision:fixture.getRevision()})
+    }),fixture.env);
+    assert.equal(response.status,200);
+    assert.equal((await response.json()).snapshot.shelter[facilityId],1);
+  }
+  const maxed=makeSkillEnv({credits:1000,inventory:{},shelter:{medbay:3}},1);
+  const response=await worker.fetch(new Request('https://api.example/api/player/shelter/upgrade',{
+    method:'POST',headers:{authorization:'Bearer '+maxed.token,'content-type':'application/json'},
+    body:JSON.stringify({facilityId:'medbay',expectedRevision:1})
+  }),maxed.env);
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'shelter_facility_max_level');
+});
+
+test('server rejects unknown shelter facilities, insufficient resources and invalid revisions without charging', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSkillEnv({credits:10,inventory:{scrap:1},shelter:{medbay:0}},3);
+  const unknown=await worker.fetch(new Request('https://api.example/api/player/shelter/upgrade',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({facilityId:'vault',expectedRevision:3})
+  }),fixture.env);
+  assert.equal(unknown.status,400);
+  const insufficient=await worker.fetch(new Request('https://api.example/api/player/shelter/upgrade',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({facilityId:'medbay',expectedRevision:3})
+  }),fixture.env);
+  assert.equal(insufficient.status,409);
+  assert.equal((await insufficient.json()).error,'insufficient_shelter_resources');
+  assert.equal(fixture.getSnapshot().credits,10);
+  assert.equal(fixture.getRevision(),3);
+  const stringRevision=await worker.fetch(new Request('https://api.example/api/player/shelter/upgrade',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({facilityId:'medbay',expectedRevision:'3'})
+  }),fixture.env);
+  assert.equal(stringRevision.status,400);
+});
