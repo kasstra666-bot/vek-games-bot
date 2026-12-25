@@ -744,7 +744,54 @@ async function handle(request, env) {
     const challenges=await env.DB.prepare("SELECT c.id,c.status,c.expires_at,c.created_at,c.challenger_id,c.target_id,pc.first_name AS challenger_name,pt.first_name AS target_name,pc.public_id AS challenger_public_id,pt.public_id AS target_public_id FROM pvp_challenges c JOIN players pc ON pc.telegram_id=c.challenger_id JOIN players pt ON pt.telegram_id=c.target_id WHERE (c.challenger_id=? OR c.target_id=?) AND c.status='pending' ORDER BY c.created_at DESC LIMIT 20").bind(playerId,playerId).all();
     const active=await env.DB.prepare("SELECT * FROM pvp_matches WHERE (challenger_id=? OR opponent_id=?) AND status='active' ORDER BY updated_at DESC LIMIT 1").bind(playerId,playerId).first();
     const recent=await env.DB.prepare("SELECT * FROM pvp_matches WHERE (challenger_id=? OR opponent_id=?) AND status='completed' ORDER BY finished_at DESC LIMIT 5").bind(playerId,playerId).all();
-    return response({ok:true,profile:profile||{rating:1000,wins:0,losses:0,draws:0},challenges:(challenges.results||[]).map(row=>({...row,direction:row.challenger_id===playerId?"outgoing":"incoming",challenger_id:undefined,target_id:undefined})),activeMatch:active?pvpPublicMatch(active,playerId):null,recentMatches:(recent.results||[]).map(row=>pvpPublicMatch(row,playerId)).filter(Boolean)});
+    const queue=await env.DB.prepare("SELECT rating,joined_at,expires_at FROM pvp_matchmaking_queue WHERE player_id=? AND expires_at>?").bind(playerId,now).first();
+    const queueAhead=queue?await env.DB.prepare("SELECT COUNT(*) AS ahead FROM pvp_matchmaking_queue WHERE expires_at>? AND (rating<? OR (rating=? AND joined_at<?))").bind(now,Number(queue.rating),Number(queue.rating),Number(queue.joined_at)).first():null;
+    return response({ok:true,profile:profile||{rating:1000,wins:0,losses:0,draws:0},queue:queue?{status:"queued",rating:Number(queue.rating),joinedAt:Number(queue.joined_at),expiresAt:Number(queue.expires_at),position:Number(queueAhead?.ahead||0)+1}:null,challenges:(challenges.results||[]).map(row=>({...row,direction:row.challenger_id===playerId?"outgoing":"incoming",challenger_id:undefined,target_id:undefined})),activeMatch:active?pvpPublicMatch(active,playerId):null,recentMatches:(recent.results||[]).map(row=>pvpPublicMatch(row,playerId)).filter(Boolean)});
+  }
+
+  if(url.pathname==="/api/pvp/queue/join"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    const now=Math.floor(Date.now()/1000);
+    await env.DB.prepare("DELETE FROM pvp_matchmaking_queue WHERE expires_at<=?").bind(now).run();
+    const active=await env.DB.prepare("SELECT id FROM pvp_matches WHERE status='active' AND (challenger_id=? OR opponent_id=?) LIMIT 1").bind(playerId,playerId).first();
+    if(active)return response({error:"pvp_match_active"},409);
+    const ratingRow=await env.DB.prepare("SELECT rating FROM pvp_ratings WHERE player_id=?").bind(playerId).first();
+    const rating=Number(ratingRow?.rating||1000);
+    const ownSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
+    if(!ownSave)return response({error:"player_save_unavailable"},409);
+    await env.DB.prepare("INSERT INTO pvp_matchmaking_queue (player_id,rating,joined_at,expires_at) VALUES (?,?,?,?) ON CONFLICT(player_id) DO UPDATE SET rating=excluded.rating,expires_at=excluded.expires_at").bind(playerId,rating,now,now+1800).run();
+    const own=await env.DB.prepare("SELECT joined_at FROM pvp_matchmaking_queue WHERE player_id=?").bind(playerId).first();
+    const waited=Math.max(0,now-Number(own?.joined_at||now));
+    const ratingWindow=Math.min(600,100+Math.floor(waited/15)*50);
+    const candidate=await env.DB.prepare("SELECT q.player_id,q.rating,p.first_name,s.snapshot_json FROM pvp_matchmaking_queue q JOIN players p ON p.telegram_id=q.player_id JOIN player_saves s ON s.player_id=q.player_id WHERE q.player_id<>? AND q.expires_at>? AND ABS(q.rating-?)<=? AND NOT EXISTS (SELECT 1 FROM pvp_active_players a WHERE a.player_id=q.player_id) AND NOT EXISTS (SELECT 1 FROM pvp_matches m WHERE m.status='active' AND (m.challenger_id=q.player_id OR m.opponent_id=q.player_id)) ORDER BY ABS(q.rating-?),q.joined_at LIMIT 1").bind(playerId,now,rating,ratingWindow,rating).first();
+    if(!candidate){
+      const position=await env.DB.prepare("SELECT COUNT(*) AS ahead FROM pvp_matchmaking_queue WHERE expires_at>? AND (rating<? OR (rating=? AND joined_at<?))").bind(now,rating,rating,Number(own?.joined_at||now)).first();
+      return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,position:Number(position?.ahead||0)+1});
+    }
+    let a,b;try{
+      const me=await env.DB.prepare("SELECT first_name FROM players WHERE telegram_id=?").bind(playerId).first();
+      a=pvpCombatant(JSON.parse(ownSave.snapshot_json),{id:playerId,name:me?.first_name||"Выживший"});
+      b=pvpCombatant(JSON.parse(candidate.snapshot_json),{id:String(candidate.player_id),name:candidate.first_name||"Выживший"});
+    }catch{return response({error:"player_save_corrupt"},409);}
+    const challengeId=crypto.randomUUID(),matchId=crypto.randomUUID(),state={players:{[a.id]:a,[b.id]:b},round:0,log:[]};
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO pvp_challenges (id,challenger_id,target_id,status,expires_at,created_at,updated_at) SELECT ?,?,?, 'accepted',?,?,? WHERE EXISTS (SELECT 1 FROM pvp_matchmaking_queue WHERE player_id=? AND expires_at>?) AND EXISTS (SELECT 1 FROM pvp_matchmaking_queue WHERE player_id=? AND expires_at>?) AND NOT EXISTS (SELECT 1 FROM pvp_active_players WHERE player_id IN (?,?))").bind(challengeId,playerId,String(candidate.player_id),now+60,now,now,playerId,now,String(candidate.player_id),now,playerId,String(candidate.player_id)),
+      env.DB.prepare("INSERT OR IGNORE INTO pvp_matches (id,challenge_id,challenger_id,opponent_id,state_json,turn_player_id,action_seq,status,created_at,updated_at) SELECT ?,?,?,?,?,?,0,'active',?,? WHERE EXISTS (SELECT 1 FROM pvp_challenges WHERE id=? AND status='accepted')").bind(matchId,challengeId,playerId,String(candidate.player_id),JSON.stringify(state),playerId,now,now,challengeId),
+      env.DB.prepare("INSERT OR IGNORE INTO pvp_active_players (player_id,match_id) SELECT ?,? WHERE EXISTS (SELECT 1 FROM pvp_matches WHERE id=?) AND NOT EXISTS (SELECT 1 FROM pvp_active_players WHERE player_id=?) UNION ALL SELECT ?,? WHERE EXISTS (SELECT 1 FROM pvp_matches WHERE id=?) AND NOT EXISTS (SELECT 1 FROM pvp_active_players WHERE player_id=?)").bind(playerId,matchId,matchId,playerId,String(candidate.player_id),matchId,matchId,String(candidate.player_id)),
+      env.DB.prepare("INSERT OR IGNORE INTO pvp_ratings (player_id,rating,wins,losses,draws,updated_at) SELECT ?,1000,0,0,0,? WHERE EXISTS (SELECT 1 FROM pvp_matches WHERE id=?) UNION ALL SELECT ?,1000,0,0,0,? WHERE EXISTS (SELECT 1 FROM pvp_matches WHERE id=?)").bind(playerId,now,matchId,String(candidate.player_id),now,matchId),
+      env.DB.prepare("DELETE FROM pvp_matchmaking_queue WHERE player_id IN (?,?) AND EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND (SELECT COUNT(*) FROM pvp_active_players WHERE match_id=?)=2)").bind(playerId,String(candidate.player_id),matchId,matchId),
+      env.DB.prepare("DELETE FROM pvp_challenges WHERE id=? AND NOT EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND (SELECT COUNT(*) FROM pvp_active_players WHERE match_id=?)=2)").bind(challengeId,matchId,matchId)
+    ]);
+    const match=await env.DB.prepare("SELECT * FROM pvp_matches WHERE id=? AND status='active'").bind(matchId).first();
+    if(match)return response({ok:true,status:"matched",match:pvpPublicMatch(match,playerId)},201);
+    const stillQueued=await env.DB.prepare("SELECT player_id FROM pvp_matchmaking_queue WHERE player_id=? AND expires_at>?").bind(playerId,now).first();
+    return stillQueued?response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,position:1}):response({error:"matchmaking_conflict"},409);
+  }
+
+  if(url.pathname==="/api/pvp/queue/cancel"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    await env.DB.prepare("DELETE FROM pvp_matchmaking_queue WHERE player_id=?").bind(playerId).run();
+    return response({ok:true,status:"cancelled"});
   }
 
   if(url.pathname==="/api/pvp/challenge"&&request.method==="POST"){
