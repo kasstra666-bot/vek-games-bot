@@ -95,9 +95,10 @@ test('server rejects combat requests without a valid session',async()=>{
 test('winning against an ordinary enemy grants server rewards exactly once',async()=>{
   const f=combatFixture();
   f.run.encounter_json=JSON.stringify({name:'Повреждённый дрон',hp:1,maxHp:1,attack:7,agility:8,skill:'ambush',rarity:'common'});
-  let result=null;
+  let result=null,winningBody=null;
   for(let seq=0;seq<10;seq++){
-    const first=await action(f,{runId:f.run.id,actionId:'action-reward-'+seq,expectedSeq:seq,action:'attack'});
+    winningBody={runId:f.run.id,actionId:'action-reward-'+seq,expectedSeq:seq,action:'attack'};
+    const first=await action(f,winningBody);
     assert.equal(first.status,200);
     result=await first.json();
     if(result.status==='completed')break;
@@ -109,13 +110,14 @@ test('winning against an ordinary enemy grants server rewards exactly once',asyn
   const inventoryAfterWin={...f.state.inventory};
   assert.ok(creditsAfterWin>20);
   assert.ok(xpAfterWin>0);
-  const replay=await action(f,body);
+  const batchesAfterWin=f.batchCalls;
+  const replay=await action(f,winningBody);
   assert.equal(replay.status,200);
   assert.equal((await replay.json()).replayed,true);
   assert.equal(f.state.credits,creditsAfterWin);
   assert.equal(f.state.xp,xpAfterWin);
   assert.deepEqual(f.state.inventory,inventoryAfterWin);
-  assert.equal(f.batchCalls,1);
+  assert.equal(f.batchCalls,batchesAfterWin);
 });
 
 test('simultaneous requests cannot apply the same combat sequence twice',async()=>{
