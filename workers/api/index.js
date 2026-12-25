@@ -216,6 +216,15 @@ const SERVER_RESOURCE_SELL_PRICES = {
  steelBearing:5,ceramicPlate:11,servoMotor:26,reactorGlass:49,singularityCore:110
 };
 const SERVER_GEAR_SLOTS = { jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back" };
+const SERVER_TRADEABLE_ITEMS = new Set([
+ ...Object.keys(SERVER_RESOURCE_SELL_PRICES),...Object.keys(SERVER_GEAR_SLOTS),
+ ...SERVER_SHOP_PRODUCTS.map(([id])=>id),...Object.keys(SERVER_CRAFT_RECIPES)
+]);
+function marketSellerTag(playerId){
+ let hash=2166136261;for(let i=0;i<String(playerId).length;i++){hash^=String(playerId).charCodeAt(i);hash=Math.imul(hash,16777619);}
+ return "ОПЕРАТИВНИК-"+(hash>>>0).toString(36).toUpperCase().slice(-5);
+}
+
 
 const SERVER_SHELTER_STAFF = {
  engineer:{name:"Янек Орлов",cost:{credits:110,scrap:10,circuit:2}},
@@ -909,6 +918,96 @@ async function handle(request, env) {
     const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
     if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
     return response({ ok:true, itemId, price, snapshot, cloudSave:{ schemaVersion:Number(saved.schema_version)||1, revision:expectedRevision+1, updatedAt:now } });
+  }
+
+
+  if(url.pathname==="/api/market/listings"&&request.method==="GET"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    const now=Math.floor(Date.now()/1000),rows=await env.DB.prepare("SELECT id,seller_id,item_id,quantity,remaining_quantity,unit_price,created_at,updated_at,revision FROM player_market_listings WHERE status='active' AND remaining_quantity>0 ORDER BY created_at DESC LIMIT 100").all();
+    const listings=(rows.results||[]).map(row=>({id:row.id,itemId:row.item_id,quantity:Number(row.remaining_quantity)||0,unitPrice:Number(row.unit_price)||0,createdAt:Number(row.created_at)||0,updatedAt:Number(row.updated_at)||0,revision:Number(row.revision)||1,sellerTag:marketSellerTag(row.seller_id),mine:row.seller_id===playerId}));
+    return response({ok:true,listings,updatedAt:now,maxActiveListings:10,maxQuantity:99,maxUnitPrice:100000});
+  }
+
+  if(url.pathname==="/api/market/listings/create"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const itemId=typeof body.itemId==="string"?body.itemId:"",quantity=body.quantity,unitPrice=body.unitPrice,expectedRevision=body.expectedRevision;
+    if(!SERVER_TRADEABLE_ITEMS.has(itemId)||!Number.isSafeInteger(quantity)||quantity<1||quantity>99||!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>100000||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_market_listing"},400);
+    const saved=await env.DB.prepare("SELECT schema_version,revision,snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
+    if(!saved)return response({error:"save_not_migrated"},409);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
+    const active=await env.DB.prepare("SELECT COUNT(*) AS count FROM player_market_listings WHERE seller_id=? AND status='active'").bind(playerId).first();
+    if(Number(active?.count)||0>=10)return response({error:"market_listing_limit"},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    snapshot.inventory=snapshot.inventory&&typeof snapshot.inventory==="object"&&!Array.isArray(snapshot.inventory)?snapshot.inventory:{};
+    const owned=Number(snapshot.inventory[itemId])||0;if(!Number.isSafeInteger(owned)||owned<quantity)return response({error:"market_item_not_owned"},409);
+    snapshot.inventory[itemId]=owned-quantity;if(!snapshot.inventory[itemId])delete snapshot.inventory[itemId];
+    snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Общий рынок: выставлено "+quantity+" ед. "+itemId+" по "+unitPrice+" ₡ за штуку.");snapshot.log=snapshot.log.slice(0,6);
+    const now=Math.floor(Date.now()/1000),listingId=crypto.randomUUID();
+    const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND (SELECT COUNT(*) FROM player_market_listings WHERE seller_id=? AND status='active')<10").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,playerId);
+    const listingStmt=env.DB.prepare("INSERT INTO player_market_listings (id,seller_id,item_id,quantity,remaining_quantity,unit_price,status,revision,created_at,updated_at) SELECT ?,?,?,?,?,?,'active',1,?,? WHERE EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)").bind(listingId,playerId,itemId,quantity,quantity,unitPrice,now,now,playerId,expectedRevision+1);
+    const writes=await env.DB.batch([saveStmt,listingStmt]);if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)return response({error:"market_listing_conflict"},409);
+    return response({ok:true,listing:{id:listingId,itemId,quantity,unitPrice,sellerTag:marketSellerTag(playerId),mine:true},snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
+  }
+
+  if(url.pathname==="/api/market/listings/cancel"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const listingId=typeof body.listingId==="string"?body.listingId:"",expectedRevision=body.expectedRevision;
+    if(!/^[a-zA-Z0-9-]{8,64}$/.test(listingId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_market_cancel"},400);
+    const listing=await env.DB.prepare("SELECT id,seller_id,item_id,remaining_quantity,status,revision FROM player_market_listings WHERE id=?").bind(listingId).first();
+    if(!listing||listing.seller_id!==playerId)return response({error:"market_listing_not_found"},404);
+    if(listing.status!=="active"||Number(listing.remaining_quantity)<1)return response({error:"market_listing_not_active"},409);
+    const saved=await env.DB.prepare("SELECT schema_version,revision,snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
+    if(!saved)return response({error:"save_not_migrated"},409);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    snapshot.inventory=snapshot.inventory&&typeof snapshot.inventory==="object"&&!Array.isArray(snapshot.inventory)?snapshot.inventory:{};
+    const returned=Number(listing.remaining_quantity)||0;snapshot.inventory[listing.item_id]=(Number(snapshot.inventory[listing.item_id])||0)+returned;
+    snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Общий рынок: лот снят. Возвращено "+returned+" ед. "+listing.item_id+".");snapshot.log=snapshot.log.slice(0,6);
+    const now=Math.floor(Date.now()/1000);
+    const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND seller_id=? AND status='active' AND revision=?)").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,listingId,playerId,Number(listing.revision));
+    const listingStmt=env.DB.prepare("UPDATE player_market_listings SET remaining_quantity=0,status='cancelled',revision=revision+1,updated_at=? WHERE id=? AND seller_id=? AND status='active' AND revision=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)").bind(now,listingId,playerId,Number(listing.revision),playerId,expectedRevision+1);
+    const writes=await env.DB.batch([saveStmt,listingStmt]);if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)return response({error:"market_listing_conflict"},409);
+    return response({ok:true,listingId,returned,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
+  }
+
+  if(url.pathname==="/api/market/listings/buy"&&request.method==="POST"){
+    const buyerId=await requirePlayer(request,env);if(!buyerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const listingId=typeof body.listingId==="string"?body.listingId:"",quantity=body.quantity,expectedRevision=body.expectedRevision,actionId=typeof body.actionId==="string"?body.actionId:"";
+    if(!/^[a-zA-Z0-9-]{8,64}$/.test(listingId)||!Number.isSafeInteger(quantity)||quantity<1||quantity>99||!Number.isSafeInteger(expectedRevision)||expectedRevision<1||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId))return response({error:"invalid_market_purchase"},400);
+    const previous=await env.DB.prepare("SELECT buyer_id,result_json FROM market_transactions WHERE action_id=?").bind(actionId).first();
+    if(previous){if(previous.buyer_id!==buyerId)return response({error:"market_action_id_conflict"},409);try{return response({...JSON.parse(previous.result_json),replayed:true});}catch{return response({error:"market_transaction_corrupt"},500);}}
+    const listing=await env.DB.prepare("SELECT id,seller_id,item_id,remaining_quantity,unit_price,status,revision FROM player_market_listings WHERE id=?").bind(listingId).first();
+    if(!listing||listing.status!=="active")return response({error:"market_listing_not_found"},404);
+    if(listing.seller_id===buyerId)return response({error:"cannot_buy_own_listing"},409);
+    const remaining=Number(listing.remaining_quantity)||0;if(quantity>remaining)return response({error:"market_quantity_unavailable"},409);
+    const total=Number(listing.unit_price)*quantity;if(!Number.isSafeInteger(total)||total<1||total>9900000)return response({error:"invalid_market_price"},409);
+    const buyerSaved=await env.DB.prepare("SELECT schema_version,revision,snapshot_json FROM player_saves WHERE player_id=?").bind(buyerId).first();
+    if(!buyerSaved)return response({error:"save_not_migrated"},409);
+    if(Number(buyerSaved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(buyerSaved.revision)},409);
+    const sellerSaved=await env.DB.prepare("SELECT revision,snapshot_json FROM player_saves WHERE player_id=?").bind(listing.seller_id).first();
+    if(!sellerSaved)return response({error:"market_seller_save_missing"},409);
+    const sellerRevision=Number(sellerSaved.revision)||1;
+    let buyerSnapshot,sellerSnapshot;try{buyerSnapshot=JSON.parse(buyerSaved.snapshot_json);sellerSnapshot=JSON.parse(sellerSaved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    if((Number(buyerSnapshot.credits)||0)<total)return response({error:"insufficient_credits"},409);
+    buyerSnapshot.inventory=buyerSnapshot.inventory&&typeof buyerSnapshot.inventory==="object"&&!Array.isArray(buyerSnapshot.inventory)?buyerSnapshot.inventory:{};
+    sellerSnapshot.inventory=sellerSnapshot.inventory&&typeof sellerSnapshot.inventory==="object"&&!Array.isArray(sellerSnapshot.inventory)?sellerSnapshot.inventory:{};
+    buyerSnapshot.credits=(Number(buyerSnapshot.credits)||0)-total;
+    buyerSnapshot.inventory[listing.item_id]=(Number(buyerSnapshot.inventory[listing.item_id])||0)+quantity;
+    buyerSnapshot.log=Array.isArray(buyerSnapshot.log)?buyerSnapshot.log:[];buyerSnapshot.log.unshift("Общий рынок: куплено "+quantity+" ед. "+listing.item_id+" за "+total+" ₡.");buyerSnapshot.log=buyerSnapshot.log.slice(0,6);
+    sellerSnapshot.credits=(Number(sellerSnapshot.credits)||0)+total;
+    sellerSnapshot.log=Array.isArray(sellerSnapshot.log)?sellerSnapshot.log:[];sellerSnapshot.log.unshift("Общий рынок: продано "+quantity+" ед. "+listing.item_id+" за "+total+" ₡.");sellerSnapshot.log=sellerSnapshot.log.slice(0,6);
+    const now=Math.floor(Date.now()/1000),nextBuyerRevision=expectedRevision+1,nextSellerRevision=sellerRevision+1;
+    const resultPayload={ok:true,transaction:{listingId,itemId:listing.item_id,quantity,unitPrice:Number(listing.unit_price),total,sellerTag:marketSellerTag(listing.seller_id)},snapshot:buyerSnapshot,cloudSave:{schemaVersion:Number(buyerSaved.schema_version)||1,revision:nextBuyerRevision,updatedAt:now}};
+    const buyerStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?)").bind(JSON.stringify(buyerSnapshot),now,buyerId,expectedRevision,listingId,quantity,Number(listing.revision),listing.seller_id,sellerRevision,actionId);
+    const sellerStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?)").bind(JSON.stringify(sellerSnapshot),now,listing.seller_id,sellerRevision,buyerId,nextBuyerRevision,listingId,quantity,Number(listing.revision),actionId);
+    const listingStmt=env.DB.prepare("UPDATE player_market_listings SET remaining_quantity=remaining_quantity-?,status=CASE WHEN remaining_quantity-?<=0 THEN 'sold' ELSE 'active' END,revision=revision+1,updated_at=? WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?)").bind(quantity,quantity,now,listingId,quantity,Number(listing.revision),buyerId,nextBuyerRevision,listing.seller_id,nextSellerRevision,actionId);
+    const transactionStmt=env.DB.prepare("INSERT INTO market_transactions (action_id,listing_id,buyer_id,seller_id,item_id,quantity,unit_price,total_price,result_json,created_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND revision=?)").bind(actionId,listingId,buyerId,listing.seller_id,listing.item_id,quantity,Number(listing.unit_price),total,JSON.stringify(resultPayload),now,buyerId,nextBuyerRevision,listing.seller_id,nextSellerRevision,listingId,Number(listing.revision)+1);
+    const writes=await env.DB.batch([buyerStmt,sellerStmt,listingStmt,transactionStmt]);
+    if(writes.some(item=>Number(item?.meta?.changes||0)!==1))return response({error:"market_purchase_conflict"},409);
+    return response(resultPayload);
   }
 
   if (url.pathname === "/api/player/shelter/upgrade" && request.method === "POST") {
