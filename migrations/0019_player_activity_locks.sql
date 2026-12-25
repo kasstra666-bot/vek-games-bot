@@ -27,7 +27,8 @@ ORDER BY se.created_at ASC,se.id ASC,sm.player_id ASC;
 CREATE TRIGGER IF NOT EXISTS player_activity_guard_solo_insert
 BEFORE INSERT ON expedition_runs
 WHEN NEW.status='active'
- AND EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=NEW.player_id)
+ AND (EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=NEW.player_id)
+   OR EXISTS (SELECT 1 FROM pvp_duel_player_locks WHERE player_id=NEW.player_id))
 BEGIN
   SELECT RAISE(ABORT,'player_already_on_expedition');
 END;
@@ -43,7 +44,8 @@ END;
 CREATE TRIGGER IF NOT EXISTS player_activity_guard_solo_activate
 BEFORE UPDATE OF status ON expedition_runs
 WHEN NEW.status='active' AND OLD.status<>'active'
- AND EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=NEW.player_id)
+ AND (EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=NEW.player_id)
+   OR EXISTS (SELECT 1 FROM pvp_duel_player_locks WHERE player_id=NEW.player_id))
 BEGIN
   SELECT RAISE(ABORT,'player_already_on_expedition');
 END;
@@ -98,6 +100,14 @@ WHEN NEW.status='active'
  AND EXISTS (
    SELECT 1 FROM player_squad_members sm
    JOIN player_activity_locks l ON l.player_id=sm.player_id
+   WHERE sm.squad_id=NEW.squad_id
+ ) OR EXISTS (
+   SELECT 1 FROM player_squad_members sm
+   JOIN pvp_duel_player_locks l ON l.player_id=sm.player_id
+   WHERE sm.squad_id=NEW.squad_id
+ ) OR EXISTS (
+   SELECT 1 FROM player_squad_members sm
+   JOIN pvp_duel_player_locks l ON l.player_id=sm.player_id
    WHERE sm.squad_id=NEW.squad_id
  )
 BEGIN
@@ -176,4 +186,28 @@ BEGIN
   JOIN squad_expeditions se ON se.id=other_sm.run_id AND se.status='active'
   WHERE sm.run_id=OLD.id
   ORDER BY se.created_at ASC,se.id ASC,sm.player_id ASC;
+END;
+
+-- Pending/active PvP duels and expeditions share the same activity boundary.
+-- Reuse the PvP lock conflict code so existing Worker conflict handling applies.
+CREATE TRIGGER IF NOT EXISTS player_activity_guard_pvp_insert
+BEFORE INSERT ON pvp_duels
+WHEN NEW.status IN ('pending','active')
+ AND EXISTS (
+   SELECT 1 FROM player_activity_locks
+   WHERE player_id IN (NEW.challenger_id,NEW.challenged_id)
+ )
+BEGIN
+  SELECT RAISE(ABORT,'pvp_player_engaged');
+END;
+
+CREATE TRIGGER IF NOT EXISTS player_activity_guard_pvp_activate
+BEFORE UPDATE OF status,challenger_id,challenged_id ON pvp_duels
+WHEN NEW.status IN ('pending','active')
+ AND EXISTS (
+   SELECT 1 FROM player_activity_locks
+   WHERE player_id IN (NEW.challenger_id,NEW.challenged_id)
+ )
+BEGIN
+  SELECT RAISE(ABORT,'pvp_player_engaged');
 END;
