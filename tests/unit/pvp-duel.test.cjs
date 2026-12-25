@@ -288,7 +288,7 @@ test('PvP matchmaking handles a concurrent player-lock conflict without creating
 
 test('PvP matchmaking preserves a legitimate zero Elo rating',async()=>{
   const f=queueFixture({rating:0});
-  const r=await queueCall(f,'/api/pvp/queue/join',{regionId:'metro'});
+  const r=await queueCall(f,'/api/pvp/queue/join',{regionId:'station'});
   assert.equal(r.status,200);
   const result=await r.json();
   assert.equal(result.status,'queued');
