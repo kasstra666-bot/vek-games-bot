@@ -1841,7 +1841,7 @@ function renderPvpOverview(data){
   matchRoot.append(log);
   if(match.status==='active'&&match.turnPlayerId==='you'){
    const actions=document.createElement('div');actions.className='social-contact-actions';
-   for(const [action,label] of [['attack','АТАКА'],['heavy','СИЛЬНЫЙ УДАР'],['guard','ЗАЩИТА']]){
+   for(const [action,label] of [['attack','АТАКА'],['heavy','СИЛЬНЫЙ УДАР'],['guard','ЗАЩИТА'],['surrender','СДАТЬСЯ']]){
     const button=document.createElement('button');button.textContent=label;button.onclick=()=>playPvpAction(action);actions.append(button);
    }
    matchRoot.append(actions);
