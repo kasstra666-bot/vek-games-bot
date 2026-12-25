@@ -56,7 +56,7 @@ jobs:
           NODE
 
       - name: Apply all D1 migrations
-        run: npx --yes wrangler@latest d1 migrations apply vek-games-online --remote --config wrangler.toml --yes
+        run: npx --yes wrangler@latest d1 migrations apply vek-games-online --remote --config wrangler.toml --force
 
       - name: Set Telegram bot token secret
         shell: bash
