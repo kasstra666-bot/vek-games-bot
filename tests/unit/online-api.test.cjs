@@ -1275,3 +1275,27 @@ test('players without a squad can still load and accept incoming invitations', a
   assert.equal(data.invitations.length,1);
   assert.equal(data.invitations[0].id,12);
 });
+
+
+test('accepting a squad invitation inserts membership and closes the invite in one batch', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const calls=[];
+  const DB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('FROM player_squad_invites i JOIN player_squads'))return {squad_id:12,name:'Пепел'};
+      if(sql.includes('SELECT squad_id FROM player_squad_members WHERE player_id'))return null;
+      if(sql.includes('SELECT COUNT(*) AS total FROM player_squad_members'))return {total:1};
+      return null;
+    },
+    async run(){return {meta:{changes:1}};}
+  };},async batch(statements){calls.push({kind:'batch',statements});return [{meta:{changes:1}},{meta:{changes:1}}];}};
+  const fixture={env:{DB}};
+  const response=await squadRequest(fixture,'/api/social/squad/respond',{squadId:12,accept:true});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).status,'accepted');
+  const batch=calls.find(call=>call.kind==='batch');
+  assert.equal(batch.statements.length,2);
+  assert.ok(batch.statements[0].sql.includes('INSERT INTO player_squad_members'));
+  assert.ok(batch.statements[1].sql.includes("status='accepted'"));
+});
