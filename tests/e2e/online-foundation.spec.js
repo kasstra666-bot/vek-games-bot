@@ -29,6 +29,7 @@ test('Telegram trading terminal can escrow and cancel a shared market listing', 
     artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},
     story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
   await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision,updatedAt:1},snapshot}}));
+  await page.route('**/api/player/save', route => route.fulfill({json:{ok:true,schemaVersion:1,revision,updatedAt:revision,snapshot}}));
   await page.route('**/api/market/listings', route => route.fulfill({json:{ok:true,listings:listed&&!cancelled?[{id:'market-listing-0001',itemId:'scrap',quantity:2,unitPrice:15,sellerTag:'ОПЕРАТИВНИК-AB123',mine:true}]:[],maxActiveListings:10,maxQuantity:99,maxUnitPrice:100000}}));
   let createPayload=null,cancelPayload=null;
   await page.route('**/api/market/listings/create', async route => {
