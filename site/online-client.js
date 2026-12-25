@@ -29,7 +29,43 @@
           setStatus(migration.migrated ? 'СЕТЬ: ПРОГРЕСС СКОПИРОВАН' : 'СЕТЬ: ОБЛАЧНАЯ КОПИЯ УЖЕ ЕСТЬ', 'online');
         } else setStatus('СЕТЬ: АККАУНТ СОЗДАН', 'online');
       } else setStatus('СЕТЬ: ОБЛАЧНАЯ КОПИЯ НАЙДЕНА', 'online');
-      window.VEK_ONLINE = { connected: true, player: session.player, cloudSave: me.cloudSave || null };
+      const online = {
+        connected: true, player: session.player, cloudSave: me.cloudSave || null,
+        request: (path, payload) => request(path, session.token, payload),
+        getCloudSave: () => request('/api/player/save', session.token),
+        async isProfileInSync() {
+          if (!window.VEK_GAME_BRIDGE?.getCombatProfile) return false;
+          try {
+            const remote = await this.getCloudSave();
+            const project = value => {
+              const sort = item => Array.isArray(item) ? item.map(sort) : item && typeof item === 'object'
+                ? Object.fromEntries(Object.keys(item).sort().map(key => [key, sort(item[key])])) : item;
+              const source = value || {};
+              return sort({
+                health: Number(source.health) || 0, level: Number(source.level) || 1,
+                xp: Number(source.xp) || 0, credits: Number(source.credits) || 0,
+                playerClass: source.playerClass || 'scout', skills: source.skills || {},
+                equipment: source.equipment || {}, inventory: source.inventory || {},
+                shelter: source.shelter || {}, artifacts: source.artifacts || [],
+                equippedArtifact: source.equippedArtifact || null,
+                shelterStaffProgress: source.shelterStaffProgress || {}
+              });
+            };
+            return JSON.stringify(project(remote.snapshot)) === JSON.stringify(project(window.VEK_GAME_BRIDGE.getCombatProfile()));
+          } catch { return false; }
+        },
+        startExpedition: (regionId, taskIndex) => request('/api/expeditions/start', session.token, { regionId, taskIndex }),
+        sendCombatAction: (runId, action, expectedSeq, actionId) => request('/api/expeditions/action', session.token, { runId, action, expectedSeq, actionId }),
+        getActiveExpedition: () => request('/api/expeditions/active', session.token),
+        abandonExpedition: runId => request('/api/expeditions/abandon', session.token, { runId })
+      };
+      window.VEK_ONLINE = online;
+      try {
+        const cloud = await online.getCloudSave();
+        online.cloudSave = { schemaVersion: cloud.schemaVersion, revision: cloud.revision, updatedAt: cloud.updatedAt };
+      } catch (error) {
+        online.combatUnavailableReason = error.message;
+      }
       window.dispatchEvent(new CustomEvent('vek-online-ready', { detail: window.VEK_ONLINE }));
     } catch (error) {
       setStatus(error.message === 'server_not_configured' ? 'СЕТЬ: СЕРВЕР НЕ НАСТРОЕН' : 'СЕТЬ: ОФЛАЙН · ПРОГРЕСС ЛОКАЛЬНО', 'local');
