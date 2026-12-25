@@ -1512,6 +1512,7 @@ test('squad assault start is leader-only and enrolls the whole squad through one
   assert.ok(insert);
   assert.match(insert.sql,/JOIN expedition_runs er ON er.player_id=sm.player_id/);
   assert.match(insert.sql,/json_extract\(ps.snapshot_json/);
+  assert.match(insert.sql,/SELECT COUNT\(\*\) FROM player_squad_members WHERE squad_id=\?\)\=\?/);
   const notLeader=makeSquadAssaultFixture({membership:{id:9,leader_id:'111111',role:'member'}});
   const denied=await squadRequest(notLeader,'/api/social/squad/assault/start',{regionId:'station'});
   assert.equal(denied.status,403);
