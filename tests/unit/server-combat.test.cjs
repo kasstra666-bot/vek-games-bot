@@ -1,0 +1,91 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { webcrypto } = require('node:crypto');
+globalThis.crypto ||= webcrypto;
+
+let worker;
+const playerId = '424242';
+function combatFixture() {
+  const token = 'combat-test-session';
+  const state = { health:100, level:1, xp:0, credits:20, playerClass:'scout', skills:{}, equipment:{}, inventory:{medkit:1}, shelter:{medbay:0} };
+  const run = {
+    id:'run-combat-0001', region_id:'station',
+    encounter_json:JSON.stringify({name:'Туннельный мародёр',hp:80,maxHp:80,attack:7,agility:8,skill:'ambush',rarity:'common'}),
+    combat_json:null, action_seq:0, last_action_id:null, status:'active'
+  };
+  let revision = 1, batchCalls = 0;
+  const DB = {
+    prepare(sql) {
+      const statement = { sql, values:[], bind(...values){this.values=values;return this;},
+        async first() {
+          if (sql.includes('SELECT player_id FROM sessions')) return {player_id};
+          if (sql.includes('SELECT id, region_id, encounter_json, combat_json')) return run.id===statement.values[0] ? {...run} : null;
+          if (sql.includes('SELECT snapshot_json, revision')) return {snapshot_json:JSON.stringify(state),revision};
+          return null;
+        },
+        async run(){return {meta:{changes:1}};}
+      };
+      return statement;
+    },
+    async batch(statements) {
+      batchCalls++;
+      const save=statements[0], exp=statements[1];
+      if (Number(save.values[3])!==revision || run.status!=='active' || Number(run.action_seq)!==Number(save.values[6])) return [{meta:{changes:0}},{meta:{changes:0}}];
+      Object.assign(state,JSON.parse(save.values[0])); revision++;
+      run.combat_json=exp.values[0]; run.last_action_id=exp.values[1]; run.status=exp.values[2]; run.action_seq++;
+      return [{meta:{changes:1}},{meta:{changes:1}}];
+    }
+  };
+  return {token,state,run,DB,get batchCalls(){return batchCalls;}};
+}
+async function action(fixture, body) {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  return worker.fetch(new Request('https://api.example/api/expeditions/action',{
+    method:'POST',
+    headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify(body)
+  }),{DB:fixture.DB});
+}
+
+test('server combat accepts a legal action and persists combat and player state',async()=>{
+  const f=combatFixture();
+  const response=await action(f,{runId:f.run.id,actionId:'action-0001',expectedSeq:0,action:'surge'});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.ok,true);
+  assert.equal(result.actionSeq,1);
+  assert.equal(result.combat.nextDamageBoost,1.5);
+  assert.equal(f.run.action_seq,1);
+  assert.equal(f.run.last_action_id,'action-0001');
+  assert.equal(f.batchCalls,1);
+});
+
+test('repeating the same action id returns its saved result without applying twice',async()=>{
+  const f=combatFixture();
+  const body={runId:f.run.id,actionId:'action-0002',expectedSeq:0,action:'surge'};
+  const first=await action(f,body);
+  assert.equal(first.status,200);
+  const second=await action(f,body);
+  assert.equal(second.status,200);
+  const replay=await second.json();
+  assert.equal(replay.replayed,true);
+  assert.equal(f.run.action_seq,1);
+  assert.equal(f.batchCalls,1);
+});
+
+test('server rejects stale action sequence and unknown combat action',async()=>{
+  const f=combatFixture();
+  const stale=await action(f,{runId:f.run.id,actionId:'action-0003',expectedSeq:1,action:'attack'});
+  assert.equal(stale.status,409);
+  assert.equal((await stale.json()).error,'stale_action');
+  const invalid=await action(f,{runId:f.run.id,actionId:'action-0004',expectedSeq:0,action:'setHealth'});
+  assert.equal(invalid.status,400);
+  assert.equal((await invalid.json()).error,'invalid_combat_action');
+  assert.equal(f.batchCalls,0);
+});
+
+test('server rejects combat requests without a valid session',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const response=await worker.fetch(new Request('https://api.example/api/expeditions/action',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),{DB:{}});
+  assert.equal(response.status,401);
+});
