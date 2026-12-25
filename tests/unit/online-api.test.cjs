@@ -1550,7 +1550,7 @@ test('squad leader advances a completed stage into a shared event with a durable
   const run={...makeSquadAssaultFixture().activeRun,stage_type:'intermission',task_index:0,action_seq:2};
   const fixture=makeSquadAssaultFixture({run});
   const original=globalThis.crypto.getRandomValues;
-  globalThis.crypto.getRandomValues=array=>{array.fill(255);return array;};
+  globalThis.crypto.getRandomValues=array=>{array.fill(0xffffffff);return array;};
   let response;
   try{response=await squadRequest(fixture,'/api/social/squad/assault/advance',{runId:'squad-run-0001',actionId:'squad-advance-0001',expectedSeq:2});}
   finally{globalThis.crypto.getRandomValues=original;}
