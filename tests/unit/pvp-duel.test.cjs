@@ -24,8 +24,8 @@ function fixture({turn=challenger}={}){
     },
     async batch(statements){batches++;const update=statements[0],insert=statements[1];
       if(update.sql.includes('UPDATE pvp_duels')){
-        if(duel.status!=='active'||Number(update.values[6])!==duel.action_seq||update.values[7]!==duel.combat_json)return [{meta:{changes:0}},{meta:{changes:0}}];
-        duel.combat_json=update.values[0];duel.status=update.values[1];duel.action_seq++;return [{meta:{changes:1}},{meta:{changes:1}}];
+        if(duel.status!=='active'||Number(update.values[7])!==duel.action_seq||update.values[8]!==duel.combat_json)return [{meta:{changes:0}},{meta:{changes:0}}];
+        duel.combat_json=update.values[0];duel.last_action_id=update.values[1];duel.status=update.values[2];duel.action_seq++;return [{meta:{changes:1}},{meta:{changes:1}}];
       }
       return [{meta:{changes:1}},{meta:{changes:1}}];
     }
