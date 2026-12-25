@@ -221,3 +221,11 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - `POST /api/pvp/cancel` lets only the challenger cancel a pending invitation.
 - This is the invitation and duel-session foundation only. PvP turn resolution, rewards, rating changes, client controls, and live synchronization are intentionally not enabled until their server-authoritative combat and replay-protection tests are added.
 
+## PvP duel turns (server-authoritative foundation)
+- Migration `0012_pvp_duels.sql` stores friend-only invitations and duel state; `0013_pvp_duel_actions.sql` stores idempotent action results with unique action IDs and duel sequence numbers.
+- `GET /api/pvp/duel?duelId=...` returns only the authenticated participant's duel state and a privacy-filtered view of both combatants.
+- `POST /api/pvp/action` accepts only `attack`, `heavy`, and `defend`; the Worker verifies participant, active status, turn ownership, energy, action sequence, and idempotency before resolving damage and guard effects.
+- Each successful turn advances the shared sequence and passes the turn to the opponent. The final action writes both remaining health values to cloud snapshots and completes the duel in one D1 batch guarded by save revisions.
+- PvP currently has no rating, currency/XP rewards, healing, retreat, realtime push, or Mini App controls. Those remain disabled until separately designed and tested.
+- Run the focused unit suite with `npm run test:pvp`; the complete server suite includes `npm run test:online` and `npm run test:combat`.
+
