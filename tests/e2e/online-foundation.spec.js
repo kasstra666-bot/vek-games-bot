@@ -450,6 +450,7 @@ test('Telegram profile exposes a private contact code and supports sending frien
   await page.route('**/api/social/overview',route=>route.fulfill({json:{ok:true,profile:{publicId:'a1b2c3d4e5f6'},friends:[],incoming:[],outgoing:sent?[{publicId:'0f1e2d3c4b5a',firstName:'Сана'}]:[]}}));
   await page.route('**/api/social/friends/request',async route=>{sent=route.request().postDataJSON();await route.fulfill({status:201,json:{ok:true,status:'pending',publicId:sent.publicId}});});
   await page.goto('/');
+  await page.getByRole('button',{name:'Пропустить'}).click();
   await page.locator('.more-nav-trigger').click();
   await page.locator('#moreNav button[data-page="profile"]').click();
   await expect(page.locator('#socialOwnCode')).toContainText('a1b2c3d4e5f6');
