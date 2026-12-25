@@ -888,7 +888,7 @@ async function handle(request, env) {
     if(run.status!=="active")return response({error:"squad_assault_not_active"},409);
     const currentSeq=Number(run.action_seq)||0;
     if(expectedSeq!==currentSeq)return response({error:"stale_action",actionSeq:currentSeq},409);
-    const rows=(await env.DB.prepare("SELECT m.player_id,m.member_state_json,m.status,m.contribution,s.snapshot_json,s.revision,p.public_id,p.first_name FROM squad_expedition_members m JOIN player_saves s ON s.player_id=m.player_id JOIN players p ON p.telegram_id=m.player_id WHERE m.run_id=? ORDER BY m.joined_at").bind(runId).all()).results||[];
+    const rows=(await env.DB.prepare("SELECT m.player_id,m.member_state_json,m.status,m.contribution,s.snapshot_json,s.revision,s.schema_version,p.public_id,p.first_name FROM squad_expedition_members m JOIN player_saves s ON s.player_id=m.player_id JOIN players p ON p.telegram_id=m.player_id WHERE m.run_id=? ORDER BY m.joined_at").bind(runId).all()).results||[];
     const entries=[];
     for(const row of rows){try{entries.push({...row,memberState:JSON.parse(row.member_state_json||"{}"),snapshot:JSON.parse(row.snapshot_json||"{}")});}catch{return response({error:"squad_assault_state_corrupt"},409);}}
     const actor=entries.find(entry=>entry.player_id===playerId);
@@ -926,7 +926,7 @@ async function handle(request, env) {
       snapshotsToSave.push({playerId,revision:Number(actor.revision),snapshot:result.snapshot});
     }
     const publicMembers=entries.map(entry=>({publicId:entry.public_id,firstName:entry.first_name||"Выживший",status:entry.player_id===playerId&&actorDown?"down":entry.status,contribution:Number(entry.contribution||0)+(entry.player_id===playerId?contribution:0)}));
-    const publicResult={ok:true,runId,action,combat:nextCombat,notice:result.notice||"",effect:result.effect||"",reward,actor:{publicId:actor.public_id,health:result.snapshot.health,maxHealth:combatMaxHealth(result.snapshot,combatPlayerStats(result.snapshot)),energy:actorState.energy,status:actorDown?"down":"active"},members:publicMembers,status,actionSeq:nextSeq};
+    const publicResult={ok:true,runId,action,combat:nextCombat,notice:result.notice||"",effect:result.effect||"",reward,actor:{publicId:actor.public_id,health:result.snapshot.health,maxHealth:combatMaxHealth(result.snapshot,combatPlayerStats(result.snapshot)),energy:actorState.energy,status:actorDown?"down":"active"},snapshot:result.snapshot,cloudSave:{schemaVersion:Number(actor.schema_version)||1,revision:Number(actor.revision)+1,updatedAt:now},members:publicMembers,status,actionSeq:nextSeq};
     const revisionCase="CASE m.player_id "+entries.map(()=> "WHEN ? THEN ?").join(" ")+" ELSE -1 END";
     const guardValues=entries.flatMap(entry=>[entry.player_id,Number(entry.revision)]);
     const runSql="UPDATE squad_expeditions SET combat_json=?,action_seq=action_seq+1,last_action_id=?,last_action_player_id=?,last_result_json=?,status=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND (SELECT COUNT(*) FROM squad_expedition_members WHERE run_id=?)=? AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m LEFT JOIN player_saves ps ON ps.player_id=m.player_id WHERE m.run_id=? AND (ps.player_id IS NULL OR ps.revision!="+revisionCase+"))";
