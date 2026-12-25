@@ -966,6 +966,7 @@ async function handle(request, env) {
     const now=Math.floor(Date.now()/1000),id=crypto.randomUUID();
     const inserted=await env.DB.prepare("INSERT INTO pvp_duels (id,challenger_id,challenged_id,status,region_id,created_at,updated_at) VALUES (?,?,?,'pending',?,?,?)").bind(id,playerId,opponentId,regionId,now,now).run();
     if(Number(inserted.meta?.changes||0)!==1)return response({error:"pvp_challenge_conflict"},409);
+    await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE player_id IN (?,?)").bind(playerId,opponentId).run();
     return response({ok:true,duel:{id,status:"pending",regionId,createdAt:now}},201);
   }
 
@@ -982,6 +983,7 @@ async function handle(request, env) {
     if(!accept){
       const declined=await env.DB.prepare("UPDATE pvp_duels SET status='declined',updated_at=?,finished_at=? WHERE id=? AND challenged_id=? AND status='pending'").bind(now,now,duelId,playerId).run();
       if(Number(declined.meta?.changes||0)!==1)return response({error:"pvp_response_conflict"},409);
+      await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE player_id IN (?,?)").bind(duel.challenger_id,playerId).run();
       return response({ok:true,status:"declined"});
     }
     const challengerSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(duel.challenger_id).first();
@@ -998,6 +1000,7 @@ async function handle(request, env) {
     }};
     const started=await env.DB.prepare("UPDATE pvp_duels SET status='active',combat_json=?,updated_at=? WHERE id=? AND challenged_id=? AND status='pending'").bind(JSON.stringify(state),now,duelId,playerId).run();
     if(Number(started.meta?.changes||0)!==1)return response({error:"pvp_response_conflict"},409);
+    await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE player_id IN (?,?)").bind(duel.challenger_id,playerId).run();
     return response({ok:true,status:"active",duel:{id:duelId,regionId:duel.region_id,actionSeq:0,combat:state}});
   }
 
@@ -1009,6 +1012,7 @@ async function handle(request, env) {
     if(!/^[a-f0-9-]{36}$/i.test(duelId))return response({error:"invalid_pvp_duel"},400);
     const cancelled=await env.DB.prepare("UPDATE pvp_duels SET status='cancelled',updated_at=?,finished_at=? WHERE id=? AND challenger_id=? AND status='pending'").bind(Math.floor(Date.now()/1000),Math.floor(Date.now()/1000),duelId,playerId).run();
     if(Number(cancelled.meta?.changes||0)!==1)return response({error:"pvp_cancel_unavailable"},409);
+    await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE player_id IN (?,?)").bind(playerId,playerId).run();
     return response({ok:true,status:"cancelled"});
   }
 
