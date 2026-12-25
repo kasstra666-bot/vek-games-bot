@@ -508,7 +508,7 @@ test('Telegram profile exposes a private contact code and supports sending frien
 test('Telegram squad panel starts a shared assault and submits a server-authoritative action',async({page})=>{
   await page.route('https://telegram.org/js/telegram-web-app.js',route=>route.fulfill({contentType:'application/javascript',body:'window.Telegram = { WebApp: { initData: "signed-squad-data", ready() {}, expand() {} } };'}));
   await page.route('**/api/auth/telegram',route=>route.fulfill({json:{ok:true,token:'squad-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'squad-player'}}}));
-  let revision=1,assault=null,startPayload=null,actionPayload=null;
+  let revision=1,assault=null,startPayload=null,actionPayload=null,eventPayload=null;
   let snapshot={credits:100,xp:0,level:1,health:100,playerClass:'soldier',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{medkit:1,scrap:4},equipment:{},shelter:{},shelterStaffProgress:{},artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
   const squad={id:7,name:'Пепел',leader:true,members:[{publicId:'aaaaaaaaaaaa',firstName:'Командир',role:'leader',level:1,playerClass:'soldier'}]};
   await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision,updatedAt:revision},snapshot}}));
@@ -525,8 +525,17 @@ test('Telegram squad panel starts a shared assault and submits a server-authorit
   await page.route('**/api/social/squad/assault/action',async route=>{
     actionPayload=route.request().postDataJSON();revision++;
     snapshot={...snapshot,credits:110,xp:10,health:98};
-    assault={...assault,combat:{...assault.combat,hp:0},actionSeq:1,status:'completed',members:[{...assault.members[0],contribution:40,health:98,energy:5}]};
-    await route.fulfill({json:{ok:true,status:'completed',actionSeq:1,notice:'ЦЕЛЬ УНИЧТОЖЕНА',snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
+    assault={...assault,combat:{...assault.combat,hp:0},actionSeq:1,status:'active',stageType:'intermission',taskIndex:0,members:[{...assault.members[0],contribution:40,health:98,energy:5}]};
+    await route.fulfill({json:{ok:true,status:'active',stageType:'intermission',actionSeq:1,notice:'ЦЕЛЬ УНИЧТОЖЕНА',snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
+  });
+  await page.route('**/api/social/squad/assault/advance',async route=>{
+    assault={...assault,stageType:'event',event:{rarity:'common',title:'СЛЕДЫ В ТУННЕЛЕ',place:'НИЖНЯЯ ПЛАТФОРМА',desc:'У стены найден запечатанный контейнер.',choices:[['careful','ПРОВЕРИТЬ','Осмотреть замок и забрать содержимое безопасно.'],['search','ВСКРЫТЬ','Открыть контейнер силой.']]},combat:{},taskIndex:1,actionSeq:2,status:'active'};
+    await route.fulfill({json:{ok:true,assault}});
+  });
+  await page.route('**/api/social/squad/assault/event/resolve',async route=>{
+    eventPayload=route.request().postDataJSON();revision++;snapshot={...snapshot,xp:15,credits:115};
+    assault={...assault,stageType:'intermission',event:{...assault.event,lastResult:true},actionSeq:3,status:'active'};
+    await route.fulfill({json:{ok:true,status:'active',stageType:'intermission',actionSeq:3,outcome:{xp:10,coins:5},snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
   });
   await page.goto('/');
   await page.getByRole('button',{name:'Пропустить'}).click();
@@ -539,4 +548,9 @@ test('Telegram squad panel starts a shared assault and submits a server-authorit
   await page.getByRole('button',{name:'АТАКА · 1'}).click();
   await expect.poll(()=>actionPayload).toMatchObject({runId:'squad-run-0001',expectedSeq:0,action:'attack'});
   await expect(page.locator('#squadAssaultContent')).toContainText('ЦЕЛЬ УНИЧТОЖЕНА');
+  await page.getByRole('button',{name:'ПРОДОЛЖИТЬ МАРШРУТ'}).click();
+  await expect(page.locator('#squadAssaultContent')).toContainText('СЛЕДЫ В ТУННЕЛЕ');
+  await page.getByRole('button',{name:/ПРОВЕРИТЬ/}).click();
+  await expect.poll(()=>eventPayload).toMatchObject({runId:'squad-run-0001',expectedSeq:2,choiceId:'careful'});
+  await expect(page.locator('#squadAssaultContent')).toContainText('ЭТАП ЗАВЕРШЁН');
 });
