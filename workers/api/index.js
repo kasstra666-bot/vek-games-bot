@@ -660,13 +660,17 @@ function pvpCombatant(snapshot, player) {
     guard:false
   };
 }
+function pvpPublicCombatant(player) {
+  if(!player)return null;
+  return {name:player.name,hp:Number(player.hp)||0,maxHp:Number(player.maxHp)||1,stats:player.stats,guard:!!player.guard};
+}
 function pvpPublicMatch(match,viewerId) {
   let state;try{state=JSON.parse(match.state_json);}catch{return null;}
   return {
     id:match.id,status:match.status,actionSeq:Number(match.action_seq)||0,
-    turnPlayerId:match.turn_player_id===viewerId? "you":"opponent",
-    you:state.players?.[viewerId]||null,
-    opponent:Object.values(state.players||{}).find(player=>player.id!==viewerId)||null,
+    turnPlayerId:match.turn_player_id===viewerId?"you":"opponent",
+    you:pvpPublicCombatant(state.players?.[viewerId]),
+    opponent:pvpPublicCombatant(Object.values(state.players||{}).find(player=>player.id!==viewerId)),
     log:Array.isArray(state.log)?state.log.slice(-12):[],
     winner:match.winner_id===viewerId?"you":match.winner_id?"opponent":null
   };
@@ -810,7 +814,7 @@ async function handle(request, env) {
     const nextSeq=expectedSeq+1,now=Math.floor(Date.now()/1000),winnerId=result.winnerId;
     const opponentId=String(match.challenger_id)===playerId?String(match.opponent_id):String(match.challenger_id);
     const status=result.finished?"completed":"active",turnPlayerId=result.finished?playerId:opponentId;
-    const publicResult={ok:true,matchId,action,damage:result.damage,notice:result.notice,actionSeq:nextSeq,status,winner:winnerId===playerId?"you":winnerId?"opponent":null,state:{you:state.players[playerId],opponent:state.players[opponentId],log:state.log.slice(-12),round:state.round}};
+    const publicResult={ok:true,matchId,action,damage:result.damage,notice:result.notice,actionSeq:nextSeq,status,winner:winnerId===playerId?"you":winnerId?"opponent":null,state:{you:pvpPublicCombatant(state.players[playerId]),opponent:pvpPublicCombatant(state.players[opponentId]),log:state.log.slice(-12),round:state.round}};
     const writes=await env.DB.batch([
       env.DB.prepare("UPDATE pvp_matches SET state_json=?,turn_player_id=?,action_seq=action_seq+1,last_action_id=?,last_result_json=?,status=?,winner_id=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND turn_player_id=?").bind(JSON.stringify(state),turnPlayerId,actionId,JSON.stringify(publicResult),status,winnerId,now,result.finished?now:null,matchId,expectedSeq,playerId),
       env.DB.prepare("INSERT INTO pvp_actions (action_id,match_id,player_id,action_seq,result_json,created_at) SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND action_seq=? AND last_action_id=?)").bind(actionId,matchId,playerId,nextSeq,JSON.stringify(publicResult),now,matchId,nextSeq,actionId),
