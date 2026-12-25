@@ -832,12 +832,12 @@ async function handle(request, env) {
     if(!playerId)return response({error:"unauthorized"},401);
     const membership=await env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(playerId).first();
     if(!membership)return response({error:"squad_required"},403);
-    const run=await env.DB.prepare("SELECT id,squad_id,region_id,task_index,combat_json,action_seq,status,created_at,updated_at,finished_at FROM squad_expeditions WHERE squad_id=? ORDER BY created_at DESC LIMIT 1").bind(membership.squad_id).first();
+    const run=await env.DB.prepare("SELECT id,squad_id,region_id,task_index,combat_json,event_json,stage_type,action_seq,status,created_at,updated_at,finished_at FROM squad_expeditions WHERE squad_id=? ORDER BY created_at DESC LIMIT 1").bind(membership.squad_id).first();
     if(!run)return response({ok:true,assault:null});
-    let combat={};try{combat=JSON.parse(run.combat_json||"{}");}catch{return response({error:"squad_assault_state_corrupt"},409);}
+    let combat={},event=null;try{combat=JSON.parse(run.combat_json||"{}");event=run.event_json?JSON.parse(run.event_json):null;}catch{return response({error:"squad_assault_state_corrupt"},409);}
     const rows=(await env.DB.prepare("SELECT m.player_id,m.member_state_json,m.status,m.contribution,p.public_id,p.username,p.first_name,s.snapshot_json FROM squad_expedition_members m JOIN players p ON p.telegram_id=m.player_id LEFT JOIN player_saves s ON s.player_id=m.player_id WHERE m.run_id=? ORDER BY m.joined_at").bind(run.id).all()).results||[];
     const members=rows.map(row=>{let state={},snapshot={};try{state=JSON.parse(row.member_state_json||"{}");snapshot=JSON.parse(row.snapshot_json||"{}");}catch{}return {publicId:row.public_id,username:row.username||null,firstName:row.first_name||"Выживший",status:row.status,contribution:Number(row.contribution)||0,health:Math.max(0,Number(snapshot.health)||0),level:Math.max(1,Number(snapshot.level)||1),playerClass:typeof snapshot.playerClass==="string"?snapshot.playerClass:"scout",energy:Math.max(0,Math.min(6,Number(state.energy)||0)),self:row.player_id===playerId};});
-    return response({ok:true,assault:{runId:run.id,regionId:run.region_id,taskIndex:Number(run.task_index)||0,combat,actionSeq:Number(run.action_seq)||0,status:run.status,createdAt:run.created_at,updatedAt:run.updated_at,finishedAt:run.finished_at,members}});
+    return response({ok:true,assault:{runId:run.id,regionId:run.region_id,taskIndex:Number(run.task_index)||0,stageType:run.stage_type||"combat",event,combat,actionSeq:Number(run.action_seq)||0,status:run.status,createdAt:run.created_at,updatedAt:run.updated_at,finishedAt:run.finished_at,members}});
   }
 
   if (url.pathname === "/api/social/squad/assault/start" && request.method === "POST") {
@@ -880,12 +880,13 @@ async function handle(request, env) {
     let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
     const runId=String(body.runId||""),actionId=String(body.actionId||""),action=String(body.action||""),expectedSeq=body.expectedSeq;
     if(!runId||runId.length>64||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0||action==="flee")return response({error:"invalid_squad_action"},400);
-    const run=await env.DB.prepare("SELECT id,squad_id,region_id,combat_json,action_seq,last_action_id,last_action_player_id,last_result_json,status FROM squad_expeditions WHERE id=?").bind(runId).first();
+    const run=await env.DB.prepare("SELECT id,squad_id,region_id,task_index,combat_json,event_json,stage_type,action_seq,last_action_id,last_action_player_id,last_result_json,status FROM squad_expeditions WHERE id=?").bind(runId).first();
     const previousAction=await env.DB.prepare("SELECT run_id,player_id,result_json FROM squad_expedition_actions WHERE action_id=?").bind(actionId).first();
     if(previousAction){if(previousAction.run_id!==runId||previousAction.player_id!==playerId)return response({error:"squad_action_id_conflict"},409);try{return response({...JSON.parse(previousAction.result_json),replayed:true});}catch{return response({error:"squad_assault_result_corrupt"},500);}}
     if(!run)return response({error:"squad_assault_not_found"},404);
     if(run.last_action_id===actionId&&run.last_result_json){if(run.last_action_player_id!==playerId)return response({error:"squad_action_id_conflict"},409);try{return response({...JSON.parse(run.last_result_json),replayed:true});}catch{return response({error:"squad_assault_result_corrupt"},500);}}
     if(run.status!=="active")return response({error:"squad_assault_not_active"},409);
+    if((run.stage_type||"combat")!=="combat")return response({error:"squad_assault_stage_not_combat"},409);
     const currentSeq=Number(run.action_seq)||0;
     if(expectedSeq!==currentSeq)return response({error:"stale_action",actionSeq:currentSeq},409);
     const rows=(await env.DB.prepare("SELECT m.player_id,m.member_state_json,m.status,m.contribution,s.snapshot_json,s.revision,s.schema_version,p.public_id,p.first_name FROM squad_expedition_members m JOIN player_saves s ON s.player_id=m.player_id JOIN players p ON p.telegram_id=m.player_id WHERE m.run_id=? ORDER BY m.joined_at").bind(runId).all()).results||[];
@@ -902,7 +903,9 @@ async function handle(request, env) {
     for(const key of ["hp","maxHp","attack","baseAttack","agility","skill","rarity","enemyStatuses","turns","defeated","phase","enemyGuard","statusResistances"])if(result.combat[key]!==undefined)nextCombat[key]=result.combat[key];
     const actorDown=!!result.combat.lost,contribution=Math.max(0,(Number(sharedCombat.hp)||0)-(Number(nextCombat.hp)||0));
     const allDown=actorDown&&entries.every(entry=>entry.player_id===playerId||entry.status==="down");
-    const status=nextCombat.defeated?"completed":allDown?"failed":"active";
+    const stageCompleted=!!nextCombat.defeated,finalStage=stageCompleted&&Number(run.task_index)>=7;
+    const status=finalStage?"completed":allDown?"failed":"active";
+    const stageType=stageCompleted?"intermission":"combat";
     nextCombat.lost=status==="failed";
     const actorState={energy:Number(result.combat.energy)||0,playerStatuses:result.combat.playerStatuses||{},playerArmor:result.combat.playerArmor||null,artifactShield:!!result.combat.artifactShield,pendingPlayerStatus:result.combat.pendingPlayerStatus||null,guaranteedDodge:!!result.combat.guaranteedDodge,nextDamageBoost:Number(result.combat.nextDamageBoost)||0,defending:!!result.combat.defending};
     const now=Math.floor(Date.now()/1000),nextSeq=currentSeq+1;
@@ -926,11 +929,11 @@ async function handle(request, env) {
       snapshotsToSave.push({playerId,revision:Number(actor.revision),snapshot:result.snapshot});
     }
     const publicMembers=entries.map(entry=>({publicId:entry.public_id,firstName:entry.first_name||"Выживший",status:entry.player_id===playerId&&actorDown?"down":entry.status,contribution:Number(entry.contribution||0)+(entry.player_id===playerId?contribution:0)}));
-    const publicResult={ok:true,runId,action,combat:nextCombat,notice:result.notice||"",effect:result.effect||"",reward,actor:{publicId:actor.public_id,health:result.snapshot.health,maxHealth:combatMaxHealth(result.snapshot,combatPlayerStats(result.snapshot)),energy:actorState.energy,status:actorDown?"down":"active"},snapshot:result.snapshot,cloudSave:{schemaVersion:Number(actor.schema_version)||1,revision:Number(actor.revision)+1,updatedAt:now},members:publicMembers,status,actionSeq:nextSeq};
+    const publicResult={ok:true,runId,action,combat:nextCombat,notice:result.notice||"",effect:result.effect||"",reward,actor:{publicId:actor.public_id,health:result.snapshot.health,maxHealth:combatMaxHealth(result.snapshot,combatPlayerStats(result.snapshot)),energy:actorState.energy,status:actorDown?"down":"active"},snapshot:result.snapshot,cloudSave:{schemaVersion:Number(actor.schema_version)||1,revision:Number(actor.revision)+1,updatedAt:now},members:publicMembers,status,stageType,taskIndex:Number(run.task_index)||0,actionSeq:nextSeq};
     const revisionCase="CASE m.player_id "+entries.map(()=> "WHEN ? THEN ?").join(" ")+" ELSE -1 END";
     const guardValues=entries.flatMap(entry=>[entry.player_id,Number(entry.revision)]);
-    const runSql="UPDATE squad_expeditions SET combat_json=?,action_seq=action_seq+1,last_action_id=?,last_action_player_id=?,last_result_json=?,status=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND (SELECT COUNT(*) FROM squad_expedition_members WHERE run_id=?)=? AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m LEFT JOIN player_saves ps ON ps.player_id=m.player_id WHERE m.run_id=? AND (ps.player_id IS NULL OR ps.revision!="+revisionCase+"))";
-    const runValues=[JSON.stringify(nextCombat),actionId,playerId,JSON.stringify(publicResult),status,now,status==="active"?null:now,runId,currentSeq,runId,entries.length,runId,...guardValues];
+    const runSql="UPDATE squad_expeditions SET combat_json=?,stage_type=?,event_json=NULL,action_seq=action_seq+1,last_action_id=?,last_action_player_id=?,last_result_json=?,status=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND (SELECT COUNT(*) FROM squad_expedition_members WHERE run_id=?)=? AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m LEFT JOIN player_saves ps ON ps.player_id=m.player_id WHERE m.run_id=? AND (ps.player_id IS NULL OR ps.revision!="+revisionCase+"))";
+    const runValues=[JSON.stringify(nextCombat),stageType,actionId,playerId,JSON.stringify(publicResult),status,now,status==="active"?null:now,runId,currentSeq,runId,entries.length,runId,...guardValues];
     const runStatement=env.DB.prepare(runSql).bind(...runValues);
     const statements=[runStatement];
     for(const entry of snapshotsToSave){
