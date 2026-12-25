@@ -164,3 +164,44 @@ test('Telegram cloud character with zero health cannot start a local expedition'
   await expect(page.locator('#missionArea')).toContainText('Недостаточно здоровья для экспедиции');
   expect(startCalls).toBe(0);
 });
+
+
+test('Telegram non-combat expedition event is resolved by the server', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-event-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'event-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'event-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{medbay:0,generator:0,radio:0,workshop:0},
+    shelterStaff:{},shelterStaffProgress:{},shelterStaffStories:{},artifacts:[],runs:0,log:[]};
+  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
+  await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
+  await page.route('**/api/expeditions/start', route => route.fulfill({json:{ok:true,runId:'event-run-0001',regionId:'station',taskIndex:0,enemy:null,
+    event:{rarity:'common',title:'Брошенный рюкзак',place:'Платформа станции «Эхо»',desc:'У колонны забыли потёртый рюкзак.',choices:[
+      ['careful','Проверить рюкзак','Осмотреть находку.'],['search','Вскрыть на месте','Забрать всё ценное.']
+    ]},serverAuthoritative:true}}));
+  let payload=null;
+  const updated={...starter,credits:112,health:99,xp:17,inventory:{...starter.inventory,cell:3},runs:1};
+  await page.route('**/api/expeditions/event/resolve', async route => {
+    payload=route.request().postDataJSON();
+    await route.fulfill({json:{ok:true,status:'completed',choice:'careful',snapshot:updated,
+      cloudSave:{schemaVersion:1,revision:2,updatedAt:2},
+      outcome:{coins:12,xp:17,damage:1,regen:0,guaranteedItem:'cell',guaranteedQty:1,drop:null,gearDrop:null}}});
+  });
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
+  await page.getByRole('button',{name:'Пропустить'}).click();
+  await page.locator('.nav button[data-page="worldmap"]').click();
+  await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
+  await page.locator('#missionArea .mission-option').first().click();
+  await expect(page.locator('#missionArea .event-box')).toContainText('Брошенный рюкзак');
+  await page.getByRole('button',{name:/Проверить рюкзак/}).click();
+  await expect(page.locator('#missionArea')).toContainText('Награда получена');
+  expect(payload).toMatchObject({runId:'event-run-0001',expectedSeq:0,expectedRevision:1,choiceId:'careful'});
+  const result=await page.evaluate(()=>({credits:window.VEK_ONLINE.snapshot.credits,revision:window.VEK_ONLINE.cloudSave.revision}));
+  expect(result).toEqual({credits:112,revision:2});
+});

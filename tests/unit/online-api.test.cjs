@@ -625,3 +625,60 @@ test('server resets shop limit by hour and sells only allowlisted resources owne
   }),fixture.env);
   assert.equal(prototypeKey.status,400);
 });
+
+
+test('server resolves expedition events, ignores forged rewards and rejects invalid choices', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let save = { snapshot_json: JSON.stringify({
+    credits:100,xp:0,level:1,health:100,playerClass:'scout',skills:{},inventory:{cell:2,scrap:4,fabric:3},
+    shelter:{medbay:0,generator:0,radio:0,workshop:0},shelterStaff:{},shelterStaffProgress:{},shelterStaffStories:{},
+    equipment:{},artifacts:[],runs:0,log:[]
+  }), revision:1, schema_version:1 };
+  let run = { id:'event-run-0001',region_id:'station',task_index:0,event_json:JSON.stringify({
+    rarity:'common',title:'Брошенный рюкзак',place:'Платформа станции «Эхо»',desc:'Находка',choices:[['careful','Проверить рюкзак','Осмотреть.'],['search','Вскрыть','Забрать.']]
+  }),action_seq:0,last_action_id:null,status:'active' };
+  let batches=0;
+  const DB = {
+    prepare(sql) {
+      const statement={sql,values:[],bind(...values){this.values=values;return this;},
+        async first(){
+          if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+          if(sql.includes('SELECT id,region_id,task_index,event_json'))return run;
+          if(sql.includes('SELECT snapshot_json,revision,schema_version'))return save;
+          return null;
+        }
+      };
+      return statement;
+    },
+    async batch(statements){
+      batches++;
+      const [saveStmt,runStmt]=statements;
+      save={...save,snapshot_json:saveStmt.values[0],revision:2};
+      run={...run,event_json:runStmt.values[0],last_action_id:runStmt.values[1],status:'completed',action_seq:1};
+      return [{meta:{changes:1}},{meta:{changes:1}}];
+    }
+  };
+  const token='test-session-token';
+  const request=(choiceId,actionId='event-action-0001')=>new Request('https://api.example/api/expeditions/event/resolve',{
+    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({runId:run.id,actionId,expectedSeq:0,expectedRevision:1,choiceId,reward:{coins:999999,xp:999999,items:{singularityCore:999}}})
+  });
+  const env={DB};
+  const invalid=await worker.fetch(request('grant_everything'),env);
+  assert.equal(invalid.status,400);
+  assert.equal(batches,0);
+  const response=await worker.fetch(request('careful'),env);
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.status,'completed');
+  assert.equal(payload.choice,'careful');
+  assert.ok(payload.snapshot.credits>100&&payload.snapshot.credits<10000);
+  assert.ok(payload.snapshot.inventory.cell>=3);
+  assert.equal(payload.snapshot.inventory.singularityCore,undefined);
+  assert.equal(payload.cloudSave.revision,2);
+  assert.equal(batches,1);
+  const replay=await worker.fetch(request('careful'),env);
+  assert.equal(replay.status,200);
+  assert.equal((await replay.json()).replayed,true);
+  assert.equal(batches,1);
+});
