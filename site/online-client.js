@@ -34,7 +34,14 @@
       activeSession = session;
       const me = await request('/api/player/me', session.token);
       if (!me.snapshot || typeof me.snapshot !== 'object' || Array.isArray(me.snapshot)) throw new Error('server_character_missing');
-      window.VEK_ONLINE = { connected: true, ready: true, player: session.player, cloudSave: me.cloudSave, snapshot: me.snapshot, command: async (path, payload) => {\n        if (!activeSession?.token) throw new Error('online_session_missing');\n        const result = await request(path, activeSession.token, payload);\n        if (result.snapshot) window.VEK_ONLINE.snapshot = result.snapshot;\n        if (result.cloudSave) window.VEK_ONLINE.cloudSave = result.cloudSave;\n        window.dispatchEvent(new CustomEvent('vek-online-state', { detail: result }));\n        return result;\n      } };
+      window.VEK_ONLINE = { connected: true, ready: true, player: session.player, cloudSave: me.cloudSave, snapshot: me.snapshot, command: async (path, payload) => {
+        if (!activeSession?.token) throw new Error('online_session_missing');
+        const result = await request(path, activeSession.token, payload);
+        if (result.snapshot) window.VEK_ONLINE.snapshot = result.snapshot;
+        if (result.cloudSave) window.VEK_ONLINE.cloudSave = result.cloudSave;
+        window.dispatchEvent(new CustomEvent('vek-online-state', { detail: result }));
+        return result;
+      } };
       setStatus('СЕТЬ: СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН', 'online');
       window.dispatchEvent(new CustomEvent('vek-online-ready', { detail: window.VEK_ONLINE }));
     } catch (error) {
