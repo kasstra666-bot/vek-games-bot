@@ -3,10 +3,38 @@
   'use strict';
   const apiBase = String(window.VEK_API_BASE || '').replace(/\/$/, '');
   const tg = window.Telegram?.WebApp, storageKey = 'vek-online-session-v1';
+  const testMode = window.__VEK_TEST_MODE__ === true;
   const status = document.createElement('div');
   status.id = 'onlineStatus'; status.className = 'online-status'; status.textContent = 'СЕТЬ: ПРОВЕРКА TELEGRAM';
   const top = document.querySelector('.top');
   if (top) top.append(status);
+  const gate = document.createElement('div');
+  gate.id = 'onlineGate';
+  gate.setAttribute('role', 'dialog');
+  gate.setAttribute('aria-modal', 'true');
+  gate.style.cssText = 'position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,#24385b,#080d18 65%);color:#f3f6ff;text-align:center;';
+  const gateCard = document.createElement('section');
+  gateCard.style.cssText = 'width:min(100%,420px);padding:28px 22px;border:1px solid #405879;border-radius:20px;background:linear-gradient(145deg,#17243a,#0e1727);box-shadow:0 20px 70px #0009;';
+  const gateTitle = document.createElement('h1');
+  gateTitle.textContent = 'VEK GAMES · ОБЩИЙ МИР';
+  gateTitle.style.cssText = 'font-size:22px;letter-spacing:1px;margin:0 0 12px;';
+  const gateMessage = document.createElement('p');
+  gateMessage.style.cssText = 'color:#b9c8dc;line-height:1.6;margin:0 0 18px;';
+  const gateLink = document.createElement('a');
+  gateLink.href = 'https://t.me/Vekgame_bot';
+  gateLink.textContent = 'ОТКРЫТЬ ИГРУ В TELEGRAM';
+  gateLink.style.cssText = 'display:inline-block;padding:12px 17px;border-radius:11px;background:linear-gradient(110deg,#70e7f4,#a99aff);color:#08111f;font-weight:900;text-decoration:none;';
+  gateCard.append(gateTitle, gateMessage, gateLink);
+  gate.append(gateCard);
+  if (!testMode) document.body.append(gate);
+  function showOnlineGate(message) {
+    if (testMode) return;
+    gateMessage.textContent = message;
+    gate.style.display = 'flex';
+  }
+  function hideOnlineGate() {
+    gate.style.display = 'none';
+  }
   const setStatus = (text, mode) => { status.textContent = text; status.dataset.mode = mode || 'pending'; };
   let session = null, baseline = null, activeExpedition = null, combatReady = false;
   async function request(path, token, payload) {
@@ -105,6 +133,7 @@
   };
   async function connect() {
     if(!tg?.initData) {
+      showOnlineGate('Для защиты прогресса локальная игра отключена. Войдите через Telegram — персонаж и все награды будут храниться на сервере.');
       setStatus('СЕТЬ: ОЖИДАНИЕ TELEGRAM','pending');
       window.VEK_ONLINE={connected:false,ready:false,combatReady:false,error:'telegram_required'};
       return;
@@ -122,10 +151,12 @@
       window.VEK_ONLINE=api;
       try { await api.getActiveExpedition(); } catch { activeExpedition=null;api.activeExpedition=null; }
       try { await api.refreshWorldState(); } catch { api.worldState=null; }
+      hideOnlineGate();
       setStatus('СЕТЬ: СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН','online');
       window.dispatchEvent(new CustomEvent('vek-online-ready',{detail:{...api,snapshot:me.snapshot,activeExpedition}}));
     } catch(error) {
       window.VEK_ONLINE={connected:false,ready:false,combatReady:false,error:error.message};
+      showOnlineGate(error.message==='server_not_configured'?'Сервер общего мира ещё не настроен. Попробуйте позже.':'Не удалось подключиться к серверу. Прогресс не будет сохранён локально. Повторите вход позже.');
       setStatus(error.message==='server_not_configured'?'СЕТЬ: СЕРВЕР НЕ НАСТРОЕН':'СЕТЬ: НЕТ СВЯЗИ С СЕРВЕРОМ','error');
       window.dispatchEvent(new CustomEvent('vek-online-error',{detail:{error:error.message}}));
     }
