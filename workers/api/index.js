@@ -10,7 +10,7 @@ const STARTER_SNAPSHOT = Object.freeze({
   skillPoints: 0, skills: {}, inventory: { jacket: 1, medkit: 1, cell: 2, scrap: 4, fabric: 3 },
   equipment: { head: null, body: null, legs: null, feet: null, hands: null, back: null },
   runs: 0, log: [], artifacts: [], equippedArtifact: null,
-  claimedHomeObjectives: [], claimedMiniTasks: [], miniTaskBaselines: {}, tutorialCompleted: false, tutorialStep: 0
+  claimedHomeObjectives: [], claimedMiniTasks: [], miniTaskBaselines: { runs_1: 0 }, tutorialCompleted: false, tutorialStep: 0
 });
 const SERVER_SKILLS = {
   power:{cost:1,requires:[]},combat:{cost:2,requires:["power"]},mastery:{cost:3,requires:["combat"]},precision:{cost:3,requires:["combat"]},
@@ -169,6 +169,63 @@ const SERVER_RESOURCE_SELL_PRICES = {
  steelBearing:5,ceramicPlate:11,servoMotor:26,reactorGlass:49,singularityCore:110
 };
 const SERVER_GEAR_SLOTS = { jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back" };
+const SERVER_MINI_TASK_GROUPS = [
+ {key:"runs",title:"Следопыт руин",metric:"Завершённые вылазки",thresholds:[1,2,3,5,7,10,15,20,30,40]},
+ {key:"bosses",title:"Охотник на чудовищ",metric:"Побеждённые боссы",thresholds:[1,2,3,4,5,6,7,8,9,10]},
+ {key:"levels",title:"Рост оперативника",metric:"Уровень персонажа",thresholds:[2,3,4,5,6,7,8,9,10,11]},
+ {key:"scrap",title:"Сборщик металлолома",metric:"Металлолом в инвентаре",thresholds:[5,7,10,12,15,18,20,25,30,40]},
+ {key:"fabric",title:"Текстильный резерв",metric:"Ткань в инвентаре",thresholds:[4,5,7,9,12,15,18,20,25,30]},
+ {key:"cells",title:"Энергетический запас",metric:"Энергоячейки в инвентаре",thresholds:[3,4,5,7,9,12,15,18,20,25]},
+ {key:"artifacts",title:"Коллекционер реликтов",metric:"Артефакты в коллекции",thresholds:[1,2,3,4,5,6,7,8,9,10]},
+ {key:"gear",title:"Подготовленный боец",metric:"Разные предметы экипировки во владении",thresholds:[1,2,3,4,5,6,7,8,9,10]},
+ {key:"story",title:"Хроники VEK",metric:"Сюжетные задания пройдены",thresholds:[1,2,3,4,5,6,7,8,9,10]},
+ {key:"skills",title:"Мастер навыков",metric:"Вложенные очки навыков",thresholds:[1,2,3,4,5,6,7,8,9,10]}
+];
+function serverMiniTaskMetric(snapshot,key){
+ const inventory=snapshot.inventory||{},equipment=snapshot.equipment||{};
+ if(key==="runs")return Math.max(0,Number(snapshot.runs)||0);
+ if(key==="bosses")return Math.max(0,Number(snapshot.bossesDefeated)||0);
+ if(key==="levels")return Math.max(1,Number(snapshot.level)||1);
+ if(key==="scrap"||key==="fabric"||key==="cells")return Math.max(0,Number(inventory[key==="cells"?"cell":key])||0);
+ if(key==="artifacts")return Array.isArray(snapshot.artifacts)?snapshot.artifacts.length:0;
+ if(key==="gear"){
+  const owned=new Set();
+  for(const id of Object.keys(SERVER_GEAR_SLOTS))if((Number(inventory[id])||0)>0||Object.values(equipment).includes(id))owned.add(id);
+  return owned.size;
+ }
+ if(key==="story"){
+  const story=snapshot.story||{};
+  return story.completed?12:Math.max(0,(Math.max(1,Number(story.chapter)||1)-1)*3+Math.min(3,Number(story.step)||0));
+ }
+ if(key==="skills")return Object.values(snapshot.skills||{}).reduce((sum,value)=>sum+Math.max(0,Number(value)||0),0);
+ return 0;
+}
+function serverMiniTaskDefinitions(snapshot){
+ const baselines=snapshot.miniTaskBaselines||{};
+ return SERVER_MINI_TASK_GROUPS.flatMap((group,groupIndex)=>group.thresholds.map((threshold,index)=>{
+  const number=groupIndex*10+index+1,previous=index?group.thresholds[index-1]:0,target=threshold-previous,milestone=number%10===0,final=number===100,id=group.key+"_"+(index+1);
+  const metricValue=serverMiniTaskMetric(snapshot,group.key),baseline=Math.max(0,Number(baselines[id])||0);
+  return {id,number,key:group.key,title:group.title+" · этап "+(index+1),description:group.metric+" · дополнительно: "+target,
+   progress:Math.min(target,Math.max(0,metricValue-baseline)),metricValue,target,
+   coins:final?500:milestone?70+number*2:8+((index+groupIndex)%6)*2,
+   xp:final?150:milestone?18+Math.floor(number*.4):2+((index+groupIndex)%3),
+   milestone,final,skillPoints:final?10:milestone?1:0};
+ }));
+}
+function ensureServerMiniTaskState(snapshot){
+ let changed=false;
+ if(!Array.isArray(snapshot.claimedMiniTasks)){snapshot.claimedMiniTasks=[];changed=true;}
+ const known=new Set(SERVER_MINI_TASK_GROUPS.flatMap((group,gi)=>group.thresholds.map((_,i)=>group.key+"_"+(i+1))));
+ const claimed=[...new Set(snapshot.claimedMiniTasks.filter(id=>typeof id==="string"&&known.has(id)))];
+ if(claimed.length!==snapshot.claimedMiniTasks.length){snapshot.claimedMiniTasks=claimed;changed=true;}
+ if(!snapshot.miniTaskBaselines||typeof snapshot.miniTaskBaselines!=="object"||Array.isArray(snapshot.miniTaskBaselines)){snapshot.miniTaskBaselines={};changed=true;}
+ const next=serverMiniTaskDefinitions(snapshot).find(task=>!snapshot.claimedMiniTasks.includes(task.id));
+ if(next&&!Object.prototype.hasOwnProperty.call(snapshot.miniTaskBaselines,next.id)){
+  snapshot.miniTaskBaselines[next.id]=next.number===1?0:serverMiniTaskMetric(snapshot,next.key);changed=true;
+ }
+ return changed;
+}
+
 const COMBAT_GEAR = {
   jacket:{defense:2},cap:{agility:1},vest:{defense:3,health:3},cargo:{agility:2},trackers:{agility:2},grips:{defense:2,strength:1},
   fieldpack:{health:8,agility:2},helmet:{defense:3},chest:{defense:6,health:5},pants:{defense:2,agility:1},
@@ -941,6 +998,31 @@ async function handle(request, env) {
     if(Number(update.meta?.changes||0)!==1)return response({error:"cloud_save_conflict"},409);
     return response({ok:true,story:snapshot.story,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
   }
+  if(url.pathname==="/api/player/objectives/claim"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const taskId=typeof body.taskId==="string"?body.taskId:"",expectedRevision=body.expectedRevision;
+    if(!/^(runs|bosses|levels|scrap|fabric|cells|artifacts|gear|story|skills)_([1-9]|10)$/.test(taskId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_objective_request"},400);
+    const saved=await env.DB.prepare("SELECT schema_version,revision,snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
+    if(!saved)return response({error:"save_not_migrated"},409);
+    const revision=Number(saved.revision)||1;if(revision!==expectedRevision)return response({error:"cloud_save_conflict",revision},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    ensureServerMiniTaskState(snapshot);
+    const next=serverMiniTaskDefinitions(snapshot).find(task=>!snapshot.claimedMiniTasks.includes(task.id));
+    if(!next)return response({error:"objectives_completed"},409);
+    if(taskId!==next.id)return response({error:"objective_not_next",nextTaskId:next.id},409);
+    if(next.progress<next.target)return response({error:"objective_not_ready",progress:next.progress,target:next.target},409);
+    snapshot.claimedMiniTasks.push(next.id);
+    snapshot.credits=(Number(snapshot.credits)||0)+next.coins;addServerXp(snapshot,next.xp);
+    snapshot.skillPoints=(Number(snapshot.skillPoints)||0)+next.skillPoints;
+    const reward=next.final?"Особая награда за 100 целей: +"+next.coins+" ₡, +"+next.xp+" XP, +"+next.skillPoints+" очка навыков.":next.milestone?"Контрольная точка "+next.number+"/100: +"+next.coins+" ₡ и +"+next.xp+" XP.":"+"+next.coins+" ₡ и +"+next.xp+" XP.";
+    snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Мини-задание "+next.number+"/100 выполнено: "+next.title+" — "+reward);snapshot.log=snapshot.log.slice(0,6);
+    ensureServerMiniTaskState(snapshot);
+    const now=Math.floor(Date.now()/1000),update=await env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=?").bind(JSON.stringify(snapshot),now,playerId,revision).run();
+    if(Number(update.meta?.changes||0)!==1)return response({error:"cloud_save_conflict"},409);
+    return response({ok:true,objective:{id:next.id,number:next.number,title:next.title,coins:next.coins,xp:next.xp,skillPoints:next.skillPoints,milestone:next.milestone,final:next.final},
+      snapshot,revision:revision+1,updatedAt:now,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:revision+1,updatedAt:now}});
+  }
   if (url.pathname === "/api/player/me" && request.method === "GET") {
     const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
     const now = Math.floor(Date.now() / 1000);
@@ -949,7 +1031,13 @@ async function handle(request, env) {
     const row = await env.DB.prepare("SELECT schema_version, revision, updated_at, snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!row) return response({ error: "player_save_unavailable" }, 503);
     let snapshot; try { snapshot = JSON.parse(row.snapshot_json); } catch { return response({ error: "save_corrupt" }, 500); }
-    return response({ ok: true, playerId, cloudSave: { schemaVersion: row.schema_version, revision: row.revision, updatedAt: row.updated_at }, snapshot });
+    let revision=Number(row.revision)||1,updatedAt=Number(row.updated_at)||now;
+    if(ensureServerMiniTaskState(snapshot)){
+      const update=await env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=?").bind(JSON.stringify(snapshot),now,playerId,revision).run();
+      if(Number(update.meta?.changes||0)!==1)return response({error:"cloud_save_conflict"},409);
+      revision++;updatedAt=now;
+    }
+    return response({ ok: true, playerId, cloudSave: { schemaVersion: row.schema_version, revision, updatedAt }, snapshot });
   }
   return response({ error: "not_found" }, 404);
 }
