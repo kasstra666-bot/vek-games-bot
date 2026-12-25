@@ -750,7 +750,201 @@ body{background:radial-gradient(ellipse at 50% -18%,#34402b 0,transparent 42%),l
 .craft-recipes .recipe-card.craft-locked{border-color:#40473d}
 .craft-empty{grid-column:1/-1;border-color:#4b5745;color:#aeb8a7}
 @media(max-width:650px){.craft-recipes{grid-template-columns:1fr}.inventory-result-line span:last-child{max-width:48%}}
-@media(min-width:900px){#inventory .inventory-toolbar{display:grid;grid-template-columns:minmax(220px,.7fr) minmax(0,1.3fr);align-items:center;gap:10px}#inventory .inventory-filter-row{padding:0;flex-wrap:wrap}#inventory .inventory-result-line{grid-column:1/-1}#craft .craft-toolbar{display:grid;grid-template-columns:minmax(240px,.7fr) minmax(0,1.3fr);align-items:center;gap:10px}#craft .craft-filter-row{padding:0;flex-wrap:wrap}#craft .craft-recipes{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
+@media(min-width:900px){#inventory .inventory-toolbar{display:grid;grid-template-columns:minmax(220px,.7fr) minmax(0,1.3fr);align-items:center;gap:10px}#inventory .inventory-filter-row{padding:0;flex-wrap:wrap}#inventory .inventory-result-line{grid-column:1/-1}#craft .craft-toolbar{display:grid;grid-template-columns:minmax(240px,.7fr) minmax(0,1.3fr);align-items:center;gap:10px}#craft .craft-filter-row{padding:0;flex-wrap:wrap}#craft .craft-recipes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* VEK GAMES — VISUAL WORLD PASS / 2026 */
+:root{
+ --bg:#090d0b;--panel:#141b15;--panel2:#1d291f;--line:#3b4938;
+ --cyan:#b8c98e;--violet:#a8b18a;--muted:#a4ad9b;--white:#ececdf;--gold:#d8b875;
+ --danger:#c56c53;--steel:#82918b;--ink:#080d09;
+}
+html{background:#080c09;scroll-behavior:smooth}
+body{
+ background:
+  radial-gradient(ellipse at 50% -15%,#53604744,transparent 50%),
+  linear-gradient(180deg,#080d09 0%,#101710 42%,#090e0a 100%);
+ color:var(--white);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+button,input,select{font:inherit}
+button{transition:transform .16s ease,border-color .16s ease,filter .16s ease,background .16s ease}
+button:hover:not(:disabled){filter:brightness(1.12);border-color:#a6ad7a}
+button:active:not(:disabled){transform:translateY(1px) scale(.985)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #d8b875;outline-offset:3px}
+.app{max-width:1180px;padding:18px 24px 42px}
+.top{margin:-18px -24px 22px;padding:14px 24px;background:#0a100ceF;border-color:#354333}
+.brand{font-size:22px;letter-spacing:2.4px;color:#e8e8d8}
+.brand span{color:#c5c99a}
+.tag{color:#9eaa91;letter-spacing:2.1px}
+.wallet{border-color:#6b6040;background:linear-gradient(145deg,#302c1d,#191b12);color:#e4c987;box-shadow:0 6px 22px #0005}
+.panel{position:relative;isolation:isolate;min-width:0}
+.panel.active{animation:vek-panel-in .28s ease both}
+@keyframes vek-panel-in{from{opacity:.45;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.panel:not(#home):before{
+ content:"";display:block;height:clamp(118px,18vw,205px);margin:0 0 18px;border:1px solid #59664b;
+ border-radius:18px;overflow:hidden;position:relative;
+ background-color:#18231a;background-size:cover;background-position:center 48%;
+ box-shadow:inset 0 -70px 65px -35px #0a100b,0 12px 28px #0005;
+}
+#shelter:before{background-image:linear-gradient(90deg,#0b120de8,#0b120d66 55%,#0b120d18),url("./assets/location-factory.webp")}
+#story:before{background-image:linear-gradient(90deg,#0b120de8,#0b120d55 58%,#0b120d22),url("./assets/location-station.webp")}
+#worldmap:before{background-image:linear-gradient(90deg,#0b120d88,#0b120d22),url("./assets/city-map.webp");background-position:center 42%}
+#adventure:before{background-image:linear-gradient(90deg,#0b120de8,#0b120d40),url("./assets/location-station.webp")}
+#inventory:before{background-image:linear-gradient(90deg,#0b120de8,#0b120d44),url("./assets/location-market.webp")}
+#shop:before{background-image:linear-gradient(90deg,#0b120de8,#0b120d44),url("./assets/location-market.webp")}
+#craft:before{background-image:linear-gradient(90deg,#0b120de8,#0b120d44),url("./assets/location-factory.webp")}
+#profile:before{background-image:linear-gradient(90deg,#0b120de8,#0b120d44),url("./assets/location-park.webp")}
+#guide:before{background-image:linear-gradient(90deg,#0b120de8,#0b120d44),url("./assets/city-map.webp")}
+.panel>h2,.panel>.eyebrow,.panel>.page-intro{position:relative}
+.panel>h2{font-size:clamp(25px,3vw,36px);letter-spacing:-.8px;margin:2px 0 7px;color:#f0efdf}
+.panel>.eyebrow{color:#d2bb7c;letter-spacing:2px}
+.page-intro{max-width:760px;color:#b8c0ad;font-size:13px;line-height:1.65}
+.back{background:linear-gradient(135deg,#263426,#172219);border-color:#59684b;color:#e0d5aa}
+.card,.stat,.mission-card,.event-box,.skill-tree,.artifact-panel,.story-classified,.story-progress,.story-mission-card,.story-clues,.story-unlock{
+ background:linear-gradient(145deg,#1c281e,#111912);border-color:#3c4d3c;box-shadow:0 8px 24px #0003;
+}
+.section h2,.section h3,.inventory-section-title h3{color:#e8eadc}
+.muted,.section small,.stat small{color:#aab49f}
+.stat b{color:#f1edda}
+.bar{background:#303c30}.bar i{background:linear-gradient(90deg,#81976a,#d3b875)}
+.action,.cta{background:linear-gradient(110deg,#b7c38c,#d5b875);color:#12180e;box-shadow:0 7px 20px #a9ae6a24;font-weight:950}
+.tile,.class-card,.region,.gear-slot,.talent-branch,.skill-card,.mission-option,.operation-card{
+ background:linear-gradient(145deg,#202d21,#121a13);border-color:#40513e;
+}
+.tile:hover,.class-card:hover,.region:hover,.mission-option:hover{border-color:#b8bb83;box-shadow:0 10px 26px #0005}
+.nav{max-width:1180px;background:#0a100cf5;border-color:#394737;box-shadow:0 -12px 34px #0007}
+.nav button{color:#a8b19f}.nav button.active{color:#e4d49b;background:linear-gradient(180deg,#34402c,#1b281d);box-shadow:inset 0 0 0 1px #6f8055}
+.more-nav{background:#111a13;border-color:#46563e}
+.command-home-hero{
+ min-height:330px;padding:clamp(22px,4vw,42px);border-radius:22px;border-color:#687450;
+ background:
+  linear-gradient(90deg,#0b120bf2 0%,#0b120bdc 38%,#0b120b36 100%),
+  linear-gradient(0deg,#0b120b99,transparent 70%),
+  url("./assets/city-map.webp") center 44%/cover;
+ box-shadow:0 20px 45px #0007,inset 0 0 70px #0005;
+}
+.command-home-hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 42%,#d9c88a0d 42.2%,transparent 42.7%),radial-gradient(ellipse at 82% 55%,#b4c58b24,transparent 34%)}
+.command-home-copy h1{font-size:clamp(34px,5vw,54px);max-width:440px;text-shadow:0 4px 20px #0009}
+.command-home-copy p{max-width:390px;font-size:14px;color:#d1d5c2}
+.command-home-seal{border-color:#c1b27c;color:#e5d19b;background:#11190d88;box-shadow:0 0 0 10px #c6b77a12,0 0 55px #c5bb7a33}
+.command-home-top,.command-home-foot{color:#d1c38d}
+.command-home-actions{grid-template-columns:1.25fr 1fr}
+.command-primary,.command-secondary{min-height:84px;background:linear-gradient(120deg,#293b2b,#172219);border-color:#566a4b}
+.command-primary{background:linear-gradient(120deg,#425238,#202d20);border-color:#89966a}
+.command-primary>span:first-child,.command-secondary>span:first-child{font-size:30px}
+.command-home-quick{grid-template-columns:repeat(3,minmax(0,1fr))}
+.command-home-quick button{min-height:76px;background:linear-gradient(145deg,#202c20,#121a13);border-color:#3e503c}
+.command-home-fold{background:#121a13;border-color:#354633}
+.command-home-fold summary{color:#e2e5d5}
+.command-home-fold summary strong{color:#d7bf82}
+.home-dossier,.home-ops-card{background:#151f16;border-color:#3a4a36}
+.home-sector-card{background:#1b281c;border-color:#3f503b}
+.worldmap-toolbar,.city-map-frame{border-color:#59694b;background:#111a12}
+.city-map-frame{box-shadow:0 18px 40px #0008}
+.city-map{border-color:#536448}
+.map-sector{background:#10190dba;border-color:#a6ad73;box-shadow:0 0 24px #0008,0 0 18px #c6c17a24}
+.map-sector-ring{border-color:#d5ca86}
+.map-central{background:#192418;border-color:#d0bc7c;box-shadow:0 0 35px #d0bc7c44}
+.map-route-note{background:#1a2519;border-color:#4b5d42}
+.region-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.region{min-height:210px;background-size:cover;background-position:center}
+.region .scene-icon{font-size:42px}
+.location-card{min-height:220px;border:1px solid #56674b;border-radius:18px;overflow:hidden;box-shadow:0 14px 34px #0007}
+.location-card img,.scene-art{width:100%;height:100%;min-height:220px;object-fit:cover}
+.mission-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mission-option{min-height:116px;border-radius:15px;overflow:hidden}
+.mission-option-art{width:112px;min-width:112px;background-size:cover;background-position:center}
+.mission-card{padding:20px;border-radius:18px}
+.mission-card h3{font-size:22px;color:#eeeedd}
+.mission-card p{color:#c1c9b8}
+.combat-box{border:1px solid #746748!important;border-radius:20px!important;background:linear-gradient(145deg,#202a20,#101710)!important;box-shadow:0 16px 40px #0008,inset 0 0 50px #a98a3c0a}
+.combat-enemy{position:relative;overflow:hidden;border:1px solid #53624a;border-radius:17px;padding:16px;background:linear-gradient(120deg,#182318,#111811)}
+.combat-enemy-art{width:100%;height:clamp(190px,28vw,310px);max-width:none;border-radius:13px;background-size:400% 400%;background-color:#1a2519;box-shadow:inset 0 0 50px #0008,0 12px 28px #0005}
+.combat-enemy h3{font-size:clamp(22px,3vw,30px);letter-spacing:-.4px}
+.combat-player-panel{background:#1b281c;border-color:#596b4d;border-radius:15px}
+.combat-vitals span{background:#111a13;border-color:#3c4e3a}
+.combat-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.combat-actions .event-choice{min-height:54px;background:linear-gradient(145deg,#2a3929,#192319);border-color:#53644a}
+.combat-actions .retreat{background:linear-gradient(145deg,#422a23,#251815);border-color:#865447}
+.event-box{padding:20px;border-radius:18px}
+.event-box h3{font-size:23px;color:#f0ebd9}
+.event-choice{background:linear-gradient(145deg,#293828,#192319);border-color:#53664a;color:#e7e8d9}
+.event-choice small{color:#b8c2af}
+.shelter-facilities,.shelter-staff-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.shelter-facility,.shelter-staff-card{border-radius:16px;background:linear-gradient(145deg,#202d20,#121a13);border-color:#43543e}
+.shelter-facility-art,.shelter-staff-art{min-height:120px;background-size:cover;background-position:center}
+.staff-relations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.inventory-hero,.shop-banner,.guide-hero,.profile-dossier,.expedition-masthead{
+ border:1px solid #53664a;background:linear-gradient(115deg,#293927,#172319 70%,#121a13);border-radius:17px;box-shadow:0 12px 30px #0005
+}
+.character{min-height:340px;border:1px solid #586c4e;background:radial-gradient(ellipse at 50% 75%,#5b704c 0,#263d2c 34%,#121d15 72%);font-size:clamp(150px,22vw,230px);box-shadow:inset 0 0 55px #0007,0 14px 32px #0005}
+#inventoryAvatar,#profileArt{background-image:radial-gradient(ellipse at 50% 75%,#63794f,#263c2b 44%,#111b14 75%)}
+.gear-slots{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.gear-slot{min-height:112px;padding:13px}
+.inventory-toolbar,.inventory-section-title{border-color:#3e503b}
+.inventory-filter-row button,.shop-tab{background:#1c2a1d;border-color:#465740;color:#c8d0bb}
+.inventory-filter-row button.active,.shop-tab.active{background:#47553a;color:#f2e8c9;border-color:#b3a16a}
+#inventoryList{background:linear-gradient(145deg,#182319,#111811);border-color:#3c4e39}
+.item{border-color:#344431}
+.item-art{background:radial-gradient(circle at 35% 25%,#68744d,#1a291c 72%);border-color:#69734f}
+.item button,.equip-btn{background:#293c2b;border-color:#64764f;color:#e1e8c9}
+#craftRecipes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.recipe-card{border:1px solid #43533e;border-radius:15px;background:linear-gradient(145deg,#202c20,#121a13);overflow:hidden}
+.recipe-card:hover{border-color:#a9a875}
+.profile-dossier{padding:18px}
+.profile-art,.character-art{filter:drop-shadow(0 10px 20px #0009)}
+.skill-tree{background:linear-gradient(145deg,#1b291d,#111a13)}
+.talent-branch{background:linear-gradient(180deg,#253424,#141e15);border-color:#4d5e43}
+.skill-card{background:#182519;border-color:#4c5c43}
+.artifact-panel{background:linear-gradient(145deg,#30233b,#171b19);border-color:#806b8d}
+.story-classified{background:linear-gradient(145deg,#283425,#121a13);border-color:#7b7650}
+.story-signal-mark{border-color:#d1b875;color:#e5d29a;box-shadow:0 0 28px #d1b87522}
+.story-mission-card,.story-clues,.story-progress{background:#182419;border-color:#45573f}
+.story-choice .event-choice{background:#293728;border-color:#687552}
+.post-campaign-board,.operation-card{background:#182419;border-color:#526246}
+#guide .guide-hero{min-height:180px}
+#shopStock,#resourceSales{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#shopStock>.item,#resourceSales>.item{min-width:0;padding:12px;border:1px solid #40513c;border-radius:14px;background:#1b281c}
+@media(min-width:900px){
+ .command-home{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(330px,.8fr);gap:14px;align-items:start}
+ .command-home-hero{grid-column:1/-1}
+ .command-home-actions{grid-column:1/-1;grid-template-columns:1fr 1fr}
+ .story-home-gateway{grid-column:1/-1}
+ .command-home-quick{grid-column:1/-1}
+ .command-home-fold{align-self:start}
+ #shelter .shelter-section{display:block}
+ #shelter .shelter-facilities{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #inventory .character{max-width:480px;margin:12px auto}
+ .talent-tree-map{gap:16px}
+}
+@media(max-width:760px){
+ .app{padding:12px 12px 28px}
+ .top{margin:-12px -12px 15px;padding:11px 12px}
+ .panel:not(#home):before{height:132px;margin-bottom:14px;border-radius:13px}
+ .command-home-hero{min-height:280px;padding:19px;background-position:58% center}
+ .command-home-actions{grid-template-columns:1fr}
+ .command-home-quick{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .command-home-quick button{padding:9px 5px}
+ .command-home-quick button b{font-size:11px}
+ .mission-options{grid-template-columns:1fr}
+ .mission-option-art{width:92px;min-width:92px}
+ .shelter-facilities,.shelter-staff-grid,.staff-relations{grid-template-columns:1fr}
+ .gear-slots{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #craftRecipes,#shopStock,#resourceSales{grid-template-columns:1fr}
+ .combat-actions{grid-template-columns:1fr 1fr}
+ .region-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:390px){
+ .command-home-quick{grid-template-columns:1fr}
+ .region-grid{grid-template-columns:1fr}
+ .combat-actions{grid-template-columns:1fr}
+ .gear-slots{grid-template-columns:1fr 1fr}
+ .map-sector{transform:scale(.9)}
+}
+@media(prefers-reduced-motion:reduce){
+ .panel.active{animation:none}
+ button{transition:none}
+}
+
+</style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
 .compact-expedition-stats{margin:10px 0 0;padding:8px 10px;border-radius:12px;background:#111d30;border:1px solid #344b67}
