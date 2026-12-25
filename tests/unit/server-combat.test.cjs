@@ -18,7 +18,7 @@ function combatFixture() {
     prepare(sql) {
       const statement = { sql, values:[], bind(...values){this.values=values;return this;},
         async first() {
-          if (sql.includes('SELECT player_id FROM sessions')) return {player_id};
+          if (sql.includes('SELECT player_id FROM sessions')) return {player_id:playerId};
           if (sql.includes('SELECT id, region_id, encounter_json, combat_json')) return run.id===statement.values[0] ? {...run} : null;
           if (sql.includes('SELECT snapshot_json, revision')) return {snapshot_json:JSON.stringify(state),revision};
           return null;
