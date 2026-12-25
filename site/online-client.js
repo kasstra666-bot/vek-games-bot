@@ -20,11 +20,14 @@
   gateTitle.style.cssText = 'font-size:22px;letter-spacing:1px;margin:0 0 12px;';
   const gateMessage = document.createElement('p');
   gateMessage.style.cssText = 'color:#b9c8dc;line-height:1.6;margin:0 0 18px;';
+  const gateWidget = document.createElement('div');
+  gateWidget.id = 'telegramLoginWidget';
+  gateWidget.style.cssText = 'display:flex;justify-content:center;min-height:44px;margin:14px 0 18px;';
   const gateLink = document.createElement('a');
   gateLink.href = 'https://t.me/Vekgame_bot';
-  gateLink.textContent = 'ОТКРЫТЬ ИГРУ В TELEGRAM';
+  gateLink.textContent = 'ОТКРЫТЬ MINI APP В TELEGRAM';
   gateLink.style.cssText = 'display:inline-block;padding:12px 17px;border-radius:11px;background:linear-gradient(110deg,#70e7f4,#a99aff);color:#08111f;font-weight:900;text-decoration:none;';
-  gateCard.append(gateTitle, gateMessage, gateLink);
+  gateCard.append(gateTitle, gateMessage, gateWidget, gateLink);
   gate.append(gateCard);
   if (!testMode) document.body.append(gate);
   function showOnlineGate(message) {
@@ -36,7 +39,7 @@
     gate.style.display = 'none';
   }
   const setStatus = (text, mode) => { status.textContent = text; status.dataset.mode = mode || 'pending'; };
-  let session = null, baseline = null, activeExpedition = null, combatReady = false;
+  let session = null, baseline = null, activeExpedition = null, combatReady = false, connecting = false, widgetLoaded = false;
   async function request(path, token, payload) {
     const headers = { 'content-type': 'application/json' };
     if (token) headers.authorization = 'Bearer ' + token;
@@ -131,35 +134,77 @@
     disableCombat() { combatReady=false;this.combatReady=false; },
     setStatus
   };
+  async function finishConnect(authSession, allowWebAppReauth = false) {
+    session = authSession;
+    try { sessionStorage.setItem(storageKey, JSON.stringify(session)); } catch {}
+    let me;
+    try {
+      me = await request('/api/player/me', session.token);
+    } catch (error) {
+      if (!allowWebAppReauth || error.message !== 'unauthorized' || !tg?.initData) throw error;
+      session = await request('/api/auth/telegram', null, { initData: tg.initData });
+      try { sessionStorage.setItem(storageKey, JSON.stringify(session)); } catch {}
+      me = await request('/api/player/me', session.token);
+    }
+    if(!me.snapshot||typeof me.snapshot!=='object'||Array.isArray(me.snapshot))throw new Error('server_character_missing');
+    Object.assign(api,{connected:true,ready:true,player:session.player,cloudSave:me.cloudSave,snapshot:me.snapshot});
+    window.VEK_ONLINE=api;
+    try { await api.getActiveExpedition(); } catch { activeExpedition=null;api.activeExpedition=null; }
+    try { await api.refreshWorldState(); } catch { api.worldState=null; }
+    hideOnlineGate();
+    setStatus('СЕТЬ: СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН','online');
+    window.dispatchEvent(new CustomEvent('vek-online-ready',{detail:{...api,snapshot:me.snapshot,activeExpedition}}));
+  }
+  function mountTelegramLoginWidget() {
+    if(testMode||widgetLoaded||!gateWidget)return;
+    widgetLoaded=true;
+    const script=document.createElement('script');
+    script.async=true;
+    script.src='https://telegram.org/js/telegram-widget.js?22';
+    script.setAttribute('data-telegram-login','Vekgame_bot');
+    script.setAttribute('data-size','large');
+    script.setAttribute('data-radius','10');
+    script.setAttribute('data-lang','ru');
+    script.setAttribute('data-userpic','false');
+    script.setAttribute('data-onauth','onTelegramAuth(user)');
+    gateWidget.append(script);
+  }
+  window.onTelegramAuth = async function(user) {
+    if(connecting||api.ready||testMode||!user)return;
+    connecting=true;
+    setStatus('СЕТЬ: ПРОВЕРКА TELEGRAM','pending');
+    try {
+      const authSession=await request('/api/auth/telegram-widget',null,user);
+      await finishConnect(authSession,false);
+    } catch(error) {
+      showOnlineGate(error.message==='server_not_configured'?'Сервер общего мира ещё не настроен. Попробуйте позже.':'Не удалось подтвердить Telegram-вход. Проверьте соединение и повторите попытку.');
+      setStatus(error.message==='server_not_configured'?'СЕТЬ: СЕРВЕР НЕ НАСТРОЕН':'СЕТЬ: ОШИБКА АВТОРИЗАЦИИ','error');
+      window.dispatchEvent(new CustomEvent('vek-online-error',{detail:{error:error.message}}));
+    } finally { connecting=false; }
+  };
   async function connect() {
     if(!tg?.initData) {
-      showOnlineGate('Для защиты прогресса локальная игра отключена. Войдите через Telegram — персонаж и все награды будут храниться на сервере.');
+      showOnlineGate('Для браузерной версии войдите через Telegram. Персонаж, предметы и награды будут храниться только на сервере. В Mini App авторизация выполняется автоматически.');
       setStatus('СЕТЬ: ОЖИДАНИЕ TELEGRAM','pending');
       window.VEK_ONLINE={connected:false,ready:false,combatReady:false,error:'telegram_required'};
+      mountTelegramLoginWidget();
       return;
     }
+    if(connecting)return;
+    connecting=true;
     setStatus('СЕТЬ: ПРОВЕРКА ДОСТУПА','pending');
     try {
       try { session=JSON.parse(sessionStorage.getItem(storageKey)||'null'); } catch {}
       if(!session?.token||Number(session.expiresAt)<=Math.floor(Date.now()/1000)) {
         session=await request('/api/auth/telegram',null,{initData:tg.initData});
-        sessionStorage.setItem(storageKey,JSON.stringify(session));
       }
-      const me=await request('/api/player/me',session.token);
-      if(!me.snapshot||typeof me.snapshot!=='object'||Array.isArray(me.snapshot))throw new Error('server_character_missing');
-      Object.assign(api,{connected:true,ready:true,player:session.player,cloudSave:me.cloudSave,snapshot:me.snapshot});
-      window.VEK_ONLINE=api;
-      try { await api.getActiveExpedition(); } catch { activeExpedition=null;api.activeExpedition=null; }
-      try { await api.refreshWorldState(); } catch { api.worldState=null; }
-      hideOnlineGate();
-      setStatus('СЕТЬ: СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН','online');
-      window.dispatchEvent(new CustomEvent('vek-online-ready',{detail:{...api,snapshot:me.snapshot,activeExpedition}}));
+      await finishConnect(session,true);
     } catch(error) {
       window.VEK_ONLINE={connected:false,ready:false,combatReady:false,error:error.message};
       showOnlineGate(error.message==='server_not_configured'?'Сервер общего мира ещё не настроен. Попробуйте позже.':'Не удалось подключиться к серверу. Прогресс не будет сохранён локально. Повторите вход позже.');
       setStatus(error.message==='server_not_configured'?'СЕТЬ: СЕРВЕР НЕ НАСТРОЕН':'СЕТЬ: НЕТ СВЯЗИ С СЕРВЕРОМ','error');
       window.dispatchEvent(new CustomEvent('vek-online-error',{detail:{error:error.message}}));
-    }
+    } finally { connecting=false; }
   }
   connect();
 })();
