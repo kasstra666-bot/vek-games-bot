@@ -602,14 +602,26 @@ test('server resets shop limit by hour and sells only allowlisted resources owne
   assert.equal((await sale.json()).price,4);
   assert.equal(fixture.getSnapshot().credits,4);
   assert.equal(fixture.getSnapshot().inventory.scrap,1);
-  const notOwned=await worker.fetch(new Request('https://api.example/api/player/shop/sell',{
+  const secondSale=await worker.fetch(new Request('https://api.example/api/player/shop/sell',{
     method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
     body:JSON.stringify({itemId:'scrap',expectedRevision:9})
   }),fixture.env);
-  assert.equal(notOwned.status,200);
+  assert.equal(secondSale.status,200);
+  assert.equal(fixture.getSnapshot().inventory.scrap,undefined);
+  const notOwned=await worker.fetch(new Request('https://api.example/api/player/shop/sell',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'scrap',expectedRevision:10})
+  }),fixture.env);
+  assert.equal(notOwned.status,409);
+  assert.equal((await notOwned.json()).error,'sale_item_not_owned');
   const arbitrary=await worker.fetch(new Request('https://api.example/api/player/shop/sell',{
     method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
     body:JSON.stringify({itemId:'helmet',expectedRevision:10})
   }),fixture.env);
   assert.equal(arbitrary.status,400);
+  const prototypeKey=await worker.fetch(new Request('https://api.example/api/player/shop/sell',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'__proto__',expectedRevision:10})
+  }),fixture.env);
+  assert.equal(prototypeKey.status,400);
 });
