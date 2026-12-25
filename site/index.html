@@ -1859,7 +1859,7 @@ async function startMission(index){
  if(state.health<=0){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Недостаточно здоровья для экспедиции. Восстанови здоровье серверным лечением и попробуй снова.';area.appendChild(note)}return}
  const chapter=state.story&&state.story.chapter>=1&&state.story.chapter<=4?storyChapters[state.story.chapter-1]:null;
  const storyBoss=!!(chapter&&state.story.step===3&&chapter.region===regionId&&index===(chapter.taskIndices?chapter.taskIndices[2]:2));
- if(storyBoss||getEquippedArtifact()){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Сюжетные боссы и активные способности артефактов пока не подключены к серверному бою. Эта встреча временно недоступна в облачном режиме.';area.appendChild(note)}return}
+ if(storyBoss){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Сюжетные боссы и активные способности артефактов пока не подключены к серверному бою. Эта встреча временно недоступна в облачном режиме.';area.appendChild(note)}return}
  try{
   const expedition=await online.startExpedition(regionId,index);
   if(!expedition.enemy&&!expedition.event){await online.abandonExpedition(expedition.runId);throw new Error('server_encounter_missing')}
@@ -1868,7 +1868,7 @@ async function startMission(index){
   const artBase={station:0,market:4,park:8,factory:12}[regionId]||0;
   const artIndex=artBase+Math.max(0,(names[regionId]||[]).indexOf(expedition.enemy.name));
   selectedTaskIndex=index;
-  activeRun={regionId,task:r.tasks[index],variant:index%3,event:rollEvent(regionId),serverRunId:expedition.runId,serverAuthoritative:true,combat:{
+  activeRun={regionId,task:r.tasks[index],variant:index%3,event:expedition.event||null,serverRunId:expedition.runId,serverAuthoritative:true,serverEvent:!!expedition.event,combat:expedition.enemy?{
    name:expedition.enemy.name,hp:expedition.enemy.hp,maxHp:expedition.enemy.maxHp,attack:expedition.enemy.attack,agility:expedition.enemy.agility,
    enemySkill:expedition.enemy.skill,rarity:expedition.enemy.rarity,artIndex,energy:2,maxEnergy:6,turns:0,pending:true,defending:false,
    defeated:false,lost:false,avoided:false,serverAuthoritative:true,actionSeq:0
