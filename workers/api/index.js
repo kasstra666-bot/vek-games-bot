@@ -1872,6 +1872,22 @@ async function handle(request, env) {
     return response({ok:true,objective:{id:next.id,number:next.number,title:next.title,coins:next.coins,xp:next.xp,skillPoints:next.skillPoints,milestone:next.milestone,final:next.final},
       snapshot,revision:revision+1,updatedAt:now,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:revision+1,updatedAt:now}});
   }
+  if (url.pathname === "/api/player/save" && request.method === "GET") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    const row = await env.DB.prepare("SELECT schema_version, revision, updated_at, snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!row) return response({ error: "player_save_unavailable" }, 404);
+    let snapshot;
+    try { snapshot = JSON.parse(row.snapshot_json); } catch { return response({ error: "save_corrupt" }, 500); }
+    return response({
+      ok: true,
+      schemaVersion: Number(row.schema_version) || 1,
+      revision: Number(row.revision) || 1,
+      updatedAt: Number(row.updated_at) || Math.floor(Date.now() / 1000),
+      snapshot
+    });
+  }
+
   if (url.pathname === "/api/player/me" && request.method === "GET") {
     const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
     const now = Math.floor(Date.now() / 1000);
