@@ -1541,3 +1541,48 @@ test('squad members can load the shared assault state without exposing Telegram 
   assert.equal(payload.assault.members[0].publicId,'aaaaaaaaaaaa');
   assert.equal(Object.prototype.hasOwnProperty.call(payload.assault.members[0],'player_id'),false);
 });
+
+
+test('squad leader advances a completed stage into a shared event with a durable action receipt',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const run={...makeSquadAssaultFixture().activeRun,stage_type:'intermission',task_index:0,action_seq:2};
+  const fixture=makeSquadAssaultFixture({run});
+  const original=globalThis.crypto.getRandomValues;
+  globalThis.crypto.getRandomValues=array=>{array.fill(255);return array;};
+  let response;
+  try{response=await squadRequest(fixture,'/api/social/squad/assault/advance',{runId:'squad-run-0001',actionId:'squad-advance-0001',expectedSeq:2});}
+  finally{globalThis.crypto.getRandomValues=original;}
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.assault.stageType,'event');
+  assert.equal(payload.assault.taskIndex,1);
+  assert.ok(payload.assault.event.title);
+  const batch=fixture.calls.find(call=>call.kind==='batch');
+  assert.equal(batch.statements.length,2);
+  assert.ok(batch.statements[0].sql.includes("stage_type=?"));
+  assert.ok(batch.statements[1].sql.includes('INSERT INTO squad_expedition_actions'));
+  const nonLeader=makeSquadAssaultFixture({playerId:'222222',run});
+  const denied=await squadRequest(nonLeader,'/api/social/squad/assault/advance',{runId:'squad-run-0001',actionId:'squad-advance-0002',expectedSeq:2});
+  assert.equal(denied.status,403);
+});
+
+test('shared squad event resolves once and splits experience and credits across the roster',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const run={...makeSquadAssaultFixture().activeRun,stage_type:'event',event_json:JSON.stringify({rarity:'common',title:'Проверка находки'}),task_index:1,action_seq:3};
+  const fixture=makeSquadAssaultFixture({run});
+  const response=await squadRequest(fixture,'/api/social/squad/assault/event/resolve',{
+    runId:'squad-run-0001',actionId:'squad-event-0001',expectedSeq:3,choiceId:'careful'
+  });
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.stageType,'intermission');
+  assert.equal(payload.status,'active');
+  assert.ok(payload.reward.xpPerMember>0);
+  assert.ok(payload.reward.creditsPerMember>0);
+  assert.equal(payload.snapshot.xp,Math.ceil(payload.outcome.xp/2));
+  assert.equal(payload.snapshot.credits,100+Math.ceil(payload.outcome.coins/2));
+  const batch=fixture.calls.find(call=>call.kind==='batch');
+  assert.equal(batch.statements.length,7);
+  assert.ok(batch.statements.some(statement=>statement.sql.includes('INSERT INTO world_region_history')));
+  assert.ok(batch.statements.at(-1).sql.includes('INSERT INTO squad_expedition_actions'));
+});
