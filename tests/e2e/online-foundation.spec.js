@@ -568,6 +568,10 @@ test('Telegram squad radio sends and reloads persistent member-only messages',as
   await page.route('**/api/social/overview',route=>route.fulfill({json:{ok:true,profile:{publicId:'aaaaaaaaaaaa'},friends:[],incoming:[],outgoing:[]}}));
   await page.route('**/api/social/squad',route=>route.fulfill({json:{ok:true,squad,invitations:[]}}));
   await page.route('**/api/social/squad/assault',route=>route.fulfill({json:{ok:true,assault:null}}));
+  await page.route('**/api/social/squad/chat/ticket',route=>route.fulfill({json:{ok:true,ticket:'e2e-one-time-squad-chat-ticket'}}));
+  await page.routeWebSocket(/\\/api\\/social\\/squad\\/chat\\/socket/,socket=>{
+    socket.send(JSON.stringify({type:'ready'}));
+  });
   await page.route('**/api/social/squad/chat**',async route=>{
     if(route.request().method()==='POST'){
       posted=route.request().postDataJSON();
