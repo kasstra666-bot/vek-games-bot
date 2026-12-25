@@ -1795,7 +1795,7 @@ export class SquadRoom {
     if(url.pathname==="/connect"){
       if((request.headers.get("Upgrade")||"").toLowerCase()!=="websocket")return new Response("WebSocket upgrade required",{status:426});
       const playerId=request.headers.get("x-vek-player-id")||"",squadId=request.headers.get("x-vek-squad-id")||"";
-      if(!playerId||!/^\\d+$/.test(squadId)||!this.env.DB)return new Response("Invalid room authorization",{status:403});
+      if(!playerId||!Number.isSafeInteger(Number(squadId))||Number(squadId)<=0||!this.env.DB)return new Response("Invalid room authorization",{status:403});
       const member=await this.env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(playerId).first();
       if(!member||String(member.squad_id)!==squadId)return new Response("Squad membership required",{status:403});
       const pair=new WebSocketPair(),client=pair[0],server=pair[1];
