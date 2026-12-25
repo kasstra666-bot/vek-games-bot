@@ -185,3 +185,11 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - `POST /api/social/squad/respond` принимает или отклоняет приглашение. Вступление повторно проверяет лимит в четыре места и уникальное членство на стороне D1.
 - `POST /api/social/squad/leave` позволяет участнику покинуть отряд; выход лидера расформировывает отряд и удаляет приглашения.
 - Публичные карточки отряда не раскрывают Telegram ID. Совместные экспедиции, передача лидерства и чат не включены в этот этап и появятся после серверной синхронизации группового боя.
+
+
+### Shared player market
+- D1 migration `0008_player_market.sql` creates escrowed player listings and idempotent trade records.
+- The Worker allowlists tradable inventory resources and equipment, limits each seller to ten active listings, and validates quantity and unit price.
+- Creating a listing removes the offered items from the seller's inventory into market escrow. Cancelling returns only the unsold remainder.
+- Buying transfers items to the buyer, credits to the seller, and updates both player snapshots plus the listing in one guarded D1 batch. A unique action ID and stored result prevent duplicate purchases.
+- The Telegram trading terminal exposes listing, buying and cancellation controls; seller Telegram IDs are never exposed in public listings.
