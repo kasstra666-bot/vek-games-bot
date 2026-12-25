@@ -22,3 +22,34 @@ test('online client no longer exposes a local-save import control', async ({ pag
   expect(result.importButtons).toBe(0);
   expect(result.clientSource).toContain('online-client.js');
 });
+
+
+test('Telegram skill upgrades use the server and its cloud revision', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Telegram = { WebApp: { initData: 'signed-test-init-data', ready() {}, expand() {} } };
+  });
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json: { token: 'test-token', expiresAt: Math.floor(Date.now() / 1000) + 3600, player: { id: '424242' } }
+  }));
+  await page.route('**/api/player/me', route => route.fulfill({
+    json: { ok: true, cloudSave: { schemaVersion: 1, revision: 7, updatedAt: 1 }, snapshot: { skillPoints: 3, skills: {} } }
+  }));
+  let upgradePayload = null;
+  await page.route('**/api/player/skills/upgrade', async route => {
+    upgradePayload = route.request().postDataJSON();
+    await route.fulfill({ json: {
+      ok: true, skillId: 'power', level: 1, skillPoints: 2, revision: 8,
+      snapshot: { skillPoints: 2, skills: { power: 1 } }
+    } });
+  });
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('ПЕРСОНАЖ ПОЛУЧЕН');
+  await page.evaluate(() => upgradeSkill('power'));
+  await expect.poll(() => upgradePayload).toEqual({ skillId: 'power', expectedRevision: 7 });
+  const online = await page.evaluate(() => ({
+    revision: window.VEK_ONLINE.cloudSave.revision,
+    level: window.VEK_ONLINE.snapshot.skills.power,
+    points: window.VEK_ONLINE.snapshot.skillPoints
+  }));
+  expect(online).toEqual({ revision: 8, level: 1, points: 2 });
+});
