@@ -1701,25 +1701,6 @@ async function handle(request, env) {
     return response({ ok:true, itemId, restored, consumed:!preserved, snapshot, cloudSave:{ schemaVersion:Number(saved.schema_version)||1, revision:expectedRevision+1, updatedAt:now } });
   }
 
-  if(url.pathname==="/api/player/artifact/equip"&&request.method==="POST"){
-    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
-    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
-    const uid=body.uid,expectedRevision=body.expectedRevision;
-    if((uid!==null&& (typeof uid!=="string"||!uid.length||uid.length>128))||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_artifact_equip_request"},400);
-    const saved=await env.DB.prepare("SELECT schema_version, revision, snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
-    if(!saved)return response({error:"save_not_migrated"},409);
-    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
-    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
-    snapshot.artifacts=Array.isArray(snapshot.artifacts)?snapshot.artifacts:[];
-    if(uid!==null&&!snapshot.artifacts.some(a=>a&&a.uid===uid))return response({error:"artifact_not_owned"},409);
-    snapshot.equippedArtifact=uid;
-    const maxHealth=combatMaxHealth(snapshot,combatPlayerStats(snapshot));
-    snapshot.health=Math.max(0,Math.min(maxHealth,Number(snapshot.health)||0));
-    const now=Math.floor(Date.now()/1000),update=await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
-    if(Number(update.meta?.changes||0)!==1)return response({error:"cloud_save_conflict"},409);
-    return response({ok:true,equippedArtifact:uid,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
-  }
-
   if(url.pathname==="/api/player/staff/hire"&&request.method==="POST"){
     const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
     let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
