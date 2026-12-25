@@ -145,3 +145,9 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - Rare, epic and legendary active artifact abilities are resolved by the Worker; the client cannot supply artifact tier, damage, healing or shield state.
 - The server verifies that an eligible artifact is owned and equipped, charges 3 energy, and applies the existing Impulse Strike (230%), Phase Shield (one fully absorbed attack including status effects), or Singularity Rift (290% damage and up to 17% max-health restoration).
 - Artifact effects are persisted in the active expedition combat JSON and participate in the same phase, victory, reward, revision and replay-protection pipeline as ordinary actions.
+
+### Server-authoritative Survivor objectives
+- The existing 100-step Survivor objectives remain sequential and preserve the original group thresholds, baseline rules, reward formulas, milestone skill points, and 100th-goal bonus.
+- The Worker derives progress from the cloud snapshot (runs, bosses, level, inventory, artifacts, owned/equipped gear, campaign steps and spent skill levels); clients submit only the next task ID and expected revision.
+- Claiming a goal updates credits, XP, skill points, claimed IDs, the next goal baseline and the activity log in one optimistic D1 save update. Forged rewards and out-of-order claims are rejected.
+- Existing cloud saves receive a one-time server-authored baseline for their current unclaimed goal; the starter character begins with the first baseline at zero.
