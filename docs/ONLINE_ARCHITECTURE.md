@@ -46,7 +46,9 @@
 4. Добавить секрет: `npx wrangler secret put BOT_TOKEN`.
 5. Указать origin Mini App в `ALLOWED_ORIGINS`.
 6. Опубликовать API: `npx wrangler deploy`.
-7. Задать `window.VEK_API_BASE` перед `online-client.js`, если API размещён не на том же origin. Bot token не публиковать в клиентском коде.
+7. Сначала развернуть API Worker: `npx wrangler deploy --config wrangler.toml` (целевой Worker должен существовать до создания Service Binding).
+8. Развернуть сайт-шлюз: `npx wrangler deploy --config site/wrangler.jsonc`. Site Worker проксирует все `/api/*` через Service Binding `API` к Worker `vek-games-online-api`; публичный API URL в клиенте не нужен.
+9. Bot token не публиковать в клиентском коде.
 
 ## Серверный боевой цикл
 - `POST /api/expeditions/start` создаёт серверную экспедицию и выбирает encounter.
