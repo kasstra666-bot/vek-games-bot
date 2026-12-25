@@ -1854,8 +1854,12 @@ function renderPvpOverview(data){
 }
 async function loadPvpOverview(){
  if(!window.VEK_ONLINE?.ready)return;
- try{const data=await window.VEK_ONLINE.request('/api/pvp/overview');window.VEK_ONLINE.pvp=data;renderPvpOverview(data);}
- catch(error){const status=document.getElementById('pvpStatus');if(status)status.textContent='АРЕНА НЕДОСТУПНА: '+error.message;}
+ try{
+  const data=await window.VEK_ONLINE.request('/api/pvp/overview');window.VEK_ONLINE.pvp=data;renderPvpOverview(data);
+  const shouldRefresh=!!data.activeMatch||!!data.challenges?.length;
+  if(shouldRefresh&&!window.__vekPvpRefreshTimer)window.__vekPvpRefreshTimer=setInterval(()=>{if(!document.hidden)loadPvpOverview();},7000);
+  else if(!shouldRefresh&&window.__vekPvpRefreshTimer){clearInterval(window.__vekPvpRefreshTimer);window.__vekPvpRefreshTimer=null;}
+ }catch(error){const status=document.getElementById('pvpStatus');if(status)status.textContent='АРЕНА НЕДОСТУПНА: '+error.message;}
 }
 async function sendPvpChallenge(){
  const input=document.getElementById('pvpTargetCode'),button=document.getElementById('pvpChallengeButton'),status=document.getElementById('pvpStatus'),targetPublicId=(input?.value||'').trim().toLowerCase();
