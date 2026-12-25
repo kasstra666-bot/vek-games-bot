@@ -118,6 +118,7 @@ function makePlayerEnv(existingSave = null) {
         async run() {
           calls.push({ kind: 'run', sql: this.sql, values: this.values });
           if (this.sql.includes('INSERT OR IGNORE INTO player_saves') && !save) save = { schema_version: 1, revision: 1, updated_at: this.values[2], snapshot_json: this.values[1] };
+          if (this.sql.includes('UPDATE player_saves SET snapshot_json') && save) save = { ...save, snapshot_json: this.values[0], updated_at: this.values[1], revision: Number(save.revision||1)+1 };
           return { meta: { changes: 1 } };
         }
       };
@@ -859,6 +860,109 @@ test('server boss victory awards artifact and advances campaign exactly once', a
   assert.equal(replay.status,200);
   assert.equal((await replay.json()).replayed,true);
   assert.equal(batches,1);
+});
+
+
+function makeObjectiveEnv(initialSnapshot,initialRevision=1){
+  let snapshot=structuredClone(initialSnapshot),revision=initialRevision,writes=0;
+  const DB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('FROM player_saves'))return {schema_version:1,revision,snapshot_json:JSON.stringify(snapshot)};
+      return null;
+    },
+    async run(){
+      if(sql.includes('UPDATE player_saves SET snapshot_json')){snapshot=JSON.parse(this.values[0]);revision++;writes++;return {meta:{changes:1}};}
+      return {meta:{changes:1}};
+    }
+  };}};
+  return {env:{DB},get snapshot(){return snapshot;},get revision(){return revision;},get writes(){return writes;}};
+}
+
+test('server claims only the next completed survivor objective and ignores forged rewards', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeObjectiveEnv({credits:100,xp:0,level:1,skillPoints:0,runs:0,bossesDefeated:0,inventory:{scrap:4,fabric:3,cell:2},
+    artifacts:[],equipment:{},skills:{},story:{chapter:1,step:0,completed:false},claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},log:[]});
+  const send=(taskId,expectedRevision=1)=>worker.fetch(new Request('https://api.example/api/player/objectives/claim',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({taskId,expectedRevision,coins:999999,xp:999999,skillPoints:999})
+  }),fixture.env);
+  const wrong=await send('bosses_1');
+  assert.equal(wrong.status,409);
+  assert.equal((await wrong.json()).error,'objective_not_next');
+  const early=await send('runs_1');
+  assert.equal(early.status,409);
+  assert.equal((await early.json()).error,'objective_not_ready');
+  assert.equal(fixture.writes,0);
+  fixture.snapshot.runs=1;
+  const claimed=await send('runs_1');
+  assert.equal(claimed.status,200);
+  const payload=await claimed.json();
+  assert.deepEqual(payload.objective,{id:'runs_1',number:1,title:'Следопыт руин · этап 1',coins:8,xp:2,skillPoints:0,milestone:false,final:false});
+  assert.equal(payload.snapshot.credits,108);
+  assert.equal(payload.snapshot.xp,2);
+  assert.deepEqual(payload.snapshot.claimedMiniTasks,['runs_1']);
+  assert.equal(payload.snapshot.miniTaskBaselines.runs_2,1);
+  assert.equal(payload.revision,2);
+  assert.equal(fixture.writes,1);
+  const replay=await send('runs_1');
+  assert.equal(replay.status,409);
+  assert.equal((await replay.json()).error,'cloud_save_conflict');
+  assert.equal(fixture.snapshot.credits,108);
+  assert.equal(fixture.writes,1);
+});
+
+test('server awards the tenth survivor objective skill point and milestone reward', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const claimedMiniTasks=Array.from({length:9},(_,i)=>'runs_'+(i+1));
+  const fixture=makeObjectiveEnv({credits:0,xp:0,level:1,skillPoints:0,runs:40,bossesDefeated:0,inventory:{},artifacts:[],equipment:{},skills:{},
+    story:{chapter:1,step:0,completed:false},claimedMiniTasks,miniTaskBaselines:{runs_10:30},log:[]});
+  const response=await worker.fetch(new Request('https://api.example/api/player/objectives/claim',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({taskId:'runs_10',expectedRevision:1})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.objective.coins,90);
+  assert.equal(payload.objective.xp,22);
+  assert.equal(payload.objective.skillPoints,1);
+  assert.equal(payload.snapshot.skillPoints,1);
+  assert.ok(payload.snapshot.claimedMiniTasks.includes('runs_10'));
+  assert.equal(payload.snapshot.miniTaskBaselines.bosses_1,0);
+});
+
+test('server grants the final hundredth survivor objective reward once', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const keys=['runs','bosses','levels','scrap','fabric','cells','artifacts','gear','story','skills'];
+  const claimedMiniTasks=keys.flatMap(key=>Array.from({length:10},(_,i)=>key+'_'+(i+1))).slice(0,99);
+  const fixture=makeObjectiveEnv({credits:0,xp:0,level:1,skillPoints:0,runs:40,bossesDefeated:10,inventory:{},artifacts:[],equipment:{},skills:{mastery:10},
+    story:{chapter:4,step:4,completed:false},claimedMiniTasks,miniTaskBaselines:{skills_10:9},log:[]});
+  const response=await worker.fetch(new Request('https://api.example/api/player/objectives/claim',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({taskId:'skills_10',expectedRevision:1})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.objective.coins,500);
+  assert.equal(payload.objective.xp,150);
+  assert.equal(payload.objective.skillPoints,10);
+  assert.equal(payload.snapshot.credits,500);
+  assert.equal(payload.snapshot.level,2);
+  assert.equal(payload.snapshot.skillPoints,11);
+  assert.equal(payload.snapshot.claimedMiniTasks.length,100);
+});
+
+test('server initializes the current survivor objective baseline for existing cloud saves', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makePlayerEnv({schema_version:1,revision:8,updated_at:123,
+    snapshot_json:JSON.stringify({level:4,credits:55,runs:4,claimedMiniTasks:['runs_1'],miniTaskBaselines:{}})});
+  const response=await worker.fetch(new Request('https://api.example/api/player/me',{headers:{authorization:'Bearer '+fixture.token}}),fixture.env);
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.snapshot.credits,55);
+  assert.equal(payload.snapshot.miniTaskBaselines.runs_2,4);
+  assert.equal(payload.cloudSave.revision,9);
+  assert.equal(fixture.getSave().revision,9);
 });
 
 test('campaign briefing and chapter choices are validated and saved by the server', async () => {
