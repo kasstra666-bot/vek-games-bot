@@ -156,3 +156,38 @@ test('combat HUD fixture stays readable and contained on mobile and desktop', as
   expect(sizes.document).toBeLessThanOrEqual(sizes.viewport + 1);
   expect(sizes.combat).toBeLessThanOrEqual(sizes.viewport + 1);
 });
+
+test('visual world interface uses real location artwork across game screens', async ({ page }, testInfo) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/');
+
+  const artwork = [
+    '/assets/city-map.webp',
+    '/assets/location-station.webp',
+    '/assets/location-market.webp',
+    '/assets/location-park.webp',
+    '/assets/location-factory.webp'
+  ];
+  for (const asset of artwork) {
+    const response = await page.request.get(asset);
+    expect(response.ok(), `visual asset should load: ${asset}`).toBeTruthy();
+  }
+
+  const visualPanels = ['shelter', 'story', 'worldmap', 'adventure', 'inventory', 'shop', 'craft', 'profile', 'guide'];
+  for (const id of visualPanels) {
+    const panel = page.locator(`#${id}`);
+    const background = await panel.evaluate(el => getComputedStyle(el, '::before').backgroundImage);
+    expect(background, `visual scene banner on ${id}`).toContain('url(');
+  }
+
+  const homeBackground = await page.locator('.command-home-hero').evaluate(el => getComputedStyle(el).backgroundImage);
+  expect(homeBackground).toContain('city-map.webp');
+
+  if (testInfo.project.name === 'desktop-chromium') {
+    const appWidth = await page.locator('.app').evaluate(el => el.getBoundingClientRect().width);
+    expect(appWidth, 'desktop layout should use a wider game canvas').toBeGreaterThan(900);
+  }
+
+  expect(pageErrors, 'uncaught errors in visual world interface').toEqual([]);
+});
