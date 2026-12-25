@@ -742,6 +742,78 @@ async function handle(request, env) {
     return response({ok:true,duels:rows.map(row=>({id:row.id,status:row.status,regionId:row.region_id,actionSeq:Number(row.action_seq)||0,createdAt:row.created_at,updatedAt:row.updated_at,incoming:row.challenged_id===playerId,opponent:{publicId:row.challenger_id===playerId?row.challenged_public_id:row.challenger_public_id,firstName:row.challenger_id===playerId?(row.challenged_name||"Выживший"):(row.challenger_name||"Выживший")}}))});
   }
 
+  if (url.pathname === "/api/pvp/duel" && request.method === "GET") {
+    const playerId=await requirePlayer(request,env);
+    if(!playerId)return response({error:"unauthorized"},401);
+    const duelId=String(url.searchParams.get("duelId")||"");
+    if(!/^[a-f0-9-]{36}$/i.test(duelId))return response({error:"invalid_pvp_duel"},400);
+    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,status,region_id,combat_json,action_seq,created_at,updated_at,winner_id FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
+    if(!duel)return response({error:"pvp_duel_not_found"},404);
+    let combat=null;try{combat=duel.combat_json?JSON.parse(duel.combat_json):null;}catch{return response({error:"pvp_state_corrupt"},409);}
+    return response({ok:true,duel:{id:duel.id,status:duel.status,regionId:duel.region_id,actionSeq:Number(duel.action_seq)||0,createdAt:duel.created_at,updatedAt:duel.updated_at,winner:duel.winner_id===playerId?"you":duel.winner_id?"opponent":null,yourTurn:duel.status==="active"&&combat?.turn===playerId,combat:combat?{round:combat.round,turn:combat.turn,players:Object.fromEntries(Object.entries(combat.players||{}).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}:null}});
+  }
+
+  if (url.pathname === "/api/pvp/action" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);
+    if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const duelId=String(body.duelId||""),actionId=String(body.actionId||""),action=String(body.action||""),expectedSeq=body.expectedSeq;
+    if(!/^[a-f0-9-]{36}$/i.test(duelId)||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0||!["attack","heavy","defend"].includes(action))return response({error:"invalid_pvp_action"},400);
+    const prior=await env.DB.prepare("SELECT duel_id,player_id,result_json FROM pvp_duel_actions WHERE action_id=?").bind(actionId).first();
+    if(prior){if(prior.duel_id!==duelId||prior.player_id!==playerId)return response({error:"pvp_action_id_conflict"},409);try{return response({...JSON.parse(prior.result_json),replayed:true});}catch{return response({error:"pvp_result_corrupt"},500);}}
+    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
+    if(!duel)return response({error:"pvp_duel_not_found"},404);
+    if(duel.status!=="active")return response({error:"pvp_duel_not_active"},409);
+    const seq=Number(duel.action_seq)||0;if(expectedSeq!==seq)return response({error:"stale_action",actionSeq:seq},409);
+    let combat;try{combat=JSON.parse(duel.combat_json||"{}");}catch{return response({error:"pvp_state_corrupt"},409);}
+    const opponentId=duel.challenger_id===playerId?duel.challenged_id:duel.challenger_id;
+    if(combat.turn!==playerId)return response({error:"not_your_turn"},409);
+    const actor=combat.players?.[playerId],target=combat.players?.[opponentId];
+    if(!actor||!target||actor.health<=0||target.health<=0)return response({error:"pvp_combat_state_invalid"},409);
+    const costs={attack:1,heavy:3,defend:2};
+    if((Number(actor.energy)||0)<costs[action])return response({error:"insufficient_energy",required:costs[action],energy:actor.energy},409);
+    actor.energy-=costs[action];
+    let notice="",effect="";
+    if(action==="defend"){
+      actor.guard=true;notice="Вы заняли оборонительную позицию.";
+    }else{
+      const stats=actor.stats||{},targetStats=target.stats||{};
+      const hitChance=action==="heavy"?.78:.94;
+      if(randomFloat()<hitChance){
+        let damage=Math.max(2,Math.round((Number(stats.strength)||1)*(action==="heavy"?2.15:1)+randomFloat()*4));
+        const defense=Math.max(0,Number(targetStats.defense)||0),reduction=Math.min(.65,defense/(defense+18));
+        damage=Math.max(1,Math.round(damage*(1-reduction)));
+        if(target.guard){damage=Math.max(1,Math.round(damage*.65));target.guard=false;}
+        target.health=Math.max(0,target.health-damage);
+        notice=(action==="heavy"?"Сильный удар":"Атака")+" наносит "+damage+" урона.";
+        effect="hit";
+      }else{if(target.guard)target.guard=false;notice="Атака не достигла цели.";effect="miss";}
+    }
+    const finished=target.health<=0;
+    if(!finished){
+      combat.turn=opponentId;combat.round=(Number(combat.round)||1)+(opponentId===duel.challenger_id?1:0);
+      target.energy=Math.min(6,(Number(target.energy)||0)+2);
+    }
+    const now=Math.floor(Date.now()/1000),nextSeq=seq+1,status=finished?"completed":"active",winner=finished?playerId:null;
+    const publicResult={ok:true,duelId,status,action,notice,effect,actionSeq:nextSeq,yourTurn:!finished&&combat.turn===playerId,winner:winner?"you":null,combat:{round:combat.round,turn:combat.turn,players:Object.fromEntries(Object.entries(combat.players).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}};
+    const statements=[];
+    if(finished){
+      for(const id of [duel.challenger_id,duel.challenged_id]){
+        const saved=await env.DB.prepare("SELECT snapshot_json,revision FROM player_saves WHERE player_id=?").bind(id).first();
+        if(!saved)return response({error:"player_save_unavailable"},409);
+        let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+        snapshot.health=Math.max(1,Math.min(combat.players[id].maxHealth,Number(combat.players[id].health)||1));
+        statements.push(env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=?").bind(JSON.stringify(snapshot),now,id,Number(saved.revision)));
+      }
+    }
+    statements.push(env.DB.prepare("UPDATE pvp_duels SET combat_json=?,action_seq=action_seq+1,status=?,winner_id=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND combat_json=?").bind(JSON.stringify(combat),status,winner,now,finished?now:null,duelId,seq,duel.combat_json));
+    statements.push(env.DB.prepare("INSERT INTO pvp_duel_actions (action_id,duel_id,player_id,action_seq,result_json,created_at) VALUES (?,?,?,?,?,?)").bind(actionId,duelId,playerId,nextSeq,JSON.stringify(publicResult),now));
+    const writes=await env.DB.batch(statements);
+    const offset=finished?2:0;
+    if(writes.slice(0,offset).some(item=>Number(item?.meta?.changes||0)!==1)||Number(writes[offset]?.meta?.changes||0)!==1||Number(writes[offset+1]?.meta?.changes||0)!==1)return response({error:"pvp_action_conflict"},409);
+    return response(publicResult);
+  }
+
   if (url.pathname === "/api/pvp/challenge" && request.method === "POST") {
     const playerId = await requirePlayer(request,env);
     if (!playerId) return response({error:"unauthorized"},401);
