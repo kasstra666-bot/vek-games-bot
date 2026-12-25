@@ -165,3 +165,12 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - Global threat and the active regional event affect encounter probability; event and salvage pressure modifiers affect expedition-event rewards.
 - Successful event choices contribute to the shared region: careful actions improve stability and reduce threat/resource pressure; risky scavenging increases threat and pressure.
 - Contributions, the player's reward/save and expedition completion are committed in one D1 batch. The Telegram map displays the shared regional state and current global events.
+
+## Публичные профили и список союзников
+
+- При первой авторизации игрок получает случайный 12-символьный публичный код; Telegram ID не используется как идентификатор для обмена контактами.
+- GET /api/social/overview возвращает собственный код, список принятых союзников и входящие/исходящие запросы. Публичная карточка показывает только имя, уровень, класс и число побеждённых боссов.
+- POST /api/social/friends/request принимает только публичный код, проверяет существование игрока, запрещает запрос самому себе и ограничивает число исходящих незавершённых запросов.
+- Встречные запросы автоматически превращаются в принятую связь; входящие запросы можно принять или отклонить через /api/social/friends/respond.
+- Связи хранятся в D1 с канонической парой ID, внешними ключами и уникальным ограничением. Клиент не может назначить себе союзника или подделать профиль.
+- Telegram UI показывает личный код, контакты и запросы в разделе профиля. Это асинхронный социальный слой; чат, отряды и realtime-синхронизация будут добавлены отдельно.

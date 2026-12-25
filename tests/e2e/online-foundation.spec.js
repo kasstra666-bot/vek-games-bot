@@ -439,3 +439,24 @@ test('Telegram story boss is started and defeated only through the server combat
   expect(result).toEqual({bosses:1,artifact:'Сердце последнего сигнала',storyStep:4,revision:5});
   expect(pageErrors).toEqual([]);
 });
+
+test('Telegram profile exposes a private contact code and supports sending friend requests', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({contentType:'application/javascript',body:'window.Telegram = { WebApp: { initData: "signed-social-data", ready() {}, expand() {} } };'}));
+  await page.route('**/api/auth/telegram', route => route.fulfill({json:{ok:true,token:'social-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'social-player',publicId:'a1b2c3d4e5f6'}}}));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
+  await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
+  await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
+  let sent=null;
+  await page.route('**/api/social/overview',route=>route.fulfill({json:{ok:true,profile:{publicId:'a1b2c3d4e5f6'},friends:[],incoming:[],outgoing:sent?[{publicId:'0f1e2d3c4b5a',firstName:'Сана'}]:[]}}));
+  await page.route('**/api/social/friends/request',async route=>{sent=route.request().postDataJSON();await route.fulfill({status:201,json:{ok:true,status:'pending',publicId:sent.publicId}});});
+  await page.goto('/');
+  await page.getByRole('button',{name:'Пропустить'}).click();
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="profile"]').click();
+  await expect(page.locator('#socialOwnCode')).toContainText('a1b2c3d4e5f6');
+  await page.locator('#friendCodeInput').fill('0f1e2d3c4b5a');
+  await page.locator('#friendRequestButton').click();
+  await expect(page.locator('#socialStatus')).toContainText('ЗАПРОС ОТПРАВЛЕН');
+  expect(sent).toEqual({publicId:'0f1e2d3c4b5a'});
+  await expect(page.locator('#socialOutgoing')).toContainText('Сана');
+});
