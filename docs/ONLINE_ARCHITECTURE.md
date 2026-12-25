@@ -226,6 +226,8 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - `GET /api/pvp/duel?duelId=...` returns only the authenticated participant's duel state and a privacy-filtered view of both combatants.
 - `POST /api/pvp/action` accepts only `attack`, `heavy`, and `defend`; the Worker verifies participant, active status, turn ownership, energy, action sequence, and idempotency before resolving damage and guard effects.
 - Each successful turn advances the shared sequence and passes the turn to the opponent. The final action writes both remaining health values to cloud snapshots and completes the duel in one D1 batch guarded by save revisions.
-- PvP currently has no rating, currency/XP rewards, healing, retreat, realtime push, or Mini App controls. Those remain disabled until separately designed and tested.
+- Completed PvP duels award server-calculated Elo rating (K=32), with a 1000-point starting rating, wins/losses/played counters, and a floor of zero. A unique `pvp_duel_results.duel_id` prevents a second result for the same duel; the result, both rating updates, final save health, duel completion, and action receipt are committed in the same D1 batch.
+- `GET /api/pvp/leaderboard?limit=10` returns up to 50 public entries plus the authenticated player’s own rating/rank. It exposes public ID, display name and PvP statistics only; Telegram IDs are never returned. The Arena panel displays the top ten and the current player’s record.
+- PvP has no currency/XP rewards, healing, retreat, or realtime push yet. Rating is the only completion reward in this stage.
 - Run the focused unit suite with `npm run test:pvp`; the complete server suite includes `npm run test:online` and `npm run test:combat`.
 
