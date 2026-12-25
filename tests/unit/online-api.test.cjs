@@ -630,6 +630,32 @@ test('server resets shop limit by hour and sells only allowlisted resources owne
 });
 
 
+
+test('shared world endpoint initializes four persistent regions and rotates six-hour events', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const rows={};
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};return null;},
+    async run(){
+      if(sql.includes('INSERT OR IGNORE INTO world_regions')){
+        const v=this.values;if(!rows[v[0]])rows[v[0]]={region_id:v[0],stability:v[1],threat:v[2],salvage_pressure:v[3],event_cycle:v[4],event_id:v[5],event_title:v[6],event_description:v[7],event_danger_delta:v[8],event_loot_bonus:v[9],event_started_at:v[10],event_expires_at:v[11],revision:1,updated_at:v[12]};
+      }else if(sql.includes('UPDATE world_regions SET event_cycle')){
+        const v=this.values,row=rows[v[9]];if(row&&row.event_cycle!==v[10]){Object.assign(row,{event_cycle:v[0],event_id:v[1],event_title:v[2],event_description:v[3],event_danger_delta:v[4],event_loot_bonus:v[5],event_started_at:v[6],event_expires_at:v[7],revision:row.revision+1,updated_at:v[8]});}
+      }
+      return {meta:{changes:1}};
+    },
+    async all(){return {results:Object.values(rows).sort((a,b)=>['station','market','park','factory'].indexOf(a.region_id)-['station','market','park','factory'].indexOf(b.region_id))};}
+  };}};
+  const request=()=>worker.fetch(new Request('https://api.example/api/world/state',{headers:{authorization:'Bearer test-session-token'}}),{DB});
+  const first=await request();assert.equal(first.status,200);
+  const payload=await first.json();assert.equal(payload.regions.length,4);assert.equal(payload.cycleSeconds,21600);
+  assert.deepEqual(payload.regions.map(r=>r.region_id),['station','market','park','factory']);
+  assert.ok(payload.regions.every(r=>r.event_id&&r.event_title&&r.event_expires_at-r.event_started_at===21600));
+  const revisions=payload.regions.map(r=>r.revision);
+  const second=await request();assert.equal(second.status,200);
+  const again=await second.json();assert.deepEqual(again.regions.map(r=>r.revision),revisions);
+});
+
 test('server resolves expedition events, ignores forged rewards and rejects invalid choices', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   let save = { snapshot_json: JSON.stringify({
@@ -640,7 +666,8 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
   let run = { id:'event-run-0001',region_id:'station',task_index:0,event_json:JSON.stringify({
     rarity:'common',title:'Брошенный рюкзак',place:'Платформа станции «Эхо»',desc:'Находка',choices:[['careful','Проверить рюкзак','Осмотреть.'],['search','Вскрыть','Забрать.']]
   }),action_seq:0,last_action_id:null,status:'active' };
-  let batches=0;
+  let batches=0,history=[];
+  let world={region_id:'station',stability:72,threat:28,salvage_pressure:20,event_cycle:0,event_id:'signal_echo',event_title:'Эхо на частоте',event_description:'Сводка',event_danger_delta:.02,event_loot_bonus:.06,event_started_at:0,event_expires_at:21600,revision:1,updated_at:1};
   const DB = {
     prepare(sql) {
       const statement={sql,values:[],bind(...values){this.values=values;return this;},
@@ -648,6 +675,7 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
           if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
           if(sql.includes('SELECT id,region_id,task_index,event_json'))return run;
           if(sql.includes('SELECT snapshot_json,revision,schema_version'))return save;
+          if(sql.includes('FROM world_regions WHERE region_id'))return world;
           return null;
         }
       };
@@ -655,10 +683,12 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
     },
     async batch(statements){
       batches++;
-      const [saveStmt,runStmt]=statements;
+      const [saveStmt,runStmt,worldStmt,historyStmt]=statements;
       save={...save,snapshot_json:saveStmt.values[0],revision:2};
       run={...run,event_json:runStmt.values[0],last_action_id:runStmt.values[1],status:'completed',action_seq:1};
-      return [{meta:{changes:1}},{meta:{changes:1}}];
+      world={...world,stability:Math.max(0,Math.min(100,world.stability+worldStmt.values[13])),threat:Math.max(0,Math.min(100,world.threat+worldStmt.values[14])),salvage_pressure:Math.max(0,Math.min(100,world.salvage_pressure+worldStmt.values[15])),revision:world.revision+1};
+      history.push(historyStmt.values);
+      return [{meta:{changes:1}},{meta:{changes:1}},{meta:{changes:1}},{meta:{changes:1}}];
     }
   };
   const token='test-session-token';
@@ -679,11 +709,17 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
   assert.ok(payload.snapshot.inventory.cell>=3);
   assert.equal(payload.snapshot.inventory.singularityCore,undefined);
   assert.equal(payload.cloudSave.revision,2);
+  assert.deepEqual(payload.worldContribution,{regionId:'station',stability:2,threat:-2});
+  assert.equal(world.stability,74);
+  assert.equal(world.threat,26);
+  assert.equal(world.salvage_pressure,19);
+  assert.equal(history.length,1);
   assert.equal(batches,1);
   const replay=await worker.fetch(request('careful'),env);
   assert.equal(replay.status,200);
   assert.equal((await replay.json()).replayed,true);
   assert.equal(batches,1);
+  assert.equal(history.length,1);
 });
 
 

@@ -158,3 +158,10 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - Personal staff stories validate hired status, rank gates, stage order and the final choice on the server. The existing permanent choice bonuses are consumed by server combat, healing and event calculations.
 - The six paired staff incidents validate both participants, resolve once, and grant only the catalogued resource/credit reward.
 - Existing server progression for staff ranks remains tied to completed expedition events and server healing actions.
+
+### Persistent shared world and regional events
+- D1 migration `0006_shared_world_state.sql` creates shared regional state and a contribution history.
+- Four regions persist stability, threat and salvage pressure for all players. Each region receives a server-selected six-hour global event cycle.
+- Global threat and the active regional event affect encounter probability; event and salvage pressure modifiers affect expedition-event rewards.
+- Successful event choices contribute to the shared region: careful actions improve stability and reduce threat/resource pressure; risky scavenging increases threat and pressure.
+- Contributions, the player's reward/save and expedition completion are committed in one D1 batch. The Telegram map displays the shared regional state and current global events.

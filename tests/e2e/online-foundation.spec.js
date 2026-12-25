@@ -13,6 +13,35 @@ test('online bootstrap waits for Telegram and does not expose a local-import pat
 
 
 
+
+test('Telegram city map displays the persistent shared world and active regional events', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-world-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'world-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'world-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
+    artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},
+    story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
+  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
+  await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
+  await page.route('**/api/world/state', route => route.fulfill({json:{ok:true,cycleSeconds:21600,updatedAt:2,regions:[
+    {region_id:'station',stability:72,threat:28,salvage_pressure:20,event_id:'signal_echo',event_title:'Эхо на частоте',event_description:'Под платформами повторяется неизвестный сигнал.',event_expires_at:21600},
+    {region_id:'market',stability:52,threat:48,salvage_pressure:45,event_id:'black_exchange',event_title:'Чёрный обмен',event_description:'Ночной рынок открыл тайники.',event_expires_at:21600},
+    {region_id:'park',stability:38,threat:62,salvage_pressure:65,event_id:'spore_bloom',event_title:'Споровое цветение',event_description:'Споры накрыли зелёную зону.',event_expires_at:21600},
+    {region_id:'factory',stability:24,threat:76,salvage_pressure:80,event_id:'reactor_leak',event_title:'Утечка реактора',event_description:'В промышленном секторе растёт радиация.',event_expires_at:21600}
+  ]}}));
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await expect(page.locator('#sharedWorldState')).toContainText('Эхо на частоте');
+  await page.evaluate(()=>show('worldmap'));
+  await expect(page.locator('#sharedWorldState')).toContainText('УГРОЗА 76%');
+  await expect(page.locator('#sharedWorldState')).toContainText('Утечка реактора');
+});
+
 test('Telegram artifact equipment and shelter staff decisions are cloud-authoritative', async ({ page }) => {
   await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
     contentType:'application/javascript',
