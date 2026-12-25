@@ -22,3 +22,29 @@ test('online client no longer exposes a local-save import control', async ({ pag
   expect(result.importButtons).toBe(0);
   expect(result.clientSource).toContain('online-client.js');
 });
+
+
+test('Telegram session hydrates the UI from the server and ignores legacy browser progress', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('vek-demo-save', JSON.stringify({ level: 99, credits: 999999, skillPoints: 999 }));
+    window.Telegram = { WebApp: { initData: 'signed-test-init-data', ready() {}, expand() {}, initDataUnsafe: { user: { first_name: 'Тест' } } } };
+  });
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ ok: true, token: 'test-session-token', expiresAt: 9999999999, player: { id: '424242', firstName: 'Тест' } })
+  }));
+  await page.route('**/api/player/me', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ ok: true, cloudSave: { schemaVersion: 1, revision: 1, updatedAt: 1 }, snapshot: {
+      credits: 100, xp: 0, level: 1, health: 100, skillPoints: 0, playerClass: 'scout',
+      inventory: { jacket: 1, medkit: 1, cell: 2, scrap: 4, fabric: 3 }, equipment: {}, skills: {}
+    } })
+  }));
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ');
+  await expect(page.locator('#level')).toHaveText('1');
+  await expect(page.locator('#credits')).toHaveText('100');
+  const legacy = await page.evaluate(() => JSON.parse(localStorage.getItem('vek-demo-save')));
+  expect(legacy.level).toBe(99);
+  expect(legacy.credits).toBe(999999);
+});
