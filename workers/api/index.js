@@ -797,6 +797,15 @@ async function handle(request, env) {
       return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,count:Number(count?.total)||1});
     }
     const candidateId=String(candidate.player_id);
+    let candidateSnapshot;
+    try{candidateSnapshot=JSON.parse(candidate.snapshot_json||"{}");}catch{
+      await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE player_id=?").bind(candidateId).run();
+      return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,matchmakingRetry:true});
+    }
+    if((Number(candidateSnapshot.health)||0)<=0){
+      await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE player_id=?").bind(candidateId).run();
+      return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,matchmakingRetry:true});
+    }
     const duelId=crypto.randomUUID();
     const inserted=await env.DB.prepare("INSERT OR IGNORE INTO pvp_duels (id,challenger_id,challenged_id,status,region_id,created_at,updated_at) SELECT ?,?,?, 'pending',?,?,? WHERE EXISTS (SELECT 1 FROM pvp_duel_queue WHERE player_id=? AND expires_at>?) AND EXISTS (SELECT 1 FROM pvp_duel_queue WHERE player_id=? AND expires_at>?) AND NOT EXISTS (SELECT 1 FROM pvp_duels d WHERE d.status IN ('pending','active') AND (d.challenger_id IN (?,?) OR d.challenged_id IN (?,?))) AND NOT EXISTS (SELECT 1 FROM expedition_runs WHERE player_id IN (?,?) AND status='active') AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id IN (?,?) AND e.status='active') RETURNING id").bind(duelId,playerId,candidateId,regionId,now,now,playerId,now,candidateId,now,playerId,candidateId,playerId,candidateId,playerId,candidateId,playerId,candidateId).first();
     if(!inserted?.id)return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,matchmakingRetry:true});
