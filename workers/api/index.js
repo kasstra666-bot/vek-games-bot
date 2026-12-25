@@ -976,10 +976,10 @@ async function handle(request, env) {
     const solo=await env.DB.prepare("SELECT 1 AS active FROM expedition_runs WHERE player_id=? AND status='active' LIMIT 1").bind(playerId).first();
     const squad=await env.DB.prepare("SELECT 1 AS active FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=? AND e.status='active' LIMIT 1").bind(playerId).first();
     if(solo||squad)return response({error:"pvp_unavailable_during_expedition"},409);
+    await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='pending' AND created_at<=? AND (challenger_id IN (?,?) OR challenged_id IN (?,?))").bind(now,now,now-600,playerId,opponentId,playerId,opponentId).run();
     const active=await env.DB.prepare("SELECT 1 AS active FROM pvp_duels WHERE status IN ('pending','active') AND (challenger_id IN (?,?) OR challenged_id IN (?,?)) LIMIT 1").bind(playerId,opponentId,playerId,opponentId).first();
     if(active)return response({error:"pvp_already_engaged"},409);
     const now=Math.floor(Date.now()/1000),id=crypto.randomUUID();
-    await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='pending' AND created_at<=? AND (challenger_id IN (?,?) OR challenged_id IN (?,?))").bind(now,now,now-600,playerId,opponentId,playerId,opponentId).run();
     let inserted;
     try { inserted=await env.DB.prepare("INSERT INTO pvp_duels (id,challenger_id,challenged_id,status,region_id,created_at,updated_at) VALUES (?,?,?,'pending',?,?,?)").bind(id,playerId,opponentId,regionId,now,now).run(); }
     catch(error) { if(isPvpLockConflict(error)) return response({error:"pvp_already_engaged"},409); throw error; }
