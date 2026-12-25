@@ -967,6 +967,105 @@ test('server initializes the current survivor objective baseline for existing cl
   assert.equal(fixture.getSave().revision,9);
 });
 
+
+function makeShelterActionEnv(initialSnapshot,initialRevision=1){
+  let snapshot=structuredClone(initialSnapshot),revision=initialRevision,writes=0;
+  const DB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('FROM player_saves'))return {schema_version:1,revision,snapshot_json:JSON.stringify(snapshot)};
+      return null;
+    },
+    async run(){
+      if(sql.includes('UPDATE player_saves SET snapshot_json')){snapshot=JSON.parse(this.values[0]);revision++;writes++;return {meta:{changes:1}};}
+      return {meta:{changes:1}};
+    }
+  };}};
+  return {env:{DB},get snapshot(){return snapshot;},get revision(){return revision;},get writes(){return writes;}};
+}
+function shelterRequest(fixture,path,body){
+  return worker.fetch(new Request('https://api.example'+path,{method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},body:JSON.stringify(body)}),fixture.env);
+}
+
+test('server equips only owned artifacts and clamps health when their bonus is removed', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeShelterActionEnv({health:130,level:1,playerClass:'soldier',skills:{},equipment:{},shelter:{medbay:0},
+    artifacts:[{uid:'artifact-health-1',rarity:'rare',bonus:{health:20},passive:'xp',passiveValue:6}],equippedArtifact:'artifact-health-1'});
+  const removed=await shelterRequest(fixture,'/api/player/artifact/equip',{uid:null,expectedRevision:1});
+  assert.equal(removed.status,200);
+  assert.equal((await removed.json()).snapshot.equippedArtifact,null);
+  assert.equal(fixture.snapshot.health,120);
+  const equipped=await shelterRequest(fixture,'/api/player/artifact/equip',{uid:'artifact-health-1',expectedRevision:2});
+  assert.equal(equipped.status,200);
+  assert.equal(fixture.snapshot.equippedArtifact,'artifact-health-1');
+  const forged=await shelterRequest(fixture,'/api/player/artifact/equip',{uid:'artifact-not-owned',expectedRevision:3});
+  assert.equal(forged.status,409);
+  assert.equal((await forged.json()).error,'artifact_not_owned');
+  assert.equal(fixture.writes,2);
+});
+
+test('server hires shelter staff using fixed costs and rejects duplicate contracts', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeShelterActionEnv({credits:110,inventory:{scrap:10,circuit:2},shelterStaff:{engineer:false,medic:false,quartermaster:false,scout:false},
+    shelterStaffProgress:{},shelterStaffStories:{},log:[]});
+  const hired=await shelterRequest(fixture,'/api/player/staff/hire',{staffId:'engineer',expectedRevision:1,credits:0,cost:{scrap:0,circuit:0}});
+  assert.equal(hired.status,200);
+  assert.equal(fixture.snapshot.credits,0);
+  assert.equal(fixture.snapshot.inventory.scrap,undefined);
+  assert.equal(fixture.snapshot.inventory.circuit,undefined);
+  assert.equal(fixture.snapshot.shelterStaff.engineer,true);
+  assert.deepEqual(fixture.snapshot.shelterStaffProgress.engineer,{progress:0,rank:0});
+  assert.deepEqual(fixture.snapshot.shelterStaffStories.engineer,{stage:0,completed:false,choice:null});
+  const duplicate=await shelterRequest(fixture,'/api/player/staff/hire',{staffId:'engineer',expectedRevision:2});
+  assert.equal(duplicate.status,409);
+  assert.equal((await duplicate.json()).error,'staff_already_hired');
+  assert.equal(fixture.writes,1);
+});
+
+test('server rejects shelter contracts when cloud resources are insufficient', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeShelterActionEnv({credits:109,inventory:{scrap:10,circuit:2},shelterStaff:{engineer:false}});
+  const response=await shelterRequest(fixture,'/api/player/staff/hire',{staffId:'engineer',expectedRevision:1});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'insufficient_staff_resources');
+  assert.equal(fixture.snapshot.shelterStaff.engineer,false);
+  assert.equal(fixture.writes,0);
+});
+
+test('server validates staff story rank and stores the final permanent choice', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeShelterActionEnv({shelterStaff:{engineer:true,medic:true},shelterStaffProgress:{engineer:{progress:0,rank:2},medic:{progress:0,rank:0}},
+    shelterStaffStories:{engineer:{stage:2,completed:false,choice:null},medic:{stage:1,completed:false,choice:null}},log:[]});
+  const invalid=await shelterRequest(fixture,'/api/player/staff/story',{staffId:'engineer',choice:'grant_everything',expectedRevision:1});
+  assert.equal(invalid.status,400);
+  const locked=await shelterRequest(fixture,'/api/player/staff/story',{staffId:'medic',choice:null,expectedRevision:1});
+  assert.equal(locked.status,409);
+  assert.equal((await locked.json()).error,'staff_story_rank_locked');
+  const chosen=await shelterRequest(fixture,'/api/player/staff/story',{staffId:'engineer',choice:'precision',expectedRevision:1});
+  assert.equal(chosen.status,200);
+  assert.deepEqual(fixture.snapshot.shelterStaffStories.engineer,{stage:3,completed:true,choice:'precision'});
+  assert.equal(fixture.writes,1);
+});
+
+test('server resolves staff pair conflicts once and grants only the catalog reward', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const locked=makeShelterActionEnv({credits:0,inventory:{scrap:0,herb:0},shelterStaff:{engineer:true,medic:false},shelterStaffBonds:{},log:[]});
+  const missing=await shelterRequest(locked,'/api/player/staff/relation',{key:'engineer-medic',choice:'power',expectedRevision:1});
+  assert.equal(missing.status,403);
+  assert.equal((await missing.json()).error,'staff_relation_locked');
+  assert.equal(locked.writes,0);
+  const fixture=makeShelterActionEnv({credits:0,inventory:{scrap:0,herb:0},shelterStaff:{engineer:true,medic:true},shelterStaffBonds:{},log:[]});
+  const resolved=await shelterRequest(fixture,'/api/player/staff/relation',{key:'engineer-medic',choice:'power',expectedRevision:1});
+  assert.equal(resolved.status,200);
+  assert.equal(fixture.snapshot.inventory.scrap,3);
+  assert.deepEqual(fixture.snapshot.shelterStaffBonds['engineer-medic'],{bond:3,resolved:true,choice:'power'});
+  const replay=await shelterRequest(fixture,'/api/player/staff/relation',{key:'engineer-medic',choice:'power',expectedRevision:2});
+  assert.equal(replay.status,409);
+  assert.equal((await replay.json()).error,'staff_relation_resolved');
+  assert.equal(fixture.snapshot.inventory.scrap,3);
+  assert.equal(fixture.writes,1);
+});
+
 test('campaign briefing and chapter choices are validated and saved by the server', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   let snapshot={credits:100,xp:0,level:1,health:100,story:{chapter:1,step:4,clues:['clue-a','clue-b','clue-c'],decisions:{},decisionIds:{},rewardsClaimed:[1],completed:false,rewardClaimed:true},log:[]};

@@ -151,3 +151,10 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - The Worker derives progress from the cloud snapshot (runs, bosses, level, inventory, artifacts, owned/equipped gear, campaign steps and spent skill levels); clients submit only the next task ID and expected revision.
 - Claiming a goal updates credits, XP, skill points, claimed IDs, the next goal baseline and the activity log in one optimistic D1 save update. Forged rewards and out-of-order claims are rejected.
 - Existing cloud saves receive a one-time server-authored baseline for their current unclaimed goal; the starter character begins with the first baseline at zero.
+
+### Cloud-owned artifacts and shelter personnel
+- Artifact equip/unequip verifies ownership and updates equipped bonuses and health caps through a revision-checked server action.
+- Hiring each shelter specialist uses a server allowlist and fixed resource costs; the client cannot set prices or grant staff.
+- Personal staff stories validate hired status, rank gates, stage order and the final choice on the server. The existing permanent choice bonuses are consumed by server combat, healing and event calculations.
+- The six paired staff incidents validate both participants, resolve once, and grant only the catalogued resource/credit reward.
+- Existing server progression for staff ranks remains tied to completed expedition events and server healing actions.

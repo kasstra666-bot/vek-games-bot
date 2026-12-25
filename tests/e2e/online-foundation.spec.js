@@ -12,6 +12,71 @@ test('online bootstrap waits for Telegram and does not expose a local-import pat
 });
 
 
+
+test('Telegram artifact equipment and shelter staff decisions are cloud-authoritative', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-shelter-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'shelter-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'shelter-player'}}
+  }));
+  let revision=1;
+  let snapshot={credits:1000,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:8,scrap:15,fabric:10,circuit:2,herb:5},equipment:{},shelter:{},
+    shelterStaff:{engineer:false,medic:false,quartermaster:false,scout:false},
+    shelterStaffProgress:{engineer:{progress:0,rank:0},medic:{progress:0,rank:0},quartermaster:{progress:0,rank:0},scout:{progress:0,rank:0}},
+    shelterStaffStories:{engineer:{stage:0,completed:false,choice:null},medic:{stage:0,completed:false,choice:null},quartermaster:{stage:0,completed:false,choice:null},scout:{stage:0,completed:false,choice:null}},
+    shelterStaffBonds:{},artifacts:[{uid:'artifact-cloud-1',rarity:'rare',bonus:{agility:2},passive:'xp',passiveValue:6}],equippedArtifact:null,
+    story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false},log:[]};
+  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision,updatedAt:1},snapshot}}));
+  const requests=[];
+  await page.route('**/api/player/artifact/equip', async route => {
+    const body=route.request().postDataJSON();requests.push({path:'artifact',body});
+    snapshot={...snapshot,equippedArtifact:body.uid};revision++;
+    await route.fulfill({json:{ok:true,equippedArtifact:body.uid,snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
+  });
+  await page.route('**/api/player/staff/hire', async route => {
+    const body=route.request().postDataJSON();requests.push({path:'hire',body});
+    const costs={engineer:{credits:110,scrap:10,circuit:2},medic:{credits:100,fabric:8,herb:4}};
+    const cost=costs[body.staffId];const inventory={...snapshot.inventory};for(const [key,value] of Object.entries(cost)){if(key==='credits')snapshot.credits-=value;else inventory[key]-=value;}
+    snapshot={...snapshot,inventory,shelterStaff:{...snapshot.shelterStaff,[body.staffId]:true}};
+    revision++;
+    await route.fulfill({json:{ok:true,staffId:body.staffId,snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
+  });
+  await page.route('**/api/player/staff/story', async route => {
+    const body=route.request().postDataJSON();requests.push({path:'story',body});
+    snapshot={...snapshot,shelterStaffStories:{...snapshot.shelterStaffStories,[body.staffId]:{stage:1,completed:false,choice:null}}};
+    revision++;
+    await route.fulfill({json:{ok:true,staffId:body.staffId,story:snapshot.shelterStaffStories[body.staffId],snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
+  });
+  await page.route('**/api/player/staff/relation', async route => {
+    const body=route.request().postDataJSON();requests.push({path:'relation',body});
+    snapshot={...snapshot,shelterStaffBonds:{...snapshot.shelterStaffBonds,'engineer-medic':{bond:3,resolved:true,choice:body.choice}},
+      inventory:{...snapshot.inventory,scrap:snapshot.inventory.scrap+3}};
+    revision++;
+    await route.fulfill({json:{ok:true,key:body.key,choice:body.choice,snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
+  });
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await page.evaluate(async()=>{
+    await equipArtifact('artifact-cloud-1');
+    await hireShelterStaff('engineer');
+    await hireShelterStaff('medic');
+    await advanceShelterStory('engineer');
+    await resolveShelterRelation('engineer-medic','power');
+  });
+  expect(requests.map(x=>x.path)).toEqual(['artifact','hire','hire','story','relation']);
+  expect(requests.map(x=>x.body.expectedRevision)).toEqual([1,2,3,4,5]);
+  const result=await page.evaluate(()=>({artifact:state.equippedArtifact,staff:state.shelterStaff,story:state.shelterStaffStories.engineer,bond:state.shelterStaffBonds['engineer-medic'],scrap:state.inventory.scrap}));
+  expect(result.artifact).toBe('artifact-cloud-1');
+  expect(result.staff.engineer).toBe(true);
+  expect(result.staff.medic).toBe(true);
+  expect(result.story.stage).toBe(1);
+  expect(result.bond.resolved).toBe(true);
+  expect(result.scrap).toBe(8);
+});
+
 test('Telegram survivor objective reward is claimed and hydrated from the server', async ({ page }) => {
   await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
     contentType:'application/javascript',
