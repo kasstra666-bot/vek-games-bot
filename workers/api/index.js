@@ -827,6 +827,44 @@ async function handle(request, env) {
   }
 
 
+  if (url.pathname === "/api/social/squad/chat" && request.method === "GET") {
+    const playerId=await requirePlayer(request,env);
+    if(!playerId)return response({error:"unauthorized"},401);
+    const membership=await env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(playerId).first();
+    if(!membership)return response({error:"squad_required"},403);
+    const urlCursor=new URL(request.url).searchParams.get("after");
+    const after=urlCursor===null?0:Number(urlCursor);
+    if(!Number.isSafeInteger(after)||after<0)return response({error:"invalid_chat_cursor"},400);
+    const rows=(await env.DB.prepare(after>0
+      ?"SELECT m.id,m.player_id,m.display_name,m.message,m.created_at FROM squad_chat_messages m JOIN player_squad_members sm ON sm.squad_id=m.squad_id WHERE m.squad_id=? AND m.id>? ORDER BY m.id ASC LIMIT 50"
+      :"SELECT id,player_id,display_name,message,created_at FROM (SELECT m.id,m.player_id,m.display_name,m.message,m.created_at FROM squad_chat_messages m JOIN player_squad_members sm ON sm.squad_id=m.squad_id WHERE m.squad_id=? ORDER BY m.id DESC LIMIT 50) ORDER BY id ASC"
+    ).bind(membership.squad_id,...(after>0?[after]:[])).all()).results||[];
+    return response({ok:true,messages:rows.map(row=>({id:Number(row.id),displayName:row.display_name,message:row.message,createdAt:Number(row.created_at),self:String(row.player_id)===playerId})),nextCursor:rows.length?Number(rows[rows.length-1].id):after});
+  }
+
+  if (url.pathname === "/api/social/squad/chat" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);
+    if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const actionId=typeof body.actionId==="string"?body.actionId:"";
+    const message=typeof body.message==="string"?body.message.replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim():"";
+    if(!/^[a-zA-Z0-9-]{16,64}$/.test(actionId)||!message||message.length>500)return response({error:"invalid_chat_message"},400);
+    const membership=await env.DB.prepare("SELECT sm.squad_id,p.first_name,p.username FROM player_squad_members sm JOIN players p ON p.telegram_id=sm.player_id WHERE sm.player_id=?").bind(playerId).first();
+    if(!membership)return response({error:"squad_required"},403);
+    const previous=await env.DB.prepare("SELECT id,player_id,message,created_at FROM squad_chat_messages WHERE action_id=?").bind(actionId).first();
+    if(previous){
+      if(String(previous.player_id)!==playerId||previous.message!==message)return response({error:"chat_action_conflict"},409);
+      return response({ok:true,replayed:true,message:{id:Number(previous.id),displayName:membership.first_name||membership.username||"Выживший",message:previous.message,createdAt:Number(previous.created_at)}});
+    }
+    const now=Math.floor(Date.now()/1000),displayName=String(membership.first_name||membership.username||"Выживший").slice(0,64);
+    const inserted=await env.DB.prepare("INSERT INTO squad_chat_messages (squad_id,player_id,display_name,message,action_id,created_at) SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM player_squad_members WHERE squad_id=? AND player_id=?) AND NOT EXISTS (SELECT 1 FROM squad_chat_messages WHERE squad_id=? AND player_id=? AND created_at>? ) AND (SELECT COUNT(*) FROM squad_chat_messages WHERE squad_id=? AND player_id=? AND created_at>?)<20 RETURNING id").bind(
+      membership.squad_id,playerId,displayName,message,actionId,now,
+      membership.squad_id,playerId,membership.squad_id,playerId,now-2,membership.squad_id,playerId,now-300
+    ).first();
+    if(!inserted?.id)return response({error:"chat_rate_limited_or_membership_changed"},429);
+    return response({ok:true,message:{id:Number(inserted.id),displayName,message,createdAt:now,self:true}},201);
+  }
+
   if (url.pathname === "/api/social/squad/assault" && request.method === "GET") {
     const playerId=await requirePlayer(request,env);
     if(!playerId)return response({error:"unauthorized"},401);
