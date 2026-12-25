@@ -184,6 +184,21 @@
   };
   async function connect() {
     if(!tg?.initData) {
+      try { session=JSON.parse(sessionStorage.getItem(storageKey)||'null'); } catch {}
+      if(session?.token&&Number(session.expiresAt)>Math.floor(Date.now()/1000)){
+        connecting=true;setStatus('СЕТЬ: ВОССТАНОВЛЕНИЕ БРАУЗЕРНОЙ СЕССИИ','pending');
+        try { await finishConnect(session,false);return; }
+        catch(error) {
+          if(error.message==='unauthorized'||error.message==='session_expired'){
+            try{sessionStorage.removeItem(storageKey);}catch{}
+            session=null;
+          }else{
+            showOnlineGate('Не удалось подключиться к серверу. Сохранённая сессия не удалена; проверьте соединение и повторите загрузку.');
+            setStatus('СЕТЬ: НЕТ СВЯЗИ С СЕРВЕРОМ','error');
+            return;
+          }
+        } finally { connecting=false; }
+      }
       showOnlineGate('Для браузерной версии войдите через Telegram. Персонаж, предметы и награды будут храниться только на сервере. В Mini App авторизация выполняется автоматически.');
       setStatus('СЕТЬ: ОЖИДАНИЕ TELEGRAM','pending');
       window.VEK_ONLINE={connected:false,ready:false,combatReady:false,error:'telegram_required'};
