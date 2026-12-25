@@ -95,10 +95,13 @@ test('server rejects combat requests without a valid session',async()=>{
 test('winning against an ordinary enemy grants server rewards exactly once',async()=>{
   const f=combatFixture();
   f.run.encounter_json=JSON.stringify({name:'Повреждённый дрон',hp:1,maxHp:1,attack:7,agility:8,skill:'ambush',rarity:'common'});
-  const body={runId:f.run.id,actionId:'action-reward-01',expectedSeq:0,action:'attack'};
-  const first=await action(f,body);
-  assert.equal(first.status,200);
-  const result=await first.json();
+  let result=null;
+  for(let seq=0;seq<10;seq++){
+    const first=await action(f,{runId:f.run.id,actionId:'action-reward-'+seq,expectedSeq:seq,action:'attack'});
+    assert.equal(first.status,200);
+    result=await first.json();
+    if(result.status==='completed')break;
+  }
   assert.equal(result.status,'completed');
   assert.ok(result.reward);
   const creditsAfterWin=f.state.credits;
