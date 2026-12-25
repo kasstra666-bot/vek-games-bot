@@ -48,6 +48,188 @@ const REGION_ENCOUNTERS = {
 };
 function randomInt(max) { const bytes = new Uint32Array(1); crypto.getRandomValues(bytes); return bytes[0] % max; }
 function enemyScale(level) { return Math.min(2, 1 + Math.min(30, level - 1) * .02 + Math.max(0, level - 31) * .005); }
+
+function randomFloat() { const bytes = new Uint32Array(1); crypto.getRandomValues(bytes); return bytes[0] / 4294967296; }
+function combatSkillBonus(snapshot, effect) {
+  const levels = snapshot.skills || {};
+  const defs = {
+    precision:["crit",3], doubleHit:["double",4], warborn:["double",5], executioner:["damage",3], penetration:["damage",4],
+    rage:["critDamage",5], bulwark:["reduction",3], stability:["reduction",4], lastStand:["reduction",5],
+    secondWind:["heal",2], quickHands:["heal",3], thorns:["counter",3], regeneration:["regen",2],
+    tracker:["loot",3], scavenger:["loot",4], fortune:["coins",4], explorer:["xp",5], evasion:["dodge",3], ghost:["dodge",5]
+  };
+  return Object.entries(defs).reduce((sum,[id,def]) => sum + (def[0] === effect ? (Math.max(0,Math.min(20,Number(levels[id])||0))*def[1]) : 0),0);
+}
+const COMBAT_CLASSES = {
+  scout:{strength:4,defense:3,agility:8,health:100},
+  soldier:{strength:8,defense:7,agility:3,health:120},
+  engineer:{strength:4,defense:5,agility:5,health:100},
+  medic:{strength:3,defense:5,agility:4,health:115}
+};
+const COMBAT_GEAR = {
+  jacket:{defense:2},cap:{agility:1},vest:{defense:3,health:3},cargo:{agility:2},trackers:{agility:2},grips:{defense:2,strength:1},
+  fieldpack:{health:8,agility:2},helmet:{defense:3},chest:{defense:6,health:5},pants:{defense:2,agility:1},
+  boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1}
+};
+function combatPlayerStats(snapshot) {
+  const cls = COMBAT_CLASSES[snapshot.playerClass] || COMBAT_CLASSES.scout;
+  const stats = { strength:cls.strength, defense:cls.defense, agility:cls.agility, health:cls.health };
+  for (const id of Object.values(snapshot.equipment || {})) {
+    const bonus = COMBAT_GEAR[id]; if (bonus) for (const [key,value] of Object.entries(bonus)) stats[key] = (stats[key] || 0) + value;
+  }
+  const levels = snapshot.skills || {};
+  const statSkills = {power:["strength",1],combat:["strength",2],mastery:["strength",2],legend:["all",1],guard:["defense",1],fortress:["defense",2],ironBlood:["health",8],survivor:["health",12],agile:["agility",1],reflex:["agility",2],vitality:["health",5]};
+  for (const [id,[stat,amount]] of Object.entries(statSkills)) {
+    const level = Math.max(0,Math.min(20,Number(levels[id])||0));
+    if (stat === "all") { stats.strength += amount*level; stats.defense += amount*level; stats.agility += amount*level; }
+    else stats[stat] += amount*level;
+  }
+  stats.health += (Number(snapshot.shelter?.medbay)||0)*12;
+  return stats;
+}
+function combatMaxHealth(snapshot, stats) { return Math.max(1, stats.health); }
+function incomingCombatDamage(amount, snapshot) {
+  const reduction = Math.max(0,Math.min(.6,combatSkillBonus(snapshot,"reduction")/100));
+  const value = Math.max(1,Math.round(Math.max(1,amount)*(1-reduction)));
+  return Math.round(value * ((snapshot.playerClass || "scout") === "soldier" ? .88 : 1));
+}
+function combatEnemyDamage(attack, defense, pierce, multiplier, armorMultiplier, snapshot) {
+  const defenseReduction = Math.min(.65,Math.max(0,defense)/(Math.max(0,defense)+18));
+  return incomingCombatDamage(Math.max(1,Math.round(attack*(1-defenseReduction*(1-Math.max(0,Math.min(.9,pierce||0))))*(multiplier||1)*(armorMultiplier||1))),snapshot);
+}
+function tickServerStatuses(combat, side) {
+  const statuses = combat[side === "enemy" ? "enemyStatuses" : "playerStatuses"] || {};
+  let damage = 0;
+  for (const type of ["poison","bleed"]) {
+    const status = statuses[type];
+    if (status && status.turns > 0) { damage += status.damage || 0; status.turns--; if (status.turns <= 0) delete statuses[type]; }
+  }
+  return damage;
+}
+function addServerXp(snapshot, amount) {
+  snapshot.xp = Math.max(0,Number(snapshot.xp)||0) + amount;
+  let levels = 0;
+  while (snapshot.xp >= 100 && (Number(snapshot.level)||1) < 100) {
+    snapshot.xp -= 100; snapshot.level = (Number(snapshot.level)||1)+1; levels++;
+    const level = snapshot.level, points = level === 100 ? 10 : level % 10 === 0 ? 3 : level % 5 === 0 ? 2 : 1;
+    snapshot.skillPoints = (Number(snapshot.skillPoints)||0) + points;
+  }
+  return levels;
+}
+const SERVER_LOOT = {
+  station:{common:["subwayCopper","scrap","fabric"],uncommon:["transitToken","cell","circuit"],rare:["signalCrystal","circuit","cell"],epic:["phaseCoil","core"],legendary:["echoRelic"]},
+  market:{common:["marketSpice","fabric","scrap"],uncommon:["synthFiber","seed","cell"],rare:["holoChip","circuit","seed"],epic:["blackPass","core"],legendary:["neonDiamond"]},
+  park:{common:["wildMushroom","herb","water"],uncommon:["resin","seed","herb"],rare:["bioSample","seed","water"],epic:["moonPetal","core"],legendary:["heartwood"]},
+  factory:{common:["steelBearing","scrap","alloy"],uncommon:["ceramicPlate","cell","alloy"],rare:["servoMotor","circuit","alloy"],epic:["reactorGlass","core"],legendary:["singularityCore"]}
+};
+const SERVER_RARITY_MULT = {common:1,uncommon:1.3,rare:1.8,epic:2.7,legendary:4};
+const SERVER_REGION_DIFFICULTY = {station:1,market:2,park:3,factory:4};
+const SERVER_ENEMY_MOVES = {
+  ambush:{mult:1.45},drone_burst:{mult:1.55},scavenge:{heal:.09},frenzy:{mult:1.4},precision:{mult:1.3,pierce:.45},
+  mutant_slam:{mult:1.5,bleed:true},toxic:{mult:1.15,pierce:.35,poison:true},armored_rush:{mult:1.35,pierce:.25},
+  overload:{mult:1.5},fortify:{heal:.07,guard:true},unstable:{mult:1.65}
+};
+function resolveServerCombatAction(snapshot, combat, action, regionId) {
+  const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,flee:0};
+  if (!Object.prototype.hasOwnProperty.call(costs,action)) return {error:"invalid_combat_action"};
+  if (combat.defeated || combat.lost) return {error:"combat_finished"};
+  const stats = combatPlayerStats(snapshot), maxHp = combatMaxHealth(snapshot,stats);
+  snapshot.health = Math.max(0,Math.min(maxHp,Number(snapshot.health)||0));
+  combat.energy = Math.max(0,Math.min(6,Number(combat.energy)||0));
+  combat.maxEnergy = 6;
+  if (action === "flee") {
+    snapshot.health = Math.max(1,snapshot.health-incomingCombatDamage(Math.max(3,Math.round(combat.attack*.45)),snapshot));
+    combat.lost = true;
+    return {ok:true,action,combat,snapshot,log:"Отступление от противника: "+combat.name+"."};
+  }
+  if (combat.energy < costs[action]) return {error:"insufficient_energy",required:costs[action],energy:combat.energy};
+  if (action === "heal") {
+    const inventory = snapshot.inventory || (snapshot.inventory = {});
+    const item = (Number(inventory.medkit)||0)>0 ? "medkit" : (Number(inventory.bandage)||0)>0 ? "bandage" : null;
+    if (!item) return {error:"no_healing_items"};
+    if (snapshot.health >= maxHp) return {error:"health_full"};
+  }
+  combat.energy -= costs[action];
+  let notice = "", effect = "";
+  if (action === "heal") {
+    const item = (Number(snapshot.inventory.medkit)||0)>0 ? "medkit" : "bandage";
+    const base = item === "medkit" ? 35 : 20;
+    const amount = Math.round(base*(1+combatSkillBonus(snapshot,"heal")/100))*((snapshot.playerClass||"scout")==="medic"?1.2:1);
+    const restored = Math.min(Math.round(amount),maxHp-snapshot.health);
+    snapshot.health += restored; snapshot.inventory[item]--; notice = "Восстановлено "+restored+" HP.";
+  } else if (action === "quickstep") { combat.guaranteedDodge = true; notice = "Идеальное уклонение подготовлено."; }
+  else if (action === "surge") { combat.nextDamageBoost = 1.5; notice = "Боевой настрой активирован."; }
+  else if (action === "defend") { combat.defending = true; combat.playerArmor = {turns:2,reduction:.35}; notice = "Защитная стойка: урон снижен на две атаки."; }
+  else {
+    const moveBoost = Number(combat.nextDamageBoost)||1; combat.nextDamageBoost = 0;
+    const hitBase = action === "heavy" ? .78 : action === "power" ? .86 : .94;
+    const hitChance = Math.max(.6,hitBase-Math.max(0,(Number(combat.agility)||5)-5)*.008);
+    if (randomFloat() < hitChance) {
+      const heavy = action === "heavy", power = action === "power";
+      let damage = Math.max(2,Math.round(stats.strength*(power?2.1:heavy?2.25:1)*moveBoost*(1+combatSkillBonus(snapshot,"damage")/100)*(combat.enemyGuard?.72:1)+randomFloat()*4));
+      combat.enemyGuard = 0;
+      const critical = randomFloat() < Math.min(.6,combatSkillBonus(snapshot,"crit")/100);
+      if (critical) damage = Math.round(damage*(1.5+combatSkillBonus(snapshot,"critDamage")/100));
+      combat.hp = Math.max(0,combat.hp-damage);
+      let extra = "";
+      if (power && randomFloat()<.18) { combat.enemyStatuses = combat.enemyStatuses||{}; combat.enemyStatuses.stun={turns:1,damage:0}; extra=" · ОГЛУШЕНИЕ"; }
+      else if ((heavy||critical) && randomFloat()<(critical?.55:.45)) { combat.enemyStatuses=combat.enemyStatuses||{}; combat.enemyStatuses.bleed={turns:2,damage:Math.max(2,Math.round(damage*.08))}; extra=" · КРОВОТЕЧЕНИЕ"; }
+      if (randomFloat()<Math.min(.5,combatSkillBonus(snapshot,"double")/100)) { const second=Math.max(1,Math.round(damage*.65)); combat.hp=Math.max(0,combat.hp-second); damage+=second; extra+=" · ДВОЙНОЙ УДАР"; }
+      notice = (power?"Разрывной выпад":heavy?"Сильный удар":"Обычная атака")+": "+damage+" урона"+(critical?" · КРИТ!":"")+extra+".";
+      effect = critical?"critical":extra?"double":"hit";
+    } else { notice="Атака промахнулась."; effect="miss"; }
+  }
+  const enemyTick = tickServerStatuses(combat,"enemy");
+  if (enemyTick>0) { combat.hp=Math.max(0,combat.hp-enemyTick); notice+=" Эффекты наносят врагу "+enemyTick+" урона."; }
+  if (combat.hp<=0) {
+    combat.hp=0; combat.defeated=true; effect="win";
+    const rarity=SERVER_RARITY_MULT[combat.rarity]||1, difficulty=SERVER_REGION_DIFFICULTY[regionId]||1;
+    const xp=Math.round((18+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"xp")/100));
+    const coins=Math.round((8+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"coins")/100));
+    const pool=SERVER_LOOT[regionId]?.[combat.rarity]||SERVER_LOOT[regionId]?.common||["scrap"];
+    const drop=pool[randomInt(pool.length)], qty=["epic","legendary"].includes(combat.rarity)?2:1;
+    snapshot.credits=(Number(snapshot.credits)||0)+coins;
+    snapshot.inventory=snapshot.inventory||{}; snapshot.inventory[drop]=(Number(snapshot.inventory[drop])||0)+qty;
+    if (randomFloat()<Math.min(.8,({common:0,uncommon:.08,rare:.18,epic:.3,legendary:.45}[combat.rarity]||0)+combatSkillBonus(snapshot,"loot")/100)) {
+      const extra=pool[randomInt(pool.length)]; snapshot.inventory[extra]=(Number(snapshot.inventory[extra])||0)+1;
+      combat.reward={xp,coins,drop,qty,extra};
+    } else combat.reward={xp,coins,drop,qty};
+    addServerXp(snapshot,xp);
+    const regen=Math.min(maxHp-snapshot.health,Math.floor(maxHp*combatSkillBonus(snapshot,"regen")/100));
+    if(regen>0)snapshot.health+=regen;
+    combat.reward.regen=regen;
+    return {ok:true,action,combat,snapshot,notice:"Победа: +"+xp+" XP, +"+coins+" ₡.",effect};
+  }
+  const special = SERVER_ENEMY_MOVES[combat.skill];
+  let enemyMult=1,pierce=0,specialNotice="";
+  if (special && ((Number(combat.turns)||0)+1)%3===0) {
+    if (special.heal) { const restored=Math.min(Math.max(3,Math.round(combat.maxHp*special.heal)),combat.maxHp-combat.hp);combat.hp+=restored;combat.enemyGuard=special.guard?1:0;specialNotice="Враг восстанавливает "+restored+" HP."; }
+    else { enemyMult=special.mult||1;pierce=special.pierce||0;if(special.poison){combat.pendingPlayerStatus={type:"poison",turns:3,damage:Math.max(2,Math.round(stats.strength*.12))};}if(special.bleed){combat.pendingPlayerStatus={type:"bleed",turns:2,damage:Math.max(2,Math.round(stats.strength*.1))};}specialNotice="Противник применяет особую атаку!"; }
+  }
+  const playerTick=tickServerStatuses(combat,"player");
+  if(playerTick>0)snapshot.health=Math.max(0,snapshot.health-incomingCombatDamage(playerTick,snapshot));
+  const stunned=!!combat.enemyStatuses?.stun?.turns;
+  if(stunned){combat.enemyStatuses.stun.turns--;if(combat.enemyStatuses.stun.turns<=0)delete combat.enemyStatuses.stun;notice+=" Противник оглушён и пропускает ход.";}
+  else {
+    const dodge=Math.min(.65,stats.agility*.012+combatSkillBonus(snapshot,"dodge")/100), guaranteed=!!combat.guaranteedDodge;
+    combat.guaranteedDodge=false;
+    if(guaranteed||randomFloat()<=dodge){notice+=" Уклонение от атаки.";}
+    else {
+      const armorMultiplier=combat.playerArmor?.turns>0?1-(combat.playerArmor.reduction||.35):1;
+      const damage=combatEnemyDamage(combat.attack,stats.defense,pierce,enemyMult,armorMultiplier,snapshot);
+      snapshot.health=Math.max(0,snapshot.health-damage);
+      if(combat.pendingPlayerStatus){combat.playerStatuses=combat.playerStatuses||{};combat.playerStatuses[combat.pendingPlayerStatus.type]=combat.pendingPlayerStatus;combat.pendingPlayerStatus=null;}
+      const counter=Math.round(damage*combatSkillBonus(snapshot,"counter")/100);
+      if(counter>0)combat.hp=Math.max(1,combat.hp-counter);
+      notice+=" Противник наносит "+damage+" урона."+(counter?" Ответный импульс: "+counter+".":"");
+    }
+    if(combat.playerArmor?.turns>0)combat.playerArmor.turns--;
+    combat.defending=false;
+  }
+  if(snapshot.health<=0){combat.lost=true;snapshot.health=1;notice+=" Поражение. Пришлось отступить.";}
+  else {combat.energy=Math.min(combat.maxEnergy,combat.energy+2);combat.turns=(Number(combat.turns)||0)+1;}
+  return {ok:true,action,combat,snapshot,notice:notice+(specialNotice?" "+specialNotice:""),effect};
+}
 async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
