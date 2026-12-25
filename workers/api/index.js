@@ -83,6 +83,11 @@ const COMBAT_GEAR = {
   fieldpack:{health:8,agility:2},helmet:{defense:3},chest:{defense:6,health:5},pants:{defense:2,agility:1},
   boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1}
 };
+const SERVER_GEAR_SLOTS = {
+  jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",
+  fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back"
+};
+const SERVER_HEAL_ITEMS = { medkit:35, bandage:20, herb:12, water:8 };
 function combatPlayerStats(snapshot) {
   const cls = COMBAT_CLASSES[snapshot.playerClass] || COMBAT_CLASSES.scout;
   const stats = { strength:cls.strength, defense:cls.defense, agility:cls.agility, health:cls.health };
@@ -354,6 +359,66 @@ async function handle(request, env) {
       await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(enemy), now).run();
     } catch { return response({ error: "expedition_already_active" }, 409); }
     return response({ ok: true, runId, regionId, taskIndex, enemy, status: "active", serverAuthoritative: true }, 201);
+  }
+  if (url.pathname === "/api/player/gear" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const action = String(body.action || ""), itemId = String(body.itemId || ""), slot = String(body.slot || ""), expectedRevision = Number(body.expectedRevision);
+    if (!["equip","unequip"].includes(action) || !Number.isInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_gear_request" }, 400);
+    if (action === "equip" && !Object.prototype.hasOwnProperty.call(SERVER_GEAR_SLOTS,itemId)) return response({ error: "unknown_equipment" }, 400);
+    if (action === "unequip" && !["head","body","legs","feet","hands","back"].includes(slot)) return response({ error: "invalid_equipment_slot" }, 400);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" }, 409);
+    if (Number(saved.revision) !== expectedRevision) return response({ error: "stale_save", revision: Number(saved.revision) }, 409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
+    snapshot.equipment = snapshot.equipment && typeof snapshot.equipment === "object" && !Array.isArray(snapshot.equipment) ? snapshot.equipment : {};
+    const targetSlot = action === "equip" ? SERVER_GEAR_SLOTS[itemId] : slot;
+    if (action === "equip") {
+      if ((Number(snapshot.inventory[itemId]) || 0) < 1) return response({ error: "item_not_owned" }, 409);
+      const previous = snapshot.equipment[targetSlot];
+      if (previous) snapshot.inventory[previous] = (Number(snapshot.inventory[previous]) || 0) + 1;
+      snapshot.inventory[itemId] = (Number(snapshot.inventory[itemId]) || 0) - 1;
+      if (!snapshot.inventory[itemId]) delete snapshot.inventory[itemId];
+      snapshot.equipment[targetSlot] = itemId;
+    } else {
+      const previous = snapshot.equipment[targetSlot];
+      if (!previous) return response({ error: "equipment_slot_empty" }, 409);
+      snapshot.inventory[previous] = (Number(snapshot.inventory[previous]) || 0) + 1;
+      snapshot.equipment[targetSlot] = null;
+    }
+    const stats = combatPlayerStats(snapshot);
+    snapshot.health = Math.max(0, Math.min(stats.health, Number(snapshot.health) || 0));
+    const now = Math.floor(Date.now()/1000);
+    const write = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if (Number(write.meta?.changes || 0) !== 1) return response({ error: "stale_save" },409);
+    return response({ ok:true, action, slot:targetSlot, snapshot, cloudSave:{schemaVersion:1,revision:expectedRevision+1,updatedAt:now} });
+  }
+  if (url.pathname === "/api/player/items/use" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const itemId = String(body.itemId || ""), expectedRevision = Number(body.expectedRevision), baseHeal = SERVER_HEAL_ITEMS[itemId];
+    if (baseHeal === undefined || !Number.isInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_item_request" }, 400);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" }, 409);
+    if (Number(saved.revision) !== expectedRevision) return response({ error: "stale_save", revision:Number(saved.revision) },409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error:"save_corrupt" },409); }
+    snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
+    if ((Number(snapshot.inventory[itemId]) || 0) < 1) return response({ error:"item_not_owned" },409);
+    const stats = combatPlayerStats(snapshot), maxHp = combatMaxHealth(snapshot,stats), health = Math.max(0,Math.min(maxHp,Number(snapshot.health)||0));
+    if (health >= maxHp) return response({ error:"health_full" },409);
+    const classBonus = snapshot.playerClass === "medic" ? 1.2 : 1;
+    const amount = Math.round(baseHeal * (1 + combatSkillBonus(snapshot,"heal")/100) * classBonus);
+    const restored = Math.min(amount,maxHp-health);
+    snapshot.health = health + restored;
+    snapshot.inventory[itemId] = (Number(snapshot.inventory[itemId]) || 0) - 1;
+    if (!snapshot.inventory[itemId]) delete snapshot.inventory[itemId];
+    const now = Math.floor(Date.now()/1000);
+    const write = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if (Number(write.meta?.changes || 0) !== 1) return response({ error:"stale_save" },409);
+    return response({ ok:true, itemId, restored, snapshot, cloudSave:{schemaVersion:1,revision:expectedRevision+1,updatedAt:now} });
   }
   if (url.pathname === "/api/player/skill/upgrade" && request.method === "POST") {
     const playerId = await requirePlayer(request, env);
