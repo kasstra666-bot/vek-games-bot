@@ -567,3 +567,39 @@ test('production browser entry is blocked until Telegram online authentication',
   await expect(page.locator('#onlineGate a')).toHaveAttribute('href', 'https://t.me/Vekgame_bot');
   await expect(page.locator('#onlineStatus')).toContainText('ОЖИДАНИЕ TELEGRAM');
 });
+
+test('browser Telegram login widget opens a server-backed character session', async ({ page }) => {
+  await page.route('https://telegram.org/**', route => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript',
+    body: ''
+  }));
+  let authPayload = null;
+  await page.route('**/api/auth/telegram-widget', async route => {
+    authPayload = route.request().postDataJSON();
+    await route.fulfill({ json: {
+      ok: true,
+      token: 'browser-login-session',
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+      player: { id: '424242', publicId: 'abcdef123456', firstName: 'Browser' }
+    }});
+  });
+  await page.route('**/api/player/me', route => route.fulfill({ json: {
+    ok: true,
+    playerId: '424242',
+    cloudSave: { schemaVersion: 1, revision: 1, updatedAt: 1234 },
+    snapshot: { level: 1, xp: 0, credits: 100, health: 100, playerClass: 'scout', inventory: {}, equipment: {}, skills: {}, shelter: {}, shelterStaffProgress: {}, artifacts: [] }
+  }}));
+  await page.route('**/api/expeditions/active', route => route.fulfill({ json: { expedition: null } }));
+  await page.route('**/api/world/state', route => route.fulfill({ json: { ok: true, cycleSeconds: 21600, regions: [] } }));
+  await page.goto('/');
+  await expect(page.locator('#onlineGate')).toBeVisible();
+  await expect(page.locator('#telegramLoginWidget script')).toHaveAttribute('data-telegram-login', 'Vekgame_bot');
+  await page.evaluate(() => window.onTelegramAuth({
+    id: 424242, first_name: 'Browser', username: 'browser_user',
+    auth_date: Math.floor(Date.now() / 1000), hash: 'mocked-by-api-route'
+  }));
+  await expect(page.locator('#onlineGate')).toBeHidden();
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  expect(authPayload).toMatchObject({ id: 424242, first_name: 'Browser', username: 'browser_user' });
+});
