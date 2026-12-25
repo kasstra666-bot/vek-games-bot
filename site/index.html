@@ -1976,7 +1976,7 @@ function appendSquadChatMessage(message){
  root.scrollTop=root.scrollHeight;
 }
 async function connectSquadChat(){
- const online=window.VEK_ONLINE;if(!online?.ready||squadChatConnecting||squadChatSocket?.readyState===WebSocket.OPEN)return;
+ const online=window.VEK_ONLINE;if(!online?.ready||squadChatConnecting||(squadChatSocket&&squadChatSocket.readyState<WebSocket.CLOSING))return;
  squadChatConnecting=true;
  try{
   const issued=await online.request('/api/social/squad/chat/ticket',{});
