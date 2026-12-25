@@ -1744,7 +1744,7 @@ async function startOnlineMission(index){
   try{result=await online.startExpedition(chosen,index)}catch(error){
    if(error.message==='expedition_already_active'){
     const active=await online.getActiveExpedition(),run=active.expedition;
-    if(run?.runId&&run.regionId===chosen&&run.enemy){const enemy=run.enemy,savedCombat=run.combat;activeRun={task:regions[chosen].tasks[index],variant:index%3,event:rollEvent(chosen),serverRunId:run.runId,serverActionSeq:Number(run.actionSeq)||0,combat:{...enemy,...(savedCombat||{}),skill:enemy.skill,enemySkill:enemy.skill,artIndex:onlineEnemyArtIndex(chosen,enemy.name),statusResistances:onlineEnemyResistances(enemy.skill),pending:!savedCombat,serverAuthoritative:true}};renderRegionMissions();return true}
+    if(run?.runId&&run.regionId===chosen&&run.taskIndex===index&&run.enemy){const enemy=run.enemy,savedCombat=run.combat;activeRun={task:regions[chosen].tasks[index],variant:index%3,event:rollEvent(chosen),serverRunId:run.runId,serverActionSeq:Number(run.actionSeq)||0,combat:{...enemy,...(savedCombat||{}),skill:enemy.skill,enemySkill:enemy.skill,artIndex:onlineEnemyArtIndex(chosen,enemy.name),statusResistances:onlineEnemyResistances(enemy.skill),pending:!savedCombat,serverAuthoritative:true}};renderRegionMissions();return true}
     if(area)area.innerHTML='<div class="mission-empty"><span>⚠️</span><b>У тебя уже есть активная онлайн-экспедиция</b><small>Заверши её в текущем сеансе или восстанови соединение с ней.</small></div>';return true;
    }throw error;
   }
@@ -1764,7 +1764,22 @@ async function sendOnlineCombatAction(action){
   if(!result.combat)throw new Error('server_combat_state_missing');
   activeRun.serverActionSeq=Number(result.actionSeq)||activeRun.serverActionSeq||0;result.combat.serverAuthoritative=true;result.combat.enemySkill=result.combat.skill||result.combat.enemySkill||'';result.combat.notice=result.notice||result.combat.notice||'';result.combat.effect=result.effect||result.combat.effect||'';activeRun.combat=result.combat;
   window.VEK_GAME_BRIDGE?.applyCombatResult(result);save();refresh();renderRegionMissions();
- }catch(error){combat.notice=error.message==='insufficient_energy'?'Недостаточно энергии для этого действия.':error.message==='no_healing_items'?'Нет аптечки или бинтов.':error.message==='health_full'?'Здоровье уже полностью восстановлено.':'Не удалось подтвердить ход на сервере. Состояние боя сохранено; повтори действие.';renderRegionMissions()}
+ }catch(error){
+  if(error.message==='stale_action'||error.message==='concurrent_action_conflict'){
+   try{
+    const [active,cloud]=await Promise.all([online.getActiveExpedition(),online.getCloudSave()]);
+    if(active.expedition?.runId===activeRun.serverRunId){
+     activeRun.serverActionSeq=Number(active.expedition.actionSeq)||0;
+     if(active.expedition.combat){activeRun.combat={...active.expedition.combat,enemySkill:active.expedition.combat.skill||'',serverAuthoritative:true}}
+     window.VEK_GAME_BRIDGE?.applyCombatResult({player:{health:cloud.snapshot.health,xp:cloud.snapshot.xp,level:cloud.snapshot.level,skillPoints:cloud.snapshot.skillPoints,credits:cloud.snapshot.credits,inventory:cloud.snapshot.inventory}});
+     activeRun.combat.notice='Состояние боя синхронизировано с сервером. Проверь текущий ход и повтори действие.';
+     save();refresh();renderRegionMissions();return;
+    }
+   }catch{}
+  }
+  combat.notice=error.message==='insufficient_energy'?'Недостаточно энергии для этого действия.':error.message==='no_healing_items'?'Нет аптечки или бинтов.':error.message==='health_full'?'Здоровье уже полностью восстановлено.':'Не удалось подтвердить ход на сервере. Состояние боя сохранено; повтори действие.';
+  renderRegionMissions();
+ }
  finally{if(activeRun?.combat)activeRun.combat.serverBusy=false}
 }
 async function startMission(index){
