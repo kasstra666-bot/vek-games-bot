@@ -602,9 +602,9 @@ async function handle(request, env) {
     const health = Number(snapshot.health), level = Math.max(1, Math.floor(Number(snapshot.level) || 1));
     if (!Number.isFinite(health) || health <= 0) return response({ error: "insufficient_health" }, 409);
     const scale=enemyScale(level),now=Math.floor(Date.now()/1000),runId=crypto.randomUUID();
-    const isStoryBoss=serverBossForExpedition(snapshot,regionId,taskIndex);
+    const isStoryBoss=serverBossForExpedition(snapshot,regionId,taskIndex),isBoss=isStoryBoss||randomFloat()<.012;
     let enemy=null,event=null;
-    if(isStoryBoss){
+    if(isBoss){
       const boss=SERVER_BOSSES[regionId],hp=Math.round((boss.hp+region.difficulty*10)*scale),attack=Math.round((boss.attack+region.difficulty)*scale);
       enemy={name:boss.name,maxHp:hp,hp,attack,baseAttack:attack,agility:5,skill:boss.moves[0],rarity:"divine",boss:true,bossRegion:regionId,phase:1,statusResistances:boss.resistances};
     }else{
