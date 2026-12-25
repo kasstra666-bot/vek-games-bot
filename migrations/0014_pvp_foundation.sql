@@ -36,7 +36,7 @@ CREATE INDEX IF NOT EXISTS idx_pvp_matches_opponent_status
 
 CREATE TABLE IF NOT EXISTS pvp_actions (
   action_id TEXT PRIMARY KEY,
-  match_id TEXT NOT NULL REFERENCES pvp_matches(id) ON DELETE CASCADE,
+  match_id TEXT NOT NULL,
   player_id TEXT NOT NULL REFERENCES players(telegram_id) ON DELETE CASCADE,
   action_seq INTEGER NOT NULL,
   result_json TEXT NOT NULL,
