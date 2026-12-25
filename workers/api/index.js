@@ -71,6 +71,9 @@ const COMBAT_GEAR = {
   fieldpack:{health:8,agility:2},helmet:{defense:3},chest:{defense:6,health:5},pants:{defense:2,agility:1},
   boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1}
 };
+function combatEquippedArtifact(snapshot) {
+  return (Array.isArray(snapshot.artifacts) ? snapshot.artifacts : []).find(item => item && item.uid === snapshot.equippedArtifact) || null;
+}
 function combatPlayerStats(snapshot) {
   const cls = COMBAT_CLASSES[snapshot.playerClass] || COMBAT_CLASSES.scout;
   const stats = { strength:cls.strength, defense:cls.defense, agility:cls.agility, health:cls.health };
@@ -80,10 +83,12 @@ function combatPlayerStats(snapshot) {
   const levels = snapshot.skills || {};
   const statSkills = {power:["strength",1],combat:["strength",2],mastery:["strength",2],legend:["all",1],guard:["defense",1],fortress:["defense",2],ironBlood:["health",8],survivor:["health",12],agile:["agility",1],reflex:["agility",2],vitality:["health",5]};
   for (const [id,[stat,amount]] of Object.entries(statSkills)) {
-    const level = Math.max(0,Math.min(20,Number(levels[id])||0));
+    const level = Math.max(0,Math.min(5,Number(levels[id])||0));
     if (stat === "all") { stats.strength += amount*level; stats.defense += amount*level; stats.agility += amount*level; }
     else stats[stat] += amount*level;
   }
+  const artifact = combatEquippedArtifact(snapshot);
+  for (const [key,value] of Object.entries(artifact?.bonus || {})) if (Object.prototype.hasOwnProperty.call(stats,key)) stats[key] += Number(value)||0;
   stats.health += (Number(snapshot.shelter?.medbay)||0)*12;
   return stats;
 }
@@ -130,17 +135,19 @@ const SERVER_ENEMY_MOVES = {
   overload:{mult:1.5},fortify:{heal:.07,guard:true},unstable:{mult:1.65}
 };
 function resolveServerCombatAction(snapshot, combat, action, regionId) {
-  const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,flee:0};
+  const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,flee:0,avoid:0};
   if (!Object.prototype.hasOwnProperty.call(costs,action)) return {error:"invalid_combat_action"};
   if (combat.defeated || combat.lost) return {error:"combat_finished"};
   const stats = combatPlayerStats(snapshot), maxHp = combatMaxHealth(snapshot,stats);
   snapshot.health = Math.max(0,Math.min(maxHp,Number(snapshot.health)||0));
   combat.energy = Math.max(0,Math.min(6,Number(combat.energy)||0));
   combat.maxEnergy = 6;
-  if (action === "flee") {
-    snapshot.health = Math.max(1,snapshot.health-incomingCombatDamage(Math.max(3,Math.round(combat.attack*.45)),snapshot));
-    combat.lost = true;
-    return {ok:true,action,combat,snapshot,log:"Отступление от противника: "+combat.name+"."};
+  if (action === "flee" || action === "avoid") {
+    const factor = action === "avoid" ? .3 : .45;
+    const damage = incomingCombatDamage(Math.max(action === "avoid" ? 2 : 3,Math.round(combat.attack*factor)),snapshot);
+    snapshot.health = Math.max(1,snapshot.health-damage);
+    if (action === "avoid") combat.avoided = true; else combat.lost = true;
+    return {ok:true,action,combat,snapshot,notice:(action === "avoid" ? "Встреча с противником успешно избегнута." : "Отступление от противника: "+combat.name+".")+" Потеряно "+damage+" HP."};
   }
   if (combat.energy < costs[action]) return {error:"insufficient_energy",required:costs[action],energy:combat.energy};
   if (action === "heal") {
@@ -166,7 +173,8 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
     const hitChance = Math.max(.6,hitBase-Math.max(0,(Number(combat.agility)||5)-5)*.008);
     if (randomFloat() < hitChance) {
       const heavy = action === "heavy", power = action === "power";
-      let damage = Math.max(2,Math.round(stats.strength*(power?2.1:heavy?2.25:1)*moveBoost*(1+combatSkillBonus(snapshot,"damage")/100)*(combat.enemyGuard?.72:1)+randomFloat()*4));
+      const artifact = combatEquippedArtifact(snapshot), artifactPower = artifact?.passive === "combat" ? 1 + Math.max(0,Number(artifact.passiveValue)||0)/100 : 1;
+      let damage = Math.max(2,Math.round(stats.strength*(power?2.1:heavy?2.25:1)*artifactPower*moveBoost*(1+combatSkillBonus(snapshot,"damage")/100)*(combat.enemyGuard?.72:1)+randomFloat()*4));
       combat.enemyGuard = 0;
       const critical = randomFloat() < Math.min(.6,combatSkillBonus(snapshot,"crit")/100);
       if (critical) damage = Math.round(damage*(1.5+combatSkillBonus(snapshot,"critDamage")/100));
@@ -184,8 +192,10 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
   if (combat.hp<=0) {
     combat.hp=0; combat.defeated=true; effect="win";
     const rarity=SERVER_RARITY_MULT[combat.rarity]||1, difficulty=SERVER_REGION_DIFFICULTY[regionId]||1;
-    const xp=Math.round((18+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"xp")/100));
-    const coins=Math.round((8+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"coins")/100));
+    const artifact = combatEquippedArtifact(snapshot), passive = artifact?.passive, passiveValue = Math.max(0,Number(artifact?.passiveValue)||0);
+    let xp=Math.round((18+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"xp")/100)*(passive === "xp" ? 1+passiveValue/100 : 1));
+    let coins=Math.round((8+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"coins")/100)*(passive === "coins" ? 1+passiveValue/100 : 1));
+    if (passive === "coins" && randomFloat() < Math.min(.9,passiveValue/100)) coins *= 2;
     const pool=SERVER_LOOT[regionId]?.[combat.rarity]||SERVER_LOOT[regionId]?.common||["scrap"];
     const drop=pool[randomInt(pool.length)], qty=["epic","legendary"].includes(combat.rarity)?2:1;
     snapshot.credits=(Number(snapshot.credits)||0)+coins;
@@ -279,7 +289,7 @@ async function handle(request, env) {
     const result = resolveServerCombatAction(snapshot,combat,action,run.region_id);
     if (result.error) return response({ error:result.error, required:result.required, energy:result.energy }, result.error === "invalid_combat_action" ? 400 : 409);
     const nextSeq = currentSeq + 1, now = Math.floor(Date.now()/1000);
-    const status = result.combat.defeated ? "completed" : result.combat.lost ? "abandoned" : "active";
+    const status = result.combat.defeated ? "completed" : result.combat.lost || result.combat.avoided ? "abandoned" : "active";
     const publicResult = { ok:true, action, combat:result.combat, notice:result.notice || "", effect:result.effect || "", reward:result.combat.reward || null, player:{health:snapshot.health,maxHealth:combatMaxHealth(snapshot,combatPlayerStats(snapshot)),xp:snapshot.xp,level:snapshot.level,credits:snapshot.credits,inventory:snapshot.inventory}, status };
     result.combat.lastResult = { ok:true, action, notice:publicResult.notice, effect:publicResult.effect, reward:publicResult.reward, player:publicResult.player, status };
     const saveStatement = env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ? AND EXISTS (SELECT 1 FROM expedition_runs WHERE id = ? AND player_id = ? AND status = 'active' AND action_seq = ?)").bind(JSON.stringify(snapshot),now,playerId,Number(saved.revision),runId,playerId,currentSeq);
@@ -330,6 +340,13 @@ async function handle(request, env) {
     const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
     const row = await env.DB.prepare("SELECT schema_version, revision, updated_at FROM player_saves WHERE player_id = ?").bind(playerId).first();
     return response({ ok: true, playerId, cloudSave: row ? { schemaVersion: row.schema_version, revision: row.revision, updatedAt: row.updated_at } : null });
+  }
+  if (url.pathname === "/api/player/save" && request.method === "GET") {
+    const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
+    const row = await env.DB.prepare("SELECT schema_version, revision, snapshot_json, updated_at FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!row) return response({ error: "save_not_migrated" }, 404);
+    let snapshot; try { snapshot = JSON.parse(row.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    return response({ ok: true, schemaVersion: row.schema_version, revision: Number(row.revision)||0, updatedAt: row.updated_at, snapshot });
   }
   if (url.pathname === "/api/player/migrate" && request.method === "POST") {
     const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
