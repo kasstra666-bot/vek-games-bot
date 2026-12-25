@@ -32,7 +32,7 @@
       }
       const me = await request('/api/player/me', session.token);
       if (!me.snapshot || typeof me.snapshot !== 'object' || Array.isArray(me.snapshot)) throw new Error('server_character_missing');
-      window.VEK_ONLINE = { connected: true, ready: true, player: session.player, cloudSave: me.cloudSave, snapshot: me.snapshot };
+      window.VEK_ONLINE = { connected: true, ready: true, player: session.player, cloudSave: me.cloudSave, snapshot: me.snapshot, request: (path, payload) => request(path, session.token, payload) };
       setStatus('СЕТЬ: СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН', 'online');
       window.dispatchEvent(new CustomEvent('vek-online-ready', { detail: window.VEK_ONLINE }));
     } catch (error) {
