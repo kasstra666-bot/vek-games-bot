@@ -122,7 +122,7 @@ test('simultaneous requests cannot apply the same combat sequence twice',async()
   const responses=await Promise.all([action(f,body),action(f,secondBody)]);
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
   assert.equal(f.run.action_seq,1);
-  assert.equal(f.batchCalls,2);
+  assert.equal(f.batchCalls,1);
   const retry=await action(f,body);
   assert.equal(retry.status,200);
   assert.equal((await retry.json()).replayed,true);
