@@ -961,6 +961,28 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .shared-world-loading{padding:12px;text-align:center;color:#8c9a91;font-size:9px;letter-spacing:1px}
 @media(max-width:520px){.shared-world-grid{grid-template-columns:1fr}.shared-world-heading{align-items:flex-start;flex-direction:column}}
 
+
+.market-banner{padding:16px;margin:10px 0 14px;border:1px solid rgba(154,171,149,.2);border-radius:10px;background:linear-gradient(130deg,rgba(24,35,31,.95),rgba(12,18,20,.96))}
+.market-banner h3{margin:7px 0;color:#d4ddd3;font-size:17px;letter-spacing:1.2px}
+.market-banner p{margin:0;color:#9ca9a0;font-size:11px;line-height:1.55}
+.market-create{display:grid;grid-template-columns:2fr 1fr 1fr;gap:9px;padding:13px;margin-bottom:16px;background:rgba(255,255,255,.025);border:1px solid rgba(140,160,145,.16);border-radius:9px}
+.market-create>div{min-width:0;display:flex;flex-direction:column;gap:5px}
+.market-create label{font-size:8px;letter-spacing:1px;color:#8d9b90}
+.market-create select,.market-create input{width:100%;min-width:0;padding:10px;background:#101719;border:1px solid rgba(140,160,145,.25);border-radius:6px;color:#d5ddd6;font:inherit;font-size:11px}
+.market-create .primary-btn{grid-column:1/-1}
+.market-list-heading{display:flex;justify-content:space-between;align-items:center;margin:16px 0 9px;color:#b9c4ba;font-size:10px;letter-spacing:1px}
+.player-market-listings{display:grid;gap:8px}
+.market-listing{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px;background:rgba(255,255,255,.025);border:1px solid rgba(140,160,145,.14);border-radius:8px}
+.market-listing .item-art{width:44px;height:44px}
+.market-listing-info{min-width:0;display:flex;flex-direction:column;gap:4px}
+.market-listing-info b{font-size:12px;color:#d1d9d1}
+.market-listing-info small{font-size:9px;color:#8f9c93}
+.market-listing-info strong{font-size:10px;color:#c3a879}
+.market-listing-controls{display:flex;align-items:center;gap:6px}
+.market-buy-quantity{width:48px;padding:7px 4px;background:#101719;border:1px solid rgba(140,160,145,.25);border-radius:5px;color:#d5ddd6;text-align:center}
+.market-mine{font-size:8px;color:#8fac91;letter-spacing:.7px}
+@media(max-width:520px){.market-create{grid-template-columns:1fr 1fr}.market-create>div:first-child{grid-column:1/-1}.market-listing{grid-template-columns:42px minmax(0,1fr)}.market-listing-controls{grid-column:2;justify-content:flex-end}.market-listing .item-art{width:38px;height:38px}}
+
 </style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
@@ -1255,7 +1277,19 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 <div class="expedition-log-head"><div><div class="eyebrow">АРХИВ ОПЕРАЦИЙ</div><h2>Журнал вылазок</h2></div><span id="runs">0 вылазок</span></div><div class="card explore-log" id="log">Пока пусто. Твоя первая экспедиция ещё впереди.</div>
 </section>
 <section id="inventory" class="panel"><div class="eyebrow">СНАРЯЖЕНИЕ · СКЛАД ВЫЖИВШЕГО</div><h2>Инвентарь</h2><p class="page-intro">Управляй комплектом, сравнивай характеристики и подбирай снаряжение для следующей вылазки.</p><div class="inventory-hero"><div><span class="eyebrow">АКТИВНЫЙ КОМПЛЕКТ</span><b>Экипировка оперативника</b><small>Шесть основных слотов снаряжения</small></div><span class="inventory-hero-mark">VEK<br>07</span></div><div class="character" id="inventoryAvatar"></div><div class="character-equipment-key" id="inventoryGearKey"></div><div class="inventory-section-title"><div><span class="eyebrow">ЗАЩИТА И СНАРЯЖЕНИЕ</span><h3>Надето на персонажа</h3></div><small>6 слотов</small></div><div id="equipmentSlots" class="gear-slots"></div><div id="gearCompare" class="notice">Сравнение характеристик появится при выборе предмета.</div><div class="inventory-section-title backpack-heading"><div><span class="eyebrow">СОДЕРЖИМОЕ СКЛАДА</span><h3>Рюкзак</h3></div><small>Предметы и материалы</small></div><div class="inventory-toolbar" id="inventoryToolbar"><label class="inventory-search"><span>⌕</span><input id="inventorySearch" type="search" placeholder="Поиск по складу…" oninput="setInventorySearch(this.value)"></label><div class="inventory-filter-row" id="inventoryFilters"><button class="active" data-filter="all" onclick="setInventoryFilter('all')">Всё</button><button data-filter="equipment" onclick="setInventoryFilter('equipment')">Снаряжение</button><button data-filter="consumables" onclick="setInventoryFilter('consumables')">Расходники</button><button data-filter="materials" onclick="setInventoryFilter('materials')">Материалы</button><button data-filter="artifacts" onclick="setInventoryFilter('artifacts')">Артефакты</button></div><div class="inventory-result-line"><span id="inventoryResultCount">0 предметов</span><span>ФИЛЬТРЫ НЕ МЕНЯЮТ СОДЕРЖИМОЕ СОХРАНЕНИЯ</span></div></div><div class="card" id="inventoryList"></div></section>
-<section id="shop" class="panel"><h2>🛒 Торговый терминал</h2><p class="page-intro">Покупай экипировку и расходники или продавай найденные ресурсы. Создание предметов доступно только в мастерской.</p><div class="shop-tabs"><button class="shop-tab active" id="shopBuyTab" onclick="showShopTab('buy')">🛒 Покупка</button><button class="shop-tab" id="shopSellTab" onclick="showShopTab('sell')">💰 Продажа ресурсов</button></div><div id="shopBuyPanel"><div class="shop-banner"><div><span class="eyebrow">VEK // ТОРГОВАЯ СЕТЬ</span><h3>ПОСТАВКИ ЧЁРНОГО РЫНКА</h3><p>Ассортимент обновляется каждый час. Успей забрать нужные вещи до смены поставки.</p></div><div class="shop-banner-icon">🛒</div></div><div class="shop-rotation"><div><small>СЛЕДУЮЩАЯ ПОСТАВКА</small><b id="shopCountdown">--:--</b></div><div><small>ЛИМИТ ПОКУПКИ</small><b>2 шт. каждого товара / час</b></div></div><div class="shop-stock-heading"><h3>📦 ТЕКУЩИЙ АССОРТИМЕНТ</h3><small id="shopStockCount">12 товаров</small></div><div id="shopStock" class="shop-stock"></div><p class="notice" id="shopResult">Выбери товар. Лимит покупок обновится вместе с ассортиментом.</p></div><div id="shopSellPanel" style="display:none"><p class="muted">Выбери найденные ресурсы и продай их торговцу.</p><div class="card" id="resourceSales"></div><p class="notice" id="sellResult">Продажа ресурсов пополняет запас кредитов.</p></div></section>
+<section id="shop" class="panel"><h2>🛒 Торговый терминал</h2><p class="page-intro">Покупай экипировку и расходники или продавай найденные ресурсы. Создание предметов доступно только в мастерской.</p><div class="shop-tabs"><button class="shop-tab active" id="shopBuyTab" onclick="showShopTab('buy')">🛒 Покупка</button><button class="shop-tab" id="shopSellTab" onclick="showShopTab('sell')">💰 Продажа ресурсов</button><button class="shop-tab" id="shopMarketTab" onclick="showShopTab('market')">⇄ Общий рынок</button></div><div id="shopBuyPanel"><div class="shop-banner"><div><span class="eyebrow">VEK // ТОРГОВАЯ СЕТЬ</span><h3>ПОСТАВКИ ЧЁРНОГО РЫНКА</h3><p>Ассортимент обновляется каждый час. Успей забрать нужные вещи до смены поставки.</p></div><div class="shop-banner-icon">🛒</div></div><div class="shop-rotation"><div><small>СЛЕДУЮЩАЯ ПОСТАВКА</small><b id="shopCountdown">--:--</b></div><div><small>ЛИМИТ ПОКУПКИ</small><b>2 шт. каждого товара / час</b></div></div><div class="shop-stock-heading"><h3>📦 ТЕКУЩИЙ АССОРТИМЕНТ</h3><small id="shopStockCount">12 товаров</small></div><div id="shopStock" class="shop-stock"></div><p class="notice" id="shopResult">Выбери товар. Лимит покупок обновится вместе с ассортиментом.</p></div><div id="shopSellPanel" style="display:none"><p class="muted">Выбери найденные ресурсы и продай их торговцу.</p><div class="card" id="resourceSales"></div><p class="notice" id="sellResult">Продажа ресурсов пополняет запас кредитов.</p></div>
+<div id="shopMarketPanel" style="display:none">
+ <div class="market-banner"><span class="eyebrow">VEK // ОБЩИЙ РЫНОК</span><h3>ТОРГОВЛЯ МЕЖДУ ВЫЖИВШИМИ</h3><p>Выставляй предметы на продажу или забирай лоты других оперативников. Выставленные вещи хранятся в рыночном резерве до продажи или отмены.</p></div>
+ <div class="market-create">
+  <div><label for="marketItemId">ПРЕДМЕТ ИЗ ИНВЕНТАРЯ</label><select id="marketItemId"></select></div>
+  <div><label for="marketQuantity">КОЛИЧЕСТВО</label><input id="marketQuantity" type="number" min="1" max="99" value="1"></div>
+  <div><label for="marketUnitPrice">ЦЕНА ЗА ШТУКУ · ₡</label><input id="marketUnitPrice" type="number" min="1" max="100000" value="10"></div>
+  <button class="primary-btn" onclick="createPlayerMarketListing()">ВЫСТАВИТЬ ЛОТ</button>
+ </div>
+ <div class="market-list-heading"><b>АКТИВНЫЕ ПРЕДЛОЖЕНИЯ</b><button class="small-btn" onclick="refreshPlayerMarket()">ОБНОВИТЬ</button></div>
+ <div id="playerMarketListings" class="player-market-listings"></div>
+ <p class="notice" id="marketResult">Рынок синхронизируется с общим миром.</p>
+</div></section>
 <section id="craft" class="panel"><h2>⚒️ Мастерская</h2><p class="page-intro">Используй найденные материалы для создания снаряжения и полезных предметов. Весь крафт доступен только здесь, в мастерской.</p><div class="craft-banner"><div><span class="eyebrow">VEK // ПРОИЗВОДСТВО</span><h3>СОБЕРИ СНАРЯЖЕНИЕ САМ</h3><p>Каждая экспедиция может принести материалы для новых предметов.</p></div><div class="craft-banner-icon">⚒️</div></div><details class="craft-resource-drawer"><summary><span><b>📦 СКЛАД МАТЕРИАЛОВ</b><small>Остатки ресурсов и компонентов</small></span><strong>РАЗВЕРНУТЬ +</strong></summary><div id="craftResources" class="craft-resources"></div></details><div class="craft-workbench-head"><div><span class="eyebrow">ПРОИЗВОДСТВЕННЫЙ РЕЕСТР</span><h3>ЧЕРТЕЖИ И РЕЦЕПТЫ</h3></div><small id="craftRecipeCount">0 ДОСТУПНО</small></div><div class="craft-toolbar"><label class="craft-search"><span>⌕</span><input id="craftSearch" type="search" placeholder="Найти чертёж или материал…" oninput="setCraftSearch(this.value)"></label><div class="craft-filter-row" id="craftFilters"><button class="active" data-filter="all" onclick="setCraftFilter('all')">Все</button><button data-filter="equipment" onclick="setCraftFilter('equipment')">Экипировка</button><button data-filter="utility" onclick="setCraftFilter('utility')">Снаряжение и расходники</button><button data-filter="special" onclick="setCraftFilter('special')">Региональные</button></div></div><div id="craftRecipes" class="craft-recipes"></div><p id="craftResult" class="notice">Материалы можно найти во время экспедиций.</p></section>
 <section id="profile" class="panel"><div class="eyebrow">ЛИЧНОЕ ДЕЛО · VEK-07</div><h2>Персонаж</h2><p class="page-intro">Подготовка выжившего, экипировка и развитие навыков.</p><div class="profile-dossier"><div class="character" id="profileArt"></div><div class="profile-identity"><span class="eyebrow">ОПЕРАТИВНИК</span><h3 id="playerName">Путник</h3><div class="profile-rank">УРОВЕНЬ <b id="profileLevel">1</b></div><p class="muted" id="className">Разведчик</p><div class="profile-status"><i></i> В СТРОЮ</div></div></div><div class="profile-section-head"><div><span class="eyebrow">СПЕЦИАЛИЗАЦИЯ</span><h3>Выбери класс</h3></div><small>4 направления</small></div><p class="muted">Класс определяет стартовые характеристики и стиль игры.</p><div class="class-grid" id="classGrid"><button class="class-card" data-class="scout" onclick="setClass('scout')"><span class="class-art">🛰️</span><b>Разведчик</b><small>18% шанс найти +5 ₡ и 12% шанс дополнительного ресурса, если добыча не выпала.</small></button><button class="class-card" data-class="soldier" onclick="setClass('soldier')"><span class="class-art">🛡️</span><b>Боец</b><small>Получает на 12% меньше урона от атак, опасностей и эффектов.</small></button><button class="class-card" data-class="engineer" onclick="setClass('engineer')"><span class="class-art">⚙️</span><b>Инженер</b><small>25% шанс получить дополнительный металлолом, если другая добыча не выпала.</small></button><button class="class-card" data-class="medic" onclick="setClass('medic')"><span class="class-art">🧬</span><b>Медик</b><small>Лечение расходниками и в бою эффективнее на 20%.</small></button></div><button class="action" id="changeClassButton" style="display:none;width:100%;margin:8px 0" onclick="toggleClassSelection()">Выбрать другой класс</button><div class="profile-section-head"><div><span class="eyebrow">БОЕВЫЕ ПОКАЗАТЕЛИ</span><h3>Характеристики</h3></div><small>Текущие параметры</small></div><div id="profileStats" class="full-stats"></div><div class="small-grid profile-core-stats" style="margin-top:10px"><div class="stat"><small>СИЛА</small><b id="strength">5</b></div><div class="stat"><small>ЗАЩИТА</small><b id="defense">3</b></div><div class="stat"><small>ЛОВКОСТЬ</small><b id="agility">4</b></div></div><p class="class-note" id="classDescription">После выбора класс можно менять один раз в 24 часа.</p><div class="skill-tree"><div class="mission-head"><b>🌳 ДРЕВО ПРОКАЧКИ</b><span class="pill">Навыки персонажа</span></div><div class="skill-points"><span>Свободные очки навыков</span><b id="skillPoints">0</b></div><div id="skillTree" class="skill-grid"></div><p class="class-note">Каждый навык усиливается до 5 уровней. Чем выше редкость, тем дороже улучшение.</p></div></section>
 <section id="guide" class="panel guide-screen"><div class="eyebrow">VEK // ПОЛЕВОЙ РЕГЛАМЕНТ</div><div class="guide-hero"><div class="eyebrow">СПРАВОЧНИК ОПЕРАТИВНИКА 07-A</div><h2>Обучение и справочник</h2><p>Все основные правила VEK GAMES в одном месте. Открывай нужный раздел в любой момент.</p><button class="guide-start" onclick="startTutorial(true)">▶ ПРОЙТИ ОБУЧЕНИЕ СНАЧАЛА</button></div>
@@ -1766,7 +1800,7 @@ function renderSharedWorldState(){
  }
  root.append(grid);
 }
-function refresh(){renderShelter();renderSharedWorldState();document.getElementById('credits').textContent=state.credits;document.getElementById('xp').textContent=state.xp+'/100';document.getElementById('level').textContent=state.level;document.getElementById('profileLevel').textContent=state.level;document.getElementById('health').textContent=state.health+'/'+maxHealth();document.getElementById('xpbar').style.width=state.xp+'%';document.getElementById('progressText').textContent=state.xp+'%';document.getElementById('runs').textContent=state.runs+' вылазок';document.getElementById('log').innerHTML=state.log.length?state.log.map(x=>'• '+x).join('<br>'):'Пока пусто. Твоя первая экспедиция ещё впереди.';renderInventory();renderClass();renderSkillTree();renderCraft();renderShop();renderHomeDashboard();renderStory();save()}
+function refresh(){renderShelter();renderSharedWorldState();if(document.getElementById('shopMarketPanel')?.style.display!=='none')renderPlayerMarket();document.getElementById('credits').textContent=state.credits;document.getElementById('xp').textContent=state.xp+'/100';document.getElementById('level').textContent=state.level;document.getElementById('profileLevel').textContent=state.level;document.getElementById('health').textContent=state.health+'/'+maxHealth();document.getElementById('xpbar').style.width=state.xp+'%';document.getElementById('progressText').textContent=state.xp+'%';document.getElementById('runs').textContent=state.runs+' вылазок';document.getElementById('log').innerHTML=state.log.length?state.log.map(x=>'• '+x).join('<br>'):'Пока пусто. Твоя первая экспедиция ещё впереди.';renderInventory();renderClass();renderSkillTree();renderCraft();renderShop();renderHomeDashboard();renderStory();save()}
 let activeRun=state.activeRun&&typeof state.activeRun==='object'?state.activeRun:null;
 const regionEvents={
 station:[['common','Брошенный рюкзак','Платформа станции «Эхо»','У колонны забыли потёртый рюкзак. Внутри слышен тихий звон.'],['uncommon','Запертый вагон','Старый поезд в тоннеле','Двери вагона заклинило, но внутри видны ящики с припасами.'],['rare','Скрытая диспетчерская','Подземный пост управления','За стеновой панелью обнаружен работающий терминал управления путями.'],['epic','Поезд-призрак','Закрытая ветка метро','На пустой ветке сам собой включился состав. Внутри мерцает голубой свет.'],['legendary','Ядро последнего сигнала','Нулевая платформа','Под платформой найден передатчик, который продолжает посылать сигнал сквозь разрушенный город.']],
@@ -2099,7 +2133,75 @@ function currentShopProducts(){const hour=shopHourKey();return shopProducts.map(
 function shopTimeLeft(){const total=Math.ceil((3600000-(Date.now()%3600000))/1000);return {minutes:String(Math.floor(total/60)).padStart(2,'0'),seconds:String(total%60).padStart(2,'0')}}
 function renderShop(){const stock=document.getElementById('shopStock');if(!stock)return;ensureShopPeriod();const products=currentShopProducts();const count=document.getElementById('shopStockCount');if(count)count.textContent=products.length+' товаров';stock.innerHTML=products.map(p=>{const it=itemInfo[p.id],bought=state.shopPurchases[p.id]||0,left=Math.max(0,SHOP_HOURLY_LIMIT-bought),rarity=rarityInfo[it.rarity]||rarityInfo.common,detail=it.slot?bonusText(it.bonus):it.desc||'Товар торговца',disabled=left===0||state.credits<p.price,action=left===0?'Лимит исчерпан':state.credits<p.price?'Недостаточно кредитов':'Купить за '+p.price+' ₡';return '<article class="shop-product rarity-'+it.rarity+'"><div class="shop-product-art">'+itemArt(it,p.id)+'</div><div class="shop-product-info"><div class="shop-product-top"><span class="rarity '+rarity.cls+'">'+rarity.name+'</span><span class="shop-limit '+(left===0?'empty':'')+'">Осталось: '+left+'/'+SHOP_HOURLY_LIMIT+'</span></div><b>'+it.name+'</b><small>'+detail+'</small><div class="shop-product-bottom"><strong>'+p.price+' ₡</strong><button class="shop-buy-btn" '+(disabled?'disabled':'')+' onclick="buy(\''+p.id+'\')">'+action+'</button></div></div></article>'}).join('');const clock=shopTimeLeft(),timer=document.getElementById('shopCountdown');if(timer)timer.textContent=clock.minutes+':'+clock.seconds}
 function updateShopClock(){const previous=state.shopHour;ensureShopPeriod();if(previous!==state.shopHour)renderShop();else{const clock=shopTimeLeft(),timer=document.getElementById('shopCountdown');if(timer)timer.textContent=clock.minutes+':'+clock.seconds}}
-function showShopTab(tab){const buying=tab==='buy';document.getElementById('shopBuyPanel').style.display=buying?'block':'none';document.getElementById('shopSellPanel').style.display=buying?'none':'block';document.getElementById('shopBuyTab').classList.toggle('active',buying);document.getElementById('shopSellTab').classList.toggle('active',!buying);if(!buying)renderResourceSales()}
+function showShopTab(tab){
+ const buying=tab==='buy',selling=tab==='sell',market=tab==='market';
+ document.getElementById('shopBuyPanel').style.display=buying?'block':'none';
+ document.getElementById('shopSellPanel').style.display=selling?'block':'none';
+ document.getElementById('shopMarketPanel').style.display=market?'block':'none';
+ document.getElementById('shopBuyTab').classList.toggle('active',buying);
+ document.getElementById('shopSellTab').classList.toggle('active',selling);
+ document.getElementById('shopMarketTab').classList.toggle('active',market);
+ if(selling)renderResourceSales();
+ if(market){renderPlayerMarket();refreshPlayerMarket();}
+}
+async function refreshPlayerMarket(){
+ const online=window.VEK_ONLINE,el=document.getElementById('marketResult');
+ if(!online?.ready){if(el)el.textContent='Общий рынок доступен после подключения серверного персонажа в Telegram.';return}
+ try{await online.refreshMarket();renderPlayerMarket();if(el)el.textContent='Список предложений синхронизирован.';}
+ catch(error){if(el)el.textContent='Не удалось загрузить общий рынок: '+error.message;}
+}
+function renderPlayerMarket(){
+ const online=window.VEK_ONLINE,select=document.getElementById('marketItemId'),root=document.getElementById('playerMarketListings');
+ if(!root)return;
+ if(select){
+  const current=select.value,ids=[...new Set([...Object.keys(resourceSellPrices),...Object.keys(itemInfo).filter(id=>itemInfo[id]?.slot)])].filter(id=>(Number(state.inventory?.[id])||0)>0);
+  select.replaceChildren();
+  for(const id of ids){const option=document.createElement('option'),it=itemInfo[id]||{name:id};option.value=id;option.textContent=(it.name||id)+' · '+state.inventory[id]+' шт.';select.append(option);}
+  if(ids.includes(current))select.value=current;
+ }
+ root.replaceChildren();
+ if(!online?.ready){const empty=document.createElement('p');empty.className='notice';empty.textContent='Общий рынок доступен в Telegram Mini App.';root.append(empty);return}
+ const listings=Array.isArray(online.marketListings)?online.marketListings:[];
+ if(!listings.length){const empty=document.createElement('p');empty.className='notice';empty.textContent='Пока нет активных предложений. Выставь первый лот.';root.append(empty);return}
+ for(const listing of listings){
+  const card=document.createElement('article');card.className='market-listing';
+  const art=document.createElement('span');art.className='item-art';const it=itemInfo[listing.itemId]||{name:listing.itemId,icon:'📦'};art.innerHTML=itemArt(it,listing.itemId);
+  const info=document.createElement('div');info.className='market-listing-info';
+  const title=document.createElement('b');title.textContent=it.name||listing.itemId;
+  const meta=document.createElement('small');meta.textContent=listing.quantity+' шт. · '+listing.unitPrice+' ₡ за штуку · '+listing.sellerTag;
+  const total=document.createElement('strong');total.textContent='До '+(listing.quantity*listing.unitPrice)+' ₡';
+  info.append(title,meta,total);card.append(art,info);
+  const controls=document.createElement('div');controls.className='market-listing-controls';
+  if(listing.mine){
+   const mine=document.createElement('small');mine.className='market-mine';mine.textContent='ТВОЙ ЛОТ';
+   const cancel=document.createElement('button');cancel.className='small-btn';cancel.textContent='СНЯТЬ';cancel.addEventListener('click',()=>cancelPlayerMarketListing(listing.id));controls.append(mine,cancel);
+  }else{
+   const qty=document.createElement('input');qty.type='number';qty.min='1';qty.max=String(listing.quantity);qty.value='1';qty.className='market-buy-quantity';qty.setAttribute('aria-label','Количество для покупки');
+   const buy=document.createElement('button');buy.className='equip-btn';buy.textContent='КУПИТЬ';buy.addEventListener('click',()=>buyPlayerMarketListing(listing.id,qty.value));controls.append(qty,buy);
+  }
+  card.append(controls);root.append(card);
+ }
+}
+async function createPlayerMarketListing(){
+ const online=window.VEK_ONLINE,el=document.getElementById('marketResult'),itemId=document.getElementById('marketItemId')?.value,quantity=Number(document.getElementById('marketQuantity')?.value),unitPrice=Number(document.getElementById('marketUnitPrice')?.value);
+ if(!online?.ready||!itemId||!Number.isSafeInteger(quantity)||!Number.isSafeInteger(unitPrice)){if(el)el.textContent='Проверь предмет, количество и цену.';return}
+ try{const result=await online.request('/api/market/listings/create',{itemId,quantity,unitPrice,expectedRevision:online.cloudSave.revision});online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);await online.refreshMarket();renderPlayerMarket();if(el)el.textContent='Лот выставлен. Предмет помещён в рыночный резерв.';}
+ catch(error){if(el)el.textContent='Не удалось выставить лот: '+error.message;}
+}
+async function buyPlayerMarketListing(listingId,quantityValue){
+ const online=window.VEK_ONLINE,el=document.getElementById('marketResult'),quantity=Number(quantityValue);
+ if(!online?.ready||!Number.isSafeInteger(quantity)||quantity<1)return;
+ const actionId='market-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
+ try{const result=await online.request('/api/market/listings/buy',{listingId,quantity,actionId,expectedRevision:online.cloudSave.revision});
+  if(!result.replayed||Number(result.cloudSave?.revision)>=Number(online.cloudSave?.revision)){online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);}
+  await online.refreshMarket();renderPlayerMarket();if(el)el.textContent='Покупка завершена. Предметы и кредиты распределены сервером.';
+ }catch(error){if(el)el.textContent='Покупка не прошла: '+error.message;}
+}
+async function cancelPlayerMarketListing(listingId){
+ const online=window.VEK_ONLINE,el=document.getElementById('marketResult');if(!online?.ready)return;
+ try{const result=await online.request('/api/market/listings/cancel',{listingId,expectedRevision:online.cloudSave.revision});online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);await online.refreshMarket();renderPlayerMarket();if(el)el.textContent='Лот снят. Непроданные предметы возвращены в инвентарь.';}
+ catch(error){if(el)el.textContent='Не удалось снять лот: '+error.message;}
+}
 function renderResourceSales(){const el=document.getElementById('resourceSales');if(!el)return;const ids=Object.keys(resourceSellPrices);el.innerHTML=ids.filter(id=>(state.inventory[id]||0)>0).map(id=>{const it=itemInfo[id]||{name:id,icon:'📦'},qty=state.inventory[id]||0,price=resourceSellPrices[id];return '<div class="item"><span class="item-art">'+itemArt(it,id)+'</span><div class="item-info"><b>'+it.name+'</b><small>В наличии: '+qty+' · Цена: '+price+' ₡ за штуку</small></div><button class="equip-btn" onclick="sellResource(\''+id+'\')">Продать 1</button></div>'}).join('')||'<p class="notice">У тебя пока нет ресурсов для продажи.</p>'}
 async function sellResource(id){
  const price=resourceSellPrices[id],qty=state.inventory[id]||0;if(!price||qty<1)return;const el=document.getElementById('sellResult');
