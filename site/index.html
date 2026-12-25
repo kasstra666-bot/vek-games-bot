@@ -946,6 +946,21 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 
 
 .online-status{margin-left:auto;max-width:180px;padding:7px 9px;border:1px solid #3b5369;border-radius:10px;background:#142438;color:#a8b6cb;font-size:9px;font-weight:850;letter-spacing:.5px;text-align:center}.online-status[data-mode="online"]{border-color:#477c69;color:#9ce4b8;background:#142b25}.online-status[data-mode="pending"]{border-color:#7d7047;color:#f1d58d;background:#2a2519}@media(max-width:420px){.online-status{max-width:130px;font-size:8px;padding:6px 7px}}.online-import-btn:disabled{opacity:.55;cursor:wait}.online-import-btn[hidden]{display:none}@media(max-width:520px){}
+
+.shared-world-state{margin:12px 0 18px;padding:13px;border:1px solid rgba(130,160,150,.18);background:linear-gradient(135deg,rgba(12,24,23,.92),rgba(8,14,16,.96));border-radius:12px;color:#d5ddd8}
+.shared-world-heading{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;font-size:10px;letter-spacing:1.2px;color:#a7b6ad}
+.shared-world-heading small{font-size:9px;color:#718078}
+.shared-world-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.shared-world-region{min-width:0;padding:10px;border:1px solid rgba(130,160,150,.14);background:rgba(255,255,255,.025);border-radius:8px}
+.shared-world-region>b{display:block;font-size:11px;letter-spacing:.5px;margin-bottom:8px}
+.shared-world-stats{display:flex;flex-wrap:wrap;gap:6px;font-size:9px;color:#9eaaa3}
+.shared-world-stats span{padding:4px 6px;background:rgba(255,255,255,.04);border-radius:4px}
+.shared-world-stats .threat-low{color:#91bca0}.shared-world-stats .threat-medium{color:#d2b27a}.shared-world-stats .threat-high{color:#d47d72}
+.shared-world-event{display:block;margin-top:8px;color:#c0c9c3;font-size:10px;line-height:1.45}
+.shared-world-pressure{display:block;margin-top:6px;color:#77877e;font-size:8px;letter-spacing:.7px}
+.shared-world-loading{padding:12px;text-align:center;color:#8c9a91;font-size:9px;letter-spacing:1px}
+@media(max-width:520px){.shared-world-grid{grid-template-columns:1fr}.shared-world-heading{align-items:flex-start;flex-direction:column}}
+
 </style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
@@ -1216,6 +1231,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 <div class="eyebrow">VEK // ГОРОДСКОЙ АТЛАС</div><h2>Карта города</h2>
 <p class="page-intro">Общая схема заброшенного города. Нажми на отмеченный сектор, чтобы открыть его исследования.</p>
 <div class="worldmap-toolbar"><span><i></i> КАРТА ОБНОВЛЕНА</span><b>СЕКТОР 07 · 4 РАЙОНА</b></div>
+<div id="sharedWorldState" class="shared-world-state" aria-live="polite"><div class="shared-world-loading">ОЖИДАНИЕ СВОДКИ ОБЩЕГО МИРА…</div></div>
 <div class="city-map-frame">
 <div class="city-map-topline"><span>VEK CARTOGRAPHY DIVISION</span><b>MAP / 07-A</b></div>
 <div class="city-map">
@@ -1511,7 +1527,7 @@ window.addEventListener('vek-online-ready',event=>{
  applyOnlineSnapshot(snapshot);refresh();renderClass();renderSkillTree();window.VEK_ONLINE?.acceptLocalState(state);if(event.detail?.activeExpedition)resumeServerExpedition(event.detail.activeExpedition);
 });
 function save(){if(window.Telegram?.WebApp?.initData)return;try{const snapshot={...state,chosenRegion:chosen||null,activeRun:activeRun||null,selectedTaskIndex:selectedTaskIndex??null};localStorage.setItem('vek-demo-save',JSON.stringify(snapshot))}catch(e){}}
-let currentPage='home';const pageScroll={home:0,shelter:0,worldmap:0,adventure:0,inventory:0,shop:0,craft:0,profile:0,story:0,guide:0};function show(id){if(!document.getElementById(id))return;pageScroll[currentPage]=window.scrollY;currentPage=id;document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav button').forEach(b=>{const active=b.dataset.page===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const extra=['shop','craft','profile','story','guide'].includes(id),moreTrigger=document.querySelector('.more-nav-trigger');if(moreTrigger)moreTrigger.classList.toggle('active',extra);document.querySelectorAll('#moreNav button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===id));toggleMoreNav(false);const target=Math.max(0,pageScroll[id]||0);requestAnimationFrame(()=>window.scrollTo({top:target,left:0,behavior:'instant'}))}
+let currentPage='home';const pageScroll={home:0,shelter:0,worldmap:0,adventure:0,inventory:0,shop:0,craft:0,profile:0,story:0,guide:0};function show(id){if(!document.getElementById(id))return;pageScroll[currentPage]=window.scrollY;currentPage=id;document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav button').forEach(b=>{const active=b.dataset.page===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const extra=['shop','craft','profile','story','guide'].includes(id),moreTrigger=document.querySelector('.more-nav-trigger');if(moreTrigger)moreTrigger.classList.toggle('active',extra);document.querySelectorAll('#moreNav button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===id));toggleMoreNav(false);if(id==='worldmap')renderSharedWorldState();const target=Math.max(0,pageScroll[id]||0);requestAnimationFrame(()=>window.scrollTo({top:target,left:0,behavior:'instant'}))}
 
 const storyChapters=[
 {region:"station",name:"Метро · Последний сигнал",subtitle:"Глава I · Чужой голос под землёй",intro:"Убежище №07 перехватило сигнал со станции «Эхо». Радиоинженер Лея слышит человеческий голос и просит проверить источник. Командир считает передачу автоматическим маяком.",missions:[["Пассажир без билета","В старом составе лежит пропуск с будущей датой. В списке пассажиров — имя командира убежища.","Исследовать заброшенный поезд.","Пропуск подтверждает: эвакуация началась за три дня до официальной даты катастрофы."],["Свет в пустом тоннеле","После восстановления питания проявляется схема тоннеля, которого нет на довоенных картах. На ней знак VEK.","Восстановить питание платформы.","Журнал показывает: закрытый канал VEK продолжал работать после эвакуации."],["Голос из глубины","Женщина на записи представляется доктором Мирой Восс: «Не позволяйте им перезапустить протокол». Затем звучит голос самого оперативника.","Проследить сигнал из тоннеля.","VEK распознаёт людей и обращается к ним персонально."]],decision:"Кому передать запись? Лея просит сохранить оригинал, командир требует отдать его в архив.",choices:[["shared","Передать командиру","Убежище получит архив, но командир ограничит доступ к находкам."],["hidden","Оставить копию у Леи","Радиоинженер сохранит независимый канал. Командир не узнает всей правды."]]},
@@ -1724,7 +1740,33 @@ function renderHomeDashboard(){
  const activity=(state.log||[]).slice(0,3);
  document.getElementById('homeActivity').innerHTML=activity.length?activity.map(x=>'<div class="home-activity-item">'+String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')+'</div>').join(''):'<div class="home-activity-empty">Записей пока нет. История операций появится после первых вылазок.</div>';
 }
-function refresh(){renderShelter();document.getElementById('credits').textContent=state.credits;document.getElementById('xp').textContent=state.xp+'/100';document.getElementById('level').textContent=state.level;document.getElementById('profileLevel').textContent=state.level;document.getElementById('health').textContent=state.health+'/'+maxHealth();document.getElementById('xpbar').style.width=state.xp+'%';document.getElementById('progressText').textContent=state.xp+'%';document.getElementById('runs').textContent=state.runs+' вылазок';document.getElementById('log').innerHTML=state.log.length?state.log.map(x=>'• '+x).join('<br>'):'Пока пусто. Твоя первая экспедиция ещё впереди.';renderInventory();renderClass();renderSkillTree();renderCraft();renderShop();renderHomeDashboard();renderStory();save()}
+function renderSharedWorldState(){
+ const root=document.getElementById('sharedWorldState');if(!root)return;
+ const world=window.VEK_ONLINE?.worldState,regions=world?.regions;
+ root.replaceChildren();
+ if(!Array.isArray(regions)||!regions.length){
+  const empty=document.createElement('div');empty.className='shared-world-loading';
+  empty.textContent=window.Telegram?.WebApp?.initData?'ОБЩИЙ МИР: ОЖИДАНИЕ СИНХРОНИЗАЦИИ':'ОБЩИЙ МИР ДОСТУПЕН В TELEGRAM MINI APP';root.append(empty);return;
+ }
+ const names={station:'СТАНЦИЯ «ЭХО»',market:'НЕОН-МАРКЕТ',park:'ЗАРОСШИЙ ПАРК',factory:'СТАРАЯ ФАБРИКА'};
+ const head=document.createElement('div');head.className='shared-world-heading';
+ const label=document.createElement('span');label.textContent='ОБЩИЙ МИР · СОСТОЯНИЕ РАЙОНОВ';
+ const cycle=document.createElement('small');cycle.textContent='СВОДКА ОБНОВЛЯЕТСЯ КАЖДЫЕ 6 ЧАСОВ';
+ head.append(label,cycle);root.append(head);
+ const grid=document.createElement('div');grid.className='shared-world-grid';
+ for(const region of regions){
+  const card=document.createElement('article');card.className='shared-world-region';
+  const title=document.createElement('b');title.textContent=names[region.region_id]||region.region_id;
+  const stats=document.createElement('div');stats.className='shared-world-stats';
+  const stability=document.createElement('span');stability.textContent='СТАБИЛЬНОСТЬ '+Math.round(Number(region.stability)||0)+'%';
+  const threat=document.createElement('span');const threatValue=Math.round(Number(region.threat)||0);threat.textContent='УГРОЗА '+threatValue+'%';threat.classList.add(threatValue>=70?'threat-high':threatValue>=45?'threat-medium':'threat-low');
+  const event=document.createElement('small');event.className='shared-world-event';event.textContent=(region.event_title||'Событие не определено')+' — '+(region.event_description||'');
+  const pressure=document.createElement('small');pressure.className='shared-world-pressure';pressure.textContent='ДАВЛЕНИЕ НА РЕСУРСЫ '+Math.round(Number(region.salvage_pressure)||0)+'%';
+  stats.append(stability,threat);card.append(title,stats,event,pressure);grid.append(card);
+ }
+ root.append(grid);
+}
+function refresh(){renderShelter();renderSharedWorldState();document.getElementById('credits').textContent=state.credits;document.getElementById('xp').textContent=state.xp+'/100';document.getElementById('level').textContent=state.level;document.getElementById('profileLevel').textContent=state.level;document.getElementById('health').textContent=state.health+'/'+maxHealth();document.getElementById('xpbar').style.width=state.xp+'%';document.getElementById('progressText').textContent=state.xp+'%';document.getElementById('runs').textContent=state.runs+' вылазок';document.getElementById('log').innerHTML=state.log.length?state.log.map(x=>'• '+x).join('<br>'):'Пока пусто. Твоя первая экспедиция ещё впереди.';renderInventory();renderClass();renderSkillTree();renderCraft();renderShop();renderHomeDashboard();renderStory();save()}
 let activeRun=state.activeRun&&typeof state.activeRun==='object'?state.activeRun:null;
 const regionEvents={
 station:[['common','Брошенный рюкзак','Платформа станции «Эхо»','У колонны забыли потёртый рюкзак. Внутри слышен тихий звон.'],['uncommon','Запертый вагон','Старый поезд в тоннеле','Двери вагона заклинило, но внутри видны ящики с припасами.'],['rare','Скрытая диспетчерская','Подземный пост управления','За стеновой панелью обнаружен работающий терминал управления путями.'],['epic','Поезд-призрак','Закрытая ветка метро','На пустой ветке сам собой включился состав. Внутри мерцает голубой свет.'],['legendary','Ядро последнего сигнала','Нулевая платформа','Под платформой найден передатчик, который продолжает посылать сигнал сквозь разрушенный город.']],
