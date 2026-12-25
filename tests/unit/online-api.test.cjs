@@ -1011,7 +1011,7 @@ test('server hires shelter staff using fixed costs and rejects duplicate contrac
   const hired=await shelterRequest(fixture,'/api/player/staff/hire',{staffId:'engineer',expectedRevision:1,credits:0,cost:{scrap:0,circuit:0}});
   assert.equal(hired.status,200);
   assert.equal(fixture.snapshot.credits,0);
-  assert.equal(fixture.snapshot.inventory.scrap,0);
+  assert.equal(fixture.snapshot.inventory.scrap,undefined);
   assert.equal(fixture.snapshot.inventory.circuit,undefined);
   assert.equal(fixture.snapshot.shelterStaff.engineer,true);
   assert.deepEqual(fixture.snapshot.shelterStaffProgress.engineer,{progress:0,rank:0});
