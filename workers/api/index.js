@@ -387,6 +387,65 @@ async function handle(request, env) {
     if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
     return response({ ok: true, action, slot: targetSlot, snapshot, cloudSave: { schemaVersion: Number(saved.schema_version) || 1, revision: expectedRevision + 1, updatedAt: now } });
   }
+
+  if (url.pathname === "/api/player/heal" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const itemId = typeof body.itemId === "string" ? body.itemId : "";
+    const expectedRevision = body.expectedRevision;
+    const healingItems = { medkit:{heal:35,label:"Аптечка"}, bandage:{heal:20,label:"Полевой бинт"}, herb:{heal:12,label:"Лечебные травы"}, water:{heal:8,label:"Вода"} };
+    if (!Object.prototype.hasOwnProperty.call(healingItems,itemId) || typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_healing_request" }, 400);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" }, 404);
+    if (Number(saved.revision) !== expectedRevision) return response({ error: "cloud_save_conflict", revision: Number(saved.revision) }, 409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
+    if (!Number.isSafeInteger(Number(snapshot.inventory[itemId])) || Number(snapshot.inventory[itemId]) < 1) return response({ error: "healing_item_not_owned" }, 409);
+    const stats = combatPlayerStats(snapshot), maxHealth = combatMaxHealth(snapshot,stats);
+    snapshot.health = Math.max(0,Math.min(maxHealth,Number(snapshot.health)||0));
+    if (snapshot.health >= maxHealth) return response({ error: "health_full" }, 409);
+    const staff = snapshot.shelterStaff && typeof snapshot.shelterStaff === "object" ? snapshot.shelterStaff : {};
+    const progress = snapshot.shelterStaffProgress && typeof snapshot.shelterStaffProgress === "object" ? snapshot.shelterStaffProgress : {};
+    const stories = snapshot.shelterStaffStories && typeof snapshot.shelterStaffStories === "object" ? snapshot.shelterStaffStories : {};
+    const medicRank = Math.max(0,Math.min(3,Math.floor(Number(progress.medic?.rank)||0)));
+    const medicChoice = stories.medic?.choice || null;
+    const classMultiplier = snapshot.playerClass === "medic" ? 1.2 : 1;
+    const staffMultiplier = staff.medic ? 1.15 + medicRank*.05 + (medicChoice === "triage" ? .10 : 0) : 1;
+    const base = Math.round(healingItems[itemId].heal * classMultiplier);
+    const restored = Math.min(Math.round(base * staffMultiplier),maxHealth-snapshot.health);
+    if (restored <= 0) return response({ error: "health_full" }, 409);
+    snapshot.health += restored;
+    const preserved = staff.medic && medicChoice === "fieldkits" && randomFloat() < .10;
+    if (!preserved) {
+      snapshot.inventory[itemId] = Number(snapshot.inventory[itemId]) - 1;
+      if (!snapshot.inventory[itemId]) delete snapshot.inventory[itemId];
+    }
+    const rankMessages = [];
+    if (staff.medic) {
+      const current = progress.medic && typeof progress.medic === "object" ? progress.medic : { progress:0, rank:0 };
+      current.rank = Math.max(0,Math.min(3,Math.floor(Number(current.rank)||0)));
+      current.progress = Math.max(0,Math.floor(Number(current.progress)||0));
+      if (current.rank < 3) {
+        current.progress++;
+        if (current.progress >= 3) {
+          current.progress -= 3; current.rank++;
+          rankMessages.push("Медик повышает квалификацию: ранг " + current.rank + "/3.");
+        }
+      }
+      progress.medic = current;
+      snapshot.shelterStaffProgress = progress;
+    }
+    snapshot.shelterStaff = staff; snapshot.shelterStaffStories = stories;
+    snapshot.log = Array.isArray(snapshot.log) ? snapshot.log : [];
+    for (const message of rankMessages) snapshot.log.unshift(message);
+    snapshot.log.unshift(healingItems[itemId].label + " использованы: +" + restored + " здоровья.");
+    snapshot.log = snapshot.log.slice(0,6);
+    const now = Math.floor(Date.now() / 1000);
+    const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
+    if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
+    return response({ ok:true, itemId, restored, consumed:!preserved, snapshot, cloudSave:{ schemaVersion:Number(saved.schema_version)||1, revision:expectedRevision+1, updatedAt:now } });
+  }
   if (url.pathname === "/api/player/class/select" && request.method === "POST") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
