@@ -937,7 +937,7 @@ async function handle(request, env) {
     if(!saved)return response({error:"save_not_migrated"},409);
     if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
     const active=await env.DB.prepare("SELECT COUNT(*) AS count FROM player_market_listings WHERE seller_id=? AND status='active'").bind(playerId).first();
-    if(Number(active?.count)||0>=10)return response({error:"market_listing_limit"},409);
+    if((Number(active?.count)||0)>=10)return response({error:"market_listing_limit"},409);
     let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
     snapshot.inventory=snapshot.inventory&&typeof snapshot.inventory==="object"&&!Array.isArray(snapshot.inventory)?snapshot.inventory:{};
     const owned=Number(snapshot.inventory[itemId])||0;if(!Number.isSafeInteger(owned)||owned<quantity)return response({error:"market_item_not_owned"},409);
