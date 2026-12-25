@@ -260,3 +260,15 @@ test('PvP matchmaking queue can be inspected and cancelled by its owner',async()
   assert.equal(cancelled.status,200);
   assert.ok(f.calls.some(call=>call.kind==='run'&&call.sql.includes('DELETE FROM pvp_duel_queue WHERE player_id=?')));
 });
+
+
+test('PvP matchmaking skips defeated and corrupt candidate saves',async()=>{
+  for(const snapshot_json of ['{"health":0}','{broken-json']){
+    const f=queueFixture({candidate:{player_id:challenged,rating:1010,first_name:'Сталкер',snapshot_json}});
+    const r=await queueCall(f,'/api/pvp/queue/join',{regionId:'station'});
+    assert.equal(r.status,200);
+    assert.equal((await r.json()).status,'queued');
+    assert.equal(f.calls.some(call=>call.kind==='first'&&call.sql.includes('INSERT OR IGNORE INTO pvp_duels')),false);
+    assert.ok(f.calls.some(call=>call.kind==='run'&&call.sql.includes('DELETE FROM pvp_duel_queue WHERE player_id=?')));
+  }
+});
