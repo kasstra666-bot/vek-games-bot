@@ -20,6 +20,7 @@ function makeEnv({ snapshot = { health: 100, level: 1, shelterStaffProgress: { s
           if (this.sql.includes('SELECT player_id FROM sessions')) {
             return this.values[0] === tokenHash ? { player_id: '424242' } : { player_id: '424242' };
           }
+          if (this.sql.includes('SELECT schema_version, revision, snapshot_json')) return { schema_version: 1, revision: 3, snapshot_json: JSON.stringify(snapshot), updated_at: 123 };
           if (this.sql.includes('SELECT snapshot_json FROM player_saves')) return { snapshot_json: JSON.stringify(snapshot) };
           if (this.sql.includes('SELECT id FROM expedition_runs')) return active;
           return null;
@@ -101,4 +102,33 @@ test('server rejects scout route 7 until scout reaches rank 3', async () => {
   const response = await worker.fetch(request, fixture.env);
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error, 'scout_route_locked');
+});
+
+test('cloud snapshot endpoint returns the authenticated player save and revision', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const snapshot = { health: 73, level: 9, playerClass: 'soldier', inventory: { medkit: 2 } };
+  const fixture = makeEnv({ snapshot });
+  const originalPrepare = fixture.env.DB.prepare.bind(fixture.env.DB);
+  fixture.env.DB.prepare = (sql) => {
+    const statement = originalPrepare(sql);
+    const first = statement.first.bind(statement);
+    statement.first = async () => {
+      if (sql.includes('SELECT player_id FROM sessions')) return { player_id: '424242' };
+      return first();
+    };
+    return statement;
+  };
+  const response = await worker.fetch(new Request('https://api.example/api/player/save', {
+    headers: { authorization: 'Bearer ' + fixture.token }
+  }), fixture.env);
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.revision, 3);
+  assert.deepEqual(payload.snapshot, snapshot);
+});
+
+test('cloud snapshot endpoint rejects unauthenticated reads', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const response = await worker.fetch(new Request('https://api.example/api/player/save'), { DB: {} });
+  assert.equal(response.status, 401);
 });
