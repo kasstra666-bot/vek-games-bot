@@ -1763,7 +1763,7 @@ function renderSocialOverview(data){
 }
 async function loadSocialOverview(){
  const status=document.getElementById('socialStatus');if(!window.Telegram?.WebApp?.initData){const own=document.getElementById('socialOwnCode');if(own)own.textContent='СЕТЬ КОНТАКТОВ ДОСТУПНА В TELEGRAM MINI APP';return;}
- try{const data=await window.VEK_ONLINE.request('/api/social/overview');window.VEK_ONLINE.social=data;renderSocialOverview(data);if(status)status.textContent='СВЯЗЬ С ОБЩИМ МИРОМ УСТАНОВЛЕНА';}
+ try{const data=await window.VEK_ONLINE.request('/api/social/overview');window.VEK_ONLINE.social=data;renderSocialOverview(data);if(status&&!status.textContent)status.textContent='СВЯЗЬ С ОБЩИМ МИРОМ УСТАНОВЛЕНА';}
  catch(error){if(status)status.textContent='НЕ УДАЛОСЬ ЗАГРУЗИТЬ КОНТАКТЫ: '+error.message;}
 }
 async function sendFriendRequest(){
