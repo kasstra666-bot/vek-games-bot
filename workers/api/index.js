@@ -73,13 +73,19 @@ async function handle(request, env) {
     if (!saved) return response({ error: "save_not_migrated" }, 409);
     let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
     if (snapshot.activeRun) return response({ error: "expedition_already_active" }, 409);
+    const active = await env.DB.prepare("SELECT id FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
+    if (active) return response({ error: "expedition_already_active" }, 409);
     const health = Number(snapshot.health), level = Math.max(1, Math.floor(Number(snapshot.level) || 1));
     if (!Number.isFinite(health) || health <= 0) return response({ error: "insufficient_health" }, 409);
     const encounter = region.enemies[randomInt(region.enemies.length)], enemyIndex = region.enemies.indexOf(encounter);
     const willFight = randomInt(10000) < Math.floor(region.danger * 10000);
     const scale = enemyScale(level), now = Math.floor(Date.now() / 1000), runId = crypto.randomUUID();
     const enemy = willFight ? { name: encounter[0], maxHp: Math.round((encounter[1] + region.difficulty * 3) * scale), hp: Math.round((encounter[1] + region.difficulty * 3) * scale), attack: Math.round((encounter[2] + region.difficulty) * scale), agility: encounter[3], skill: encounter[4], rarity: region.rarity[enemyIndex] } : null;
-    await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(enemy), now).run();
+    try {
+      await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(enemy), now).run();
+    } catch {
+      return response({ error: "expedition_already_active" }, 409);
+    }
     return response({ ok: true, runId, regionId, taskIndex, enemy, status: "active", serverAuthoritative: true }, 201);
   }
   if (url.pathname === "/api/player/me" && request.method === "GET") {
