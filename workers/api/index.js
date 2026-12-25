@@ -790,7 +790,8 @@ async function handle(request, env) {
     await env.DB.batch([
       env.DB.prepare("UPDATE pvp_challenges SET status='accepted',updated_at=? WHERE id=? AND target_id=? AND status='pending' AND expires_at>?").bind(now,challengeId,playerId,now),
       env.DB.prepare("INSERT OR IGNORE INTO pvp_matches (id,challenge_id,challenger_id,opponent_id,state_json,turn_player_id,action_seq,status,created_at,updated_at) SELECT ?,?,?,?,?,?,0,'active',?,? WHERE EXISTS (SELECT 1 FROM pvp_challenges WHERE id=? AND status='accepted')").bind(matchId,challengeId,String(challenge.challenger_id),playerId,JSON.stringify(state),String(challenge.challenger_id),now,now,challengeId),
-      env.DB.prepare("INSERT OR IGNORE INTO pvp_ratings (player_id,rating,wins,losses,draws,updated_at) VALUES (?,1000,0,0,0,?),(?,1000,0,0,0,?)").bind(String(challenge.challenger_id),now,playerId,now)
+      env.DB.prepare("INSERT OR IGNORE INTO pvp_ratings (player_id,rating,wins,losses,draws,updated_at) VALUES (?,1000,0,0,0,?),(?,1000,0,0,0,?)").bind(String(challenge.challenger_id),now,playerId,now),
+      env.DB.prepare("INSERT INTO pvp_active_players (player_id,match_id) SELECT challenger_id,id FROM pvp_matches WHERE id=? AND status='active' UNION ALL SELECT opponent_id,id FROM pvp_matches WHERE id=? AND status='active'").bind(matchId,matchId)
     ]);
     const match=await env.DB.prepare("SELECT * FROM pvp_matches WHERE challenge_id=?").bind(challengeId).first();
     return match?response({ok:true,match:pvpPublicMatch(match,playerId)},201):response({error:"challenge_accept_conflict"},409);
@@ -819,7 +820,8 @@ async function handle(request, env) {
       env.DB.prepare("UPDATE pvp_matches SET state_json=?,turn_player_id=?,action_seq=action_seq+1,last_action_id=?,last_result_json=?,status=?,winner_id=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND turn_player_id=?").bind(JSON.stringify(state),turnPlayerId,actionId,JSON.stringify(publicResult),status,winnerId,now,result.finished?now:null,matchId,expectedSeq,playerId),
       env.DB.prepare("INSERT INTO pvp_actions (action_id,match_id,player_id,action_seq,result_json,created_at) SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND action_seq=? AND last_action_id=?)").bind(actionId,matchId,playerId,nextSeq,JSON.stringify(publicResult),now,matchId,nextSeq,actionId),
       env.DB.prepare("UPDATE pvp_ratings SET rating=MAX(100, rating+20),wins=wins+1,updated_at=? WHERE player_id=? AND EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND last_action_id=? AND status='completed' AND winner_id=?)").bind(now,playerId,matchId,actionId,playerId),
-      env.DB.prepare("UPDATE pvp_ratings SET rating=MAX(100, rating-15),losses=losses+1,updated_at=? WHERE player_id=? AND EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND last_action_id=? AND status='completed' AND winner_id=?)").bind(now,opponentId,matchId,actionId,playerId)
+      env.DB.prepare("UPDATE pvp_ratings SET rating=MAX(100, rating-15),losses=losses+1,updated_at=? WHERE player_id=? AND EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND last_action_id=? AND status='completed' AND winner_id=?)").bind(now,opponentId,matchId,actionId,playerId),
+      env.DB.prepare("DELETE FROM pvp_active_players WHERE match_id=? AND EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND last_action_id=? AND status='completed')").bind(matchId,matchId,actionId)
     ]);
     if(Number(writes?.[0]?.meta?.changes||0)!==1)return response({error:"concurrent_action_conflict"},409);
     return response(publicResult);
