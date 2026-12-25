@@ -25,9 +25,12 @@ test('online client no longer exposes a local-save import control', async ({ pag
 
 
 test('Telegram skill upgrades use the server and its cloud revision', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.Telegram = { WebApp: { initData: 'signed-test-init-data', ready() {}, expand() {} } };
-  });
+  // The page loads Telegram's official WebApp script in <head>; stub that script
+  // itself so it cannot overwrite the test identity before online-client.js runs.
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: 'window.Telegram = { WebApp: { initData: "signed-test-init-data", ready() {}, expand() {} } };'
+  }));
   await page.route('**/api/auth/telegram', route => route.fulfill({
     json: { token: 'test-token', expiresAt: Math.floor(Date.now() / 1000) + 3600, player: { id: '424242' } }
   }));
