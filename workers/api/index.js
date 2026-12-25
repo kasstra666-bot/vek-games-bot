@@ -116,6 +116,52 @@ const REGION_ENCOUNTERS = {
   park: { difficulty: 3, enemies: [["Одичавший мутант",62,12,7,"mutant_slam"],["Заражённый охотник",58,13,10,"toxic"],["Панцирный зверь",72,14,5,"armored_rush"]], rarity:["rare","rare","epic"], danger:.46 },
   factory: { difficulty: 4, enemies: [["Заводской ликвидатор",75,15,9,"overload"],["Тяжёлый охранный робот",90,17,5,"fortify"],["Экспериментальный мутант",82,16,11,"unstable"]], rarity:["rare","epic","epic"], danger:.52 }
 };
+
+const WORLD_REGION_DEFAULTS={
+ station:{stability:72,threat:28,salvage:20},
+ market:{stability:52,threat:48,salvage:45},
+ park:{stability:38,threat:62,salvage:65},
+ factory:{stability:24,threat:76,salvage:80}
+};
+const WORLD_REGION_EVENTS={
+ station:[
+  {id:"signal_echo",title:"Эхо на частоте",description:"Под платформами повторяется сигнал неизвестного передатчика. Маршруты нестабильны, но в тоннелях появились новые следы припасов.",dangerDelta:.02,lootBonus:.06},
+  {id:"transit_corridor",title:"Тихий коридор",description:"Старый диспетчерский контур открыл короткий безопасный проход. Угроза в секторе временно снизилась.",dangerDelta:-.04,lootBonus:.08}
+ ],
+ market:[
+  {id:"raider_meet",title:"Сходка рейдеров",description:"На торговых рядах собираются вооружённые группы. Охрана ослабла, но в тайниках осталось больше добычи.",dangerDelta:.06,lootBonus:.10},
+  {id:"black_exchange",title:"Чёрный обмен",description:"Ночной рынок принимает редкие детали и батареи. Контрабандисты оставили несколько незапертых складов.",dangerDelta:-.02,lootBonus:.12}
+ ],
+ park:[
+  {id:"spore_bloom",title:"Споровое цветение",description:"Новая волна спор накрыла зелёную зону. Видимость падает, а мутировавшие растения вытесняют прежние стаи.",dangerDelta:.08,lootBonus:.12},
+  {id:"mutant_migration",title:"Миграция мутантов",description:"Крупные существа покидают центральную площадь. На их прежних лежбищах можно найти редкие биоматериалы.",dangerDelta:.05,lootBonus:.09}
+ ],
+ factory:[
+  {id:"reactor_leak",title:"Утечка реактора",description:"В промышленном секторе растёт радиационный фон. Автоматика пробуждается, но аварийные склады доступны.",dangerDelta:.10,lootBonus:.15},
+  {id:"vek_patrol",title:"Патруль VEK",description:"Старая система безопасности развернула патрули. Добыча ценнее обычного, но каждый проход опасен.",dangerDelta:.07,lootBonus:.13}
+ ]
+};
+function worldRegionForCycle(regionId,now){
+ const base=WORLD_REGION_DEFAULTS[regionId],events=WORLD_REGION_EVENTS[regionId],cycle=Math.floor(now/21600),index=Object.keys(WORLD_REGION_DEFAULTS).indexOf(regionId),event=events[(cycle+index)%events.length];
+ return {region_id:regionId,stability:base.stability,threat:base.threat,salvage_pressure:base.salvage,event_cycle:cycle,event_id:event.id,event_title:event.title,event_description:event.description,event_danger_delta:event.dangerDelta,event_loot_bonus:event.lootBonus,event_started_at:cycle*21600,event_expires_at:(cycle+1)*21600,revision:1,updated_at:now};
+}
+async function getWorldRegion(env,regionId,now){
+ const row=await env.DB.prepare("SELECT region_id,stability,threat,salvage_pressure,event_cycle,event_id,event_title,event_description,event_danger_delta,event_loot_bonus,event_started_at,event_expires_at,revision,updated_at FROM world_regions WHERE region_id=?").bind(regionId).first();
+ return row||worldRegionForCycle(regionId,now);
+}
+async function ensureWorldState(env,now){
+ const ids=Object.keys(WORLD_REGION_DEFAULTS);
+ for(const id of ids){
+  const initial=worldRegionForCycle(id,now),base=WORLD_REGION_DEFAULTS[id];
+  await env.DB.prepare("INSERT OR IGNORE INTO world_regions (region_id,stability,threat,salvage_pressure,event_cycle,event_id,event_title,event_description,event_danger_delta,event_loot_bonus,event_started_at,event_expires_at,revision,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)")
+   .bind(id,base.stability,base.threat,base.salvage,-1,"","","",0,0,0,0,now).run();
+  await env.DB.prepare("UPDATE world_regions SET event_cycle=?,event_id=?,event_title=?,event_description=?,event_danger_delta=?,event_loot_bonus=?,event_started_at=?,event_expires_at=?,revision=revision+1,updated_at=? WHERE region_id=? AND event_cycle<>?")
+   .bind(initial.event_cycle,initial.event_id,initial.event_title,initial.event_description,initial.event_danger_delta,initial.event_loot_bonus,initial.event_started_at,initial.event_expires_at,now,id,initial.event_cycle).run();
+ }
+ const result=await env.DB.prepare("SELECT region_id,stability,threat,salvage_pressure,event_cycle,event_id,event_title,event_description,event_danger_delta,event_loot_bonus,event_started_at,event_expires_at,revision,updated_at FROM world_regions ORDER BY CASE region_id WHEN 'station' THEN 1 WHEN 'market' THEN 2 WHEN 'park' THEN 3 WHEN 'factory' THEN 4 ELSE 5 END").all();
+ return result.results||[];
+}
+
 function randomInt(max) { const bytes = new Uint32Array(1); crypto.getRandomValues(bytes); return bytes[0] % max; }
 function enemyScale(level) { return Math.min(2, 1 + Math.min(30, level - 1) * .02 + Math.max(0, level - 31) * .005); }
 
@@ -559,6 +605,8 @@ function resolveServerEvent(snapshot,run,choiceId){
  let damage=Math.round(region.risk*(rarity==='legendary'?.75:rarity==='epic'?.5:rarity==='rare'?.35:.2));
  damage=Math.round(damage*(1-(Number(shelter.radio)||0)*.08));
  if(safe){damage=Math.floor(damage*.35);coins=Math.round(coins*.85);xp=Math.round(xp*1.05);}else{coins=Math.round(coins*1.12);damage=Math.round(damage*1.25);}
+ const worldBonus=Math.max(-.08,Math.min(.16,(Number(run.world?.event_loot_bonus)||0)+(50-(Number(run.world?.salvage_pressure)||50))/1000));
+ coins=Math.max(1,Math.round(coins*(1+worldBonus)));xp=Math.max(1,Math.round(xp*(1+worldBonus*.5)));
  const guaranteedQty=Math.max(1,guaranteed[1]+({common:0,uncommon:0,rare:1,epic:1,legendary:2}[rarity]||0));
  inventory[guaranteed[0]]=(Number(inventory[guaranteed[0]])||0)+guaranteedQty;
  let drop=null;
@@ -594,6 +642,12 @@ async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
   if (url.pathname === "/api/health" && request.method === "GET") return response({ ok: true, service: "vek-games-online", apiVersion: 1 });
+  if(url.pathname==="/api/world/state"&&request.method==="GET"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    const now=Math.floor(Date.now()/1000),regions=await ensureWorldState(env,now);
+    return response({ok:true,cycleSeconds:21600,regions,updatedAt:now});
+  }
+
   if (url.pathname === "/api/auth/telegram" && request.method === "POST") {
     if (!env.DB || !env.BOT_TOKEN) return response({ error: "server_not_configured" }, 503);
     let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
@@ -664,12 +718,17 @@ async function handle(request, env) {
     if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
     let snapshot,event;try{snapshot=JSON.parse(saved.snapshot_json);event=JSON.parse(run.event_json||"null");}catch{return response({error:"event_state_corrupt"},409);}
     if(!event)return response({error:"no_event_encounter"},409);
-    const outcome=resolveServerEvent(snapshot,{...run,event},choiceId);if(outcome.error)return response({error:outcome.error},400);
-    const now=Math.floor(Date.now()/1000),nextSeq=expectedSeq+1,publicResult={ok:true,status:"completed",choice:choiceId,event:{rarity:event.rarity,title:event.title},outcome,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}};
+    const now=Math.floor(Date.now()/1000),world=await getWorldRegion(env,run.region_id,now);
+    const outcome=resolveServerEvent(snapshot,{...run,event,world},choiceId);if(outcome.error)return response({error:outcome.error},400);
+    const nextSeq=expectedSeq+1,publicResult={ok:true,status:"completed",choice:choiceId,event:{rarity:event.rarity,title:event.title},outcome,snapshot,worldContribution:{regionId:run.region_id,stability:["careful","bypass","scan","stabilize"].includes(choiceId)?2:-1,threat:["careful","bypass","scan","stabilize"].includes(choiceId)?-2:2},cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}};
     const eventState={...event,lastResult:{...publicResult,snapshot:undefined}};
     const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM expedition_runs WHERE id=? AND player_id=? AND status='active' AND action_seq=?)").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,runId,playerId,expectedSeq);
     const runStmt=env.DB.prepare("UPDATE expedition_runs SET event_json=?,action_seq=action_seq+1,last_action_id=?,status='completed',finished_at=? WHERE id=? AND player_id=? AND status='active' AND action_seq=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)").bind(JSON.stringify(eventState),actionId,now,runId,playerId,expectedSeq,playerId,expectedRevision+1);
-    const writes=await env.DB.batch([saveStmt,runStmt]);if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)return response({error:"concurrent_action_conflict"},409);
+    const safeChoice=["careful","bypass","scan","stabilize"].includes(choiceId),stabilityDelta=safeChoice?2:-1,threatDelta=safeChoice?-2:2,salvageDelta=safeChoice?-1:2;
+    const base=WORLD_REGION_DEFAULTS[run.region_id],worldStmt=env.DB.prepare("INSERT INTO world_regions (region_id,stability,threat,salvage_pressure,event_cycle,event_id,event_title,event_description,event_danger_delta,event_loot_bonus,event_started_at,event_expires_at,revision,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?) ON CONFLICT(region_id) DO UPDATE SET stability=MAX(0,MIN(100,world_regions.stability+?)),threat=MAX(0,MIN(100,world_regions.threat+?)),salvage_pressure=MAX(0,MIN(100,world_regions.salvage_pressure+?)),revision=world_regions.revision+1,updated_at=excluded.updated_at")
+      .bind(run.region_id,Math.max(0,Math.min(100,base.stability+stabilityDelta)),Math.max(0,Math.min(100,base.threat+threatDelta)),Math.max(0,Math.min(100,base.salvage+salvageDelta)),world.event_cycle,world.event_id,world.event_title,world.event_description,world.event_danger_delta,world.event_loot_bonus,world.event_started_at,world.event_expires_at,now,stabilityDelta,threatDelta,salvageDelta);
+    const historyStmt=env.DB.prepare("INSERT INTO world_region_history (region_id,player_id,run_id,choice_id,stability_delta,threat_delta,salvage_delta,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(run.region_id,playerId,runId,choiceId,stabilityDelta,threatDelta,salvageDelta,now);
+    const writes=await env.DB.batch([saveStmt,runStmt,worldStmt,historyStmt]);if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1||Number(writes?.[2]?.meta?.changes||0)!==1||Number(writes?.[3]?.meta?.changes||0)!==1)return response({error:"concurrent_action_conflict"},409);
     return response(publicResult);
   }
 
@@ -707,7 +766,9 @@ async function handle(request, env) {
       const boss=SERVER_BOSSES[regionId],hp=Math.round((boss.hp+region.difficulty*10)*scale),attack=Math.round((boss.attack+region.difficulty)*scale);
       enemy={name:boss.name,maxHp:hp,hp,attack,baseAttack:attack,agility:5,skill:boss.moves[0],rarity:"divine",boss:true,bossRegion:regionId,phase:1,statusResistances:boss.resistances};
     }else{
-      const enemyIndex=randomInt(region.enemies.length),encounter=region.enemies[enemyIndex],willFight=randomInt(10000)<Math.floor(region.danger*10000);
+      const enemyIndex=randomInt(region.enemies.length),encounter=region.enemies[enemyIndex],world=await getWorldRegion(env,regionId,now);
+      const danger=Math.max(.05,Math.min(.85,region.danger+(Number(world.threat)-50)/1000+(Number(world.event_danger_delta)||0)));
+      const willFight=randomInt(10000)<Math.floor(danger*10000);
       event=willFight?null:rollServerEvent(regionId);
       if(willFight){const hp=Math.round((encounter[1]+region.difficulty*3)*scale),attack=Math.round((encounter[2]+region.difficulty)*scale);enemy={name:encounter[0],maxHp:hp,hp,attack,agility:encounter[3],skill:encounter[4],rarity:region.rarity[enemyIndex]};}
     }
