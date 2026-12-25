@@ -118,7 +118,8 @@ test('winning against an ordinary enemy grants server rewards exactly once',asyn
 test('simultaneous requests cannot apply the same combat sequence twice',async()=>{
   const f=combatFixture();
   const body={runId:f.run.id,actionId:'action-race-01',expectedSeq:0,action:'surge'};
-  const responses=await Promise.all([action(f,body),action(f,body)]);
+  const secondBody={...body,actionId:'action-race-02'};
+  const responses=await Promise.all([action(f,body),action(f,secondBody)]);
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
   assert.equal(f.run.action_seq,1);
   assert.equal(f.batchCalls,2);
