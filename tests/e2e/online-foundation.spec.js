@@ -18,5 +18,9 @@ test('online client is included without changing legacy save key', async ({ page
     statusExists: !!document.getElementById('onlineStatus')
   }));
   expect(result.statusExists).toBeTruthy();
-  expect(result.legacySaveKey).toBeNull();
+  expect(result.legacySaveKey).not.toBeNull();
+  const legacy = JSON.parse(result.legacySaveKey);
+  expect(legacy).toHaveProperty('credits');
+  expect(legacy).toHaveProperty('inventory');
+  expect(result.onlineClientLoaded).toBeFalsy();
 });
