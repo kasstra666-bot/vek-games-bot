@@ -46,7 +46,7 @@
       return result.snapshot;
     },
     async startExpedition(regionId,taskIndex) {
-      if(!this.combatReady||!this.matchesBaseline(window.VEK_GAME_STATE?.()||{})) throw new Error('cloud_profile_changed');
+      if(!this.combatReady) throw new Error('server_combat_not_ready');
       const result=await request('/api/expeditions/start',session.token,{regionId,taskIndex});
       activeExpedition={runId:result.runId,regionId:result.regionId,taskIndex:result.taskIndex,enemy:result.enemy,combat:null,actionSeq:0};
       this.activeExpedition=activeExpedition;
