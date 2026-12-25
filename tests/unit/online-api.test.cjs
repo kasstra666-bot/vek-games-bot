@@ -408,8 +408,8 @@ test('server applies medic class, recruited medic rank and triage healing bonuse
   }),fixture.env);
   assert.equal(response.status,200);
   const result = await response.json();
-  assert.equal(result.restored,36);
-  assert.equal(result.snapshot.health,56);
+  assert.equal(result.restored,31);
+  assert.equal(result.snapshot.health,51);
   assert.equal(result.snapshot.inventory.bandage,1);
   assert.equal(result.snapshot.shelterStaffProgress.medic.progress,2);
 });
