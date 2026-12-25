@@ -1856,7 +1856,7 @@ async function startMission(index){
  if(!online?.ready||!online.connected||!online.combatReady){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Облачный профиль ещё синхронизируется или серверный бой недоступен. Экспедиция не запущена.';area.appendChild(note)}return}
  if(!online.matchesBaseline(state)){online.disableCombat();online.setStatus('СЕТЬ: ТРЕБУЕТСЯ СИНХРОНИЗАЦИЯ','warning');if(area){const note=document.createElement('p');note.className='notice';note.textContent='Профиль изменился после последней облачной операции. Обнови игру перед следующей серверной экспедицией.';area.appendChild(note)}return}
  if(!r||!Number.isInteger(index)||index<0||index>=r.tasks.length||activeRun)return;
- if(state.health<=0){startMissionLocal(index);return}
+ if(state.health<=0){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Недостаточно здоровья для экспедиции. Восстанови здоровье серверным лечением и попробуй снова.';area.appendChild(note)}return}
  const chapter=state.story&&state.story.chapter>=1&&state.story.chapter<=4?storyChapters[state.story.chapter-1]:null;
  const storyBoss=!!(chapter&&state.story.step===3&&chapter.region===regionId&&index===(chapter.taskIndices?chapter.taskIndices[2]:2));
  if(storyBoss||getEquippedArtifact()){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Сюжетные боссы и активные способности артефактов пока не подключены к серверному бою. Эта встреча временно недоступна в облачном режиме.';area.appendChild(note)}return}
