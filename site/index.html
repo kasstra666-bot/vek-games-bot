@@ -2490,8 +2490,20 @@ function showShopTab(tab){
 async function refreshPlayerMarket(){
  const online=window.VEK_ONLINE,el=document.getElementById('marketResult');
  if(!online?.ready){if(el)el.textContent='Общий рынок доступен после подключения серверного персонажа в Telegram.';return}
- try{const snapshot=await online.refreshCloudSnapshot();applyOnlineSnapshot(snapshot);await online.refreshMarket();renderPlayerMarket();if(el)el.textContent='Список предложений и облачный баланс синхронизированы.';}
- catch(error){if(el)el.textContent='Не удалось загрузить общий рынок: '+error.message;}
+ try{
+  // A slow initial market refresh must never overwrite a newer cloud mutation
+  // (for example, a listing create/cancel that completed while this request was in flight).
+  const knownRevision=Number(online.cloudSave?.revision)||0;
+  const saved=await online.request('/api/player/save');
+  const fetchedRevision=Number(saved.revision)||0;
+  if(fetchedRevision>=knownRevision&&saved.snapshot&&typeof saved.snapshot==='object'){
+   online.snapshot=saved.snapshot;
+   online.cloudSave={schemaVersion:saved.schemaVersion,revision:fetchedRevision,updatedAt:saved.updatedAt};
+   applyOnlineSnapshot(saved.snapshot);
+  }
+  await online.refreshMarket();renderPlayerMarket();
+  if(el)el.textContent='Список предложений и облачный баланс синхронизированы.';
+ }catch(error){if(el)el.textContent='Не удалось загрузить общий рынок: '+error.message;}
 }
 function renderPlayerMarket(){
  const online=window.VEK_ONLINE,select=document.getElementById('marketItemId'),root=document.getElementById('playerMarketListings');
