@@ -112,6 +112,7 @@ test('PvP completion awards Elo once and stores the rating in the replay receipt
     assert.equal(result.rating.you.after,1016);
     assert.equal(result.rating.opponent.after,984);
     assert.equal(batchSql.length,7);
+    assert.equal((batchSql[4].sql.match(/\\?/g)||[]).length,batchSql[4].values.length,"PvP result INSERT placeholder count must match its bindings");
     assert.match(batchSql[0].sql,/last_action_id/);
     assert.match(batchSql[3].sql,/EXISTS/);
     assert.equal(JSON.parse(batchSql[3].values[4]).rating.you.after,1016);
