@@ -1805,7 +1805,7 @@ function renderPvpOverview(data){
  if(rating)rating.textContent='РЕЙТИНГ '+(data?.profile?.rating||1000)+' · ПОБЕДЫ '+(data?.profile?.wins||0)+' · ПОРАЖЕНИЯ '+(data?.profile?.losses||0);
  const queueStatus=document.getElementById('pvpQueueStatus'),queueJoin=document.getElementById('pvpQueueJoin'),queueCancel=document.getElementById('pvpQueueCancel');
  const queued=!!data?.queue;
- if(queueStatus)queueStatus.textContent=queued?'ПОИСК СОПЕРНИКА · ПОЗИЦИЯ '+(data.queue.position||1)+' · РЕЙТИНГ '+data.queue.rating:'ПОИСК НЕ ЗАПУЩЕН';
+ if(queueStatus)queueStatus.textContent=queued?'ПОИСК СОПЕРНИКА · В ОЧЕРЕДИ '+(data.queue.count||1)+' · РЕЙТИНГ '+data.queue.rating:'ПОИСК НЕ ЗАПУЩЕН';
  if(queueJoin)queueJoin.style.display=queued?'none':'';
  if(queueCancel)queueCancel.style.display=queued?'':'none';
  if(challenges){
@@ -1864,7 +1864,7 @@ async function loadPvpOverview(){
   if(data.queue){
    const search=await window.VEK_ONLINE.request('/api/pvp/queue/join',{});
    if(search.status==='matched')data=await window.VEK_ONLINE.request('/api/pvp/overview');
-   else data.queue={...data.queue,position:search.position||data.queue.position,rating:search.rating||data.queue.rating};
+   else data.queue={...data.queue,count:search.count||data.queue.count,rating:search.rating||data.queue.rating};
   }
   window.VEK_ONLINE.pvp=data;renderPvpOverview(data);
   const shouldRefresh=!!data.activeMatch||!!data.challenges?.length||!!data.queue;
