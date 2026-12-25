@@ -1798,7 +1798,7 @@ function renderSocialOverview(data){
 let socialSyncBusy=false,lastSocialSyncAt=0,lastSocialOverviewAt=0;
 async function loadSocialOverview(){
  lastSocialSyncAt=Date.now();lastSocialOverviewAt=lastSocialSyncAt;
- const status=document.getElementById('socialStatus');if(!window.Telegram?.WebApp?.initData){const own=document.getElementById('socialOwnCode');if(own)own.textContent='СЕТЬ КОНТАКТОВ ДОСТУПНА В TELEGRAM MINI APP';return;}
+ const status=document.getElementById('socialStatus');if(!window.VEK_ONLINE?.ready){const own=document.getElementById('socialOwnCode');if(own)own.textContent='СЕТЬ КОНТАКТОВ ОЖИДАЕТ АВТОРИЗАЦИИ';return;}
  try{const data=await window.VEK_ONLINE.request('/api/social/overview');window.VEK_ONLINE.social=data;renderSocialOverview(data);await loadPvpDuels();await loadSocialSquad();if(status&&!status.textContent)status.textContent='СВЯЗЬ С ОБЩИМ МИРОМ УСТАНОВЛЕНА';}
  catch(error){if(status)status.textContent='НЕ УДАЛОСЬ ЗАГРУЗИТЬ КОНТАКТЫ: '+error.message;}
 }
