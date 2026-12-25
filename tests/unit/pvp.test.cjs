@@ -247,3 +247,39 @@ test('PvP matchmaking cancellation removes only the authenticated player queue e
   assert.ok(deletion);
   assert.deepEqual(deletion.values,[playerId]);
 });
+
+test('PvP matchmaking recovers a match created by a concurrent queue request',async()=>{
+  const now=Math.floor(Date.now()/1000),token='queue-race-token';
+  const snapshot={playerClass:'scout',health:100,skills:{},equipment:{},artifacts:[],shelter:{}};
+  const combatant=(id,name)=>({id,name,playerClass:'scout',stats:{strength:10,defense:8,agility:6},maxHp:100,hp:100,reduction:0,guard:false});
+  const raceMatch={id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',status:'active',action_seq:0,
+    turn_player_id:playerId,winner_id:null,
+    state_json:JSON.stringify({players:{[playerId]:combatant(playerId,'Путник'),'989898':combatant('989898','Смотритель')},round:0,log:[]})};
+  const calls=[];
+  const DB={
+    prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+      async first(){
+        calls.push({kind:'first',sql,values:this.values});
+        if(sql.includes('SELECT player_id FROM sessions'))return {player_id:playerId};
+        if(sql.includes("SELECT id FROM pvp_matches WHERE status='active'"))return null;
+        if(sql.includes('SELECT rating FROM pvp_ratings'))return {rating:1000};
+        if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot)};
+        if(sql.includes('SELECT joined_at FROM pvp_matchmaking_queue'))return {joined_at:now-30};
+        if(sql.includes('SELECT q.player_id,q.rating'))return {player_id:'989898',rating:1000,first_name:'Смотритель',snapshot_json:JSON.stringify(snapshot)};
+        if(sql.includes("SELECT * FROM pvp_matches WHERE id=? AND status='active'"))return null;
+        if(sql.includes('SELECT * FROM pvp_matches WHERE status=\'active\' AND (challenger_id=? OR opponent_id=?)'))return raceMatch;
+        return null;
+      },
+      async run(){return {meta:{changes:1}};}
+    };},
+    async batch(){return [];}
+  };
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/queue/join',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),{DB});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.status,'matched');
+  assert.equal(result.match.id,raceMatch.id);
+  assert.equal(result.replayed,true);
+  assert.ok(calls.some(x=>x.sql.includes('ORDER BY updated_at DESC LIMIT 1')));
+});
