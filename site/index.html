@@ -1481,7 +1481,7 @@ function resumeServerExpedition(expedition){
  const artBase={station:0,market:4,park:8,factory:12}[regionId]||0,artIndex=artBase+Math.max(0,(names[regionId]||[]).indexOf(enemy.name));
  chosen=regionId;selectedTaskIndex=index;
  const savedCombat=expedition.combat||null;
- activeRun={task:r.tasks[index],variant:index%3,event:rollEvent(regionId),serverRunId:expedition.runId,serverAuthoritative:true,combat:{
+ activeRun={regionId,task:r.tasks[index],variant:index%3,event:rollEvent(regionId),serverRunId:expedition.runId,serverAuthoritative:true,combat:{
   ...enemy,...(savedCombat||{}),name:enemy.name,artIndex,enemySkill:savedCombat?.skill||enemy.skill,
   pending:!savedCombat,serverAuthoritative:true,actionSeq:Number(expedition.actionSeq)||0,
   defeated:!!savedCombat?.defeated,lost:!!savedCombat?.lost
@@ -1833,7 +1833,7 @@ async function combatAction(action){
  refresh();renderRegionMissions();
 }
 
-function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;const bossWon=!!activeRun.combat.boss,serverRun=!!activeRun.serverAuthoritative,completedRegion=chosen;activeRun.combat=null;if(serverRun){activeRun=null;selectedTaskIndex=null;state.selectedTaskIndex=null;chosen=completedRegion;refresh();show('adventure');renderRegionMissions();return}if(bossWon){advanceStory(chosen,selectedTaskIndex);activeRun=null;refresh()}renderRegionMissions()}
+function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;const bossWon=!!activeRun.combat.boss,serverRun=!!activeRun.serverAuthoritative,completedRegion=activeRun.regionId||chosen||state.chosenRegion||'station';activeRun.combat=null;if(serverRun){activeRun=null;selectedTaskIndex=null;state.selectedTaskIndex=null;chosen=regions[completedRegion]?completedRegion:'station';state.chosenRegion=chosen;refresh();show('adventure');renderRegionMissions();return}if(bossWon){advanceStory(chosen,selectedTaskIndex);activeRun=null;refresh()}renderRegionMissions()}
 function continueAfterAvoid(){if(!activeRun?.combat?.avoided)return;activeRun.combat=null;renderRegionMissions()}
 let selectedTaskIndex=Number.isInteger(state.selectedTaskIndex)?state.selectedTaskIndex:null;
 function openRegionFromMap(id){if(!regions[id])return;show('adventure');chooseRegion(id,'map')}
@@ -1871,7 +1871,7 @@ async function startMission(index){
   const artBase={station:0,market:4,park:8,factory:12}[regionId]||0;
   const artIndex=artBase+Math.max(0,(names[regionId]||[]).indexOf(expedition.enemy.name));
   selectedTaskIndex=index;
-  activeRun={task:r.tasks[index],variant:index%3,event:rollEvent(regionId),serverRunId:expedition.runId,serverAuthoritative:true,combat:{
+  activeRun={regionId,task:r.tasks[index],variant:index%3,event:rollEvent(regionId),serverRunId:expedition.runId,serverAuthoritative:true,combat:{
    name:expedition.enemy.name,hp:expedition.enemy.hp,maxHp:expedition.enemy.maxHp,attack:expedition.enemy.attack,agility:expedition.enemy.agility,
    enemySkill:expedition.enemy.skill,rarity:expedition.enemy.rarity,artIndex,energy:2,maxEnergy:6,turns:0,pending:true,defending:false,
    defeated:false,lost:false,avoided:false,serverAuthoritative:true,actionSeq:0
