@@ -1472,6 +1472,7 @@ function applyOnlineSnapshot(snapshot){
  state.classSelectionConfirmed=!!snapshot.classSelectionConfirmed;
  state.tutorialCompleted=!!snapshot.tutorialCompleted;
  state.tutorialStep=Math.max(0,Math.min(5,Math.floor(Number(snapshot.tutorialStep)||0)));
+ window.VEK_ONLINE?.acceptLocalState(state);
 }
 function resumeServerExpedition(expedition){
  const regionId=expedition?.regionId,r=regions[regionId],index=Number(expedition?.taskIndex),enemy=expedition?.enemy;
