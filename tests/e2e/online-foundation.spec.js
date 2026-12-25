@@ -125,6 +125,8 @@ test('clean-start Telegram player gets server combat without importing any local
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
   await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
+  await page.getByRole('button',{name:'Пропустить'}).click();
+  await expect(page.locator('#tutorialOverlay')).toBeHidden();
   await page.locator('.nav button[data-page="worldmap"]').click();
   await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
   await page.locator('#missionArea .mission-option').first().click();
