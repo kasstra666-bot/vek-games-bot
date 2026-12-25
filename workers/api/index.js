@@ -845,7 +845,7 @@ async function handle(request, env) {
     if(!playerId)return response({error:"unauthorized"},401);
     let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
     const regionId=String(body.regionId||"station"),taskIndex=body.taskIndex===undefined?0:Number(body.taskIndex),region=REGION_ENCOUNTERS[regionId];
-    if(!region||!Number.isSafeInteger(taskIndex)||taskIndex<0||taskIndex>7)return response({error:"invalid_expedition"},400);
+    if(!region||!Number.isSafeInteger(taskIndex)||taskIndex!==0)return response({error:"invalid_expedition"},400);
     const membership=await env.DB.prepare("SELECT s.id,s.leader_id,m.role FROM player_squad_members m JOIN player_squads s ON s.id=m.squad_id WHERE m.player_id=?").bind(playerId).first();
     if(!membership)return response({error:"squad_required"},403);
     if(membership.role!=="leader"||membership.leader_id!==playerId)return response({error:"squad_leader_required"},403);
@@ -925,7 +925,7 @@ async function handle(request, env) {
         snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Отрядная вылазка: доля награды +"+xpShare+" XP, +"+coinShare+" ₡.");snapshot.log=snapshot.log.slice(0,6);
         snapshotsToSave.push({playerId:entry.player_id,revision:Number(entry.revision),snapshot});
       }
-      reward={xpPerMember:xpBase,creditsPerMember:coinBase,drop:rewardData.drop||null,quantity:Number(rewardData.qty)||0,extra:rewardData.extra||null};
+      reward={xpPerMember:xpBase,creditsPerMember:coinBase,actorBonusXp:(Number(rewardData.xp)||0)-xpBase*count,actorBonusCredits:(Number(rewardData.coins)||0)-coinBase*count,drop:rewardData.drop||null,quantity:Number(rewardData.qty)||0,extra:rewardData.extra||null};
     }else{
       snapshotsToSave.push({playerId,revision:Number(actor.revision),snapshot:result.snapshot});
     }
