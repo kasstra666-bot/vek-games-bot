@@ -133,3 +133,10 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - Обновление snapshot выполняется с optimistic revision check; при конфликте клиент не применяет локальный выбор и просит повторить после синхронизации.
 - Офлайн-режим сохраняет прежнее локальное поведение.
 - Сюжетные бои боссов и их уникальные артефакты — следующий этап переноса; до него они остаются недоступны в облачном режиме.
+
+
+### Story bosses (server-authoritative)
+- The four campaign guardians are selected only by the server when the matching chapter is at step 3 and its final mission is started; client-supplied boss flags or rewards are ignored.
+- Boss HP/attack scaling, phase thresholds (65% and 30%), phase skills, status resistances, and rewards are calculated in the Worker.
+- Victory awards the chapter's region-specific artifact with the existing rarity odds and passive values, XP/credits, regeneration, boss counter, run counter, and story clue/progression in the same cloud-save revision.
+- Boss encounters are persisted in the existing expedition encounter/combat JSON and recover after Mini App reload.
