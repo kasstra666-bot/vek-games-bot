@@ -1795,9 +1795,9 @@ function renderSocialOverview(data){
  makeList(incomingRoot,'ВХОДЯЩИЕ ЗАПРОСЫ',data?.incoming||[],'incoming');
  makeList(outgoingRoot,'ОТПРАВЛЕННЫЕ ЗАПРОСЫ',data?.outgoing||[],'outgoing');
 }
-let socialSyncBusy=false,lastSocialSyncAt=0;
+let socialSyncBusy=false,lastSocialSyncAt=0,lastSocialOverviewAt=0;
 async function loadSocialOverview(){
- lastSocialSyncAt=Date.now();
+ lastSocialSyncAt=Date.now();lastSocialOverviewAt=lastSocialSyncAt;
  const status=document.getElementById('socialStatus');if(!window.Telegram?.WebApp?.initData){const own=document.getElementById('socialOwnCode');if(own)own.textContent='СЕТЬ КОНТАКТОВ ДОСТУПНА В TELEGRAM MINI APP';return;}
  try{const data=await window.VEK_ONLINE.request('/api/social/overview');window.VEK_ONLINE.social=data;renderSocialOverview(data);await loadPvpDuels();await loadSocialSquad();if(status&&!status.textContent)status.textContent='СВЯЗЬ С ОБЩИМ МИРОМ УСТАНОВЛЕНА';}
  catch(error){if(status)status.textContent='НЕ УДАЛОСЬ ЗАГРУЗИТЬ КОНТАКТЫ: '+error.message;}
@@ -1853,14 +1853,13 @@ async function loadPvpHistory(){
   }
  }catch(error){root.textContent='ИСТОРИЯ НЕДОСТУПНА: '+error.message;}
 }
-async function loadPvpDuels(){
+async function loadPvpDuels(refreshStats=true){
  const root=document.getElementById('pvpDuels'),status=document.getElementById('pvpStatus');
  if(!root||!window.Telegram?.WebApp?.initData||!window.VEK_ONLINE?.ready){if(root)root.textContent='АРЕНА ДОСТУПНА ПОСЛЕ ВХОДА ЧЕРЕЗ TELEGRAM.';return;}
  root.textContent='СИНХРОНИЗАЦИЯ АРЕНЫ…';
  try{
-  const statsRefresh=Promise.all([loadPvpLeaderboard(),loadPvpHistory()]);
+  if(refreshStats)await Promise.all([loadPvpLeaderboard(),loadPvpHistory()]);
   const data=await window.VEK_ONLINE.request('/api/pvp');window.VEK_ONLINE.pvpDuels=Array.isArray(data.duels)?data.duels:[];root.replaceChildren();
-  await statsRefresh;
   if(!data.duels?.length){const empty=document.createElement('p');empty.className='social-empty';empty.textContent='АКТИВНЫХ ВЫЗОВОВ НЕТ. Выбери союзника выше и отправь вызов.';root.append(empty);return;}
   const regions={station:'СТАНЦИЯ «ЭХО»',market:'НЕОН-МАРКЕТ',park:'ЗАРОСШИЙ ПАРК',factory:'СТАРАЯ ФАБРИКА'};
   for(const duel of data.duels){
@@ -1931,9 +1930,9 @@ function renderSocialSquad(data){
  }
  if(!squad&&!invites.length){const empty=document.createElement('p');empty.textContent='Создай отряд или дождись приглашения от союзника. До четырёх выживших в одном составе.';root.append(empty);}
 }
-async function loadSocialSquad(){
+async function loadSocialSquad(refreshSnapshot=true){
  const root=document.getElementById('squadContent');if(!root||!window.Telegram?.WebApp?.initData)return;
- try{const data=await window.VEK_ONLINE.request('/api/social/squad');window.VEK_ONLINE.squad=data;renderSocialSquad(data);await loadSquadAssault();}
+ try{const data=await window.VEK_ONLINE.request('/api/social/squad');window.VEK_ONLINE.squad=data;renderSocialSquad(data);await loadSquadAssault(refreshSnapshot);}
  catch(error){root.textContent='НЕ УДАЛОСЬ ЗАГРУЗИТЬ ОТРЯД: '+error.message;}
 }
 function renderSquadAssaultStart(root){
@@ -1992,22 +1991,26 @@ function renderSquadAssault(assault){
  }else{const note=document.createElement('p');note.textContent='ТВОЙ ОПЕРАТИВНИК ВЫБЫЛ. Дождись действий союзников или обнови состояние боя.';root.append(note);}
 }
 async function refreshSocialRealtime(force=false){
- const online=window.VEK_ONLINE;
+ const online=window.VEK_ONLINE,now=Date.now();
  if(document.hidden||currentPage!=='profile'||!online?.ready||socialSyncBusy)return;
  const activeDuel=(online.pvpDuels||[]).some(duel=>duel.status==='pending'||duel.status==='active');
  const activeAssault=online.squadAssault?.status==='active';
  const cadence=activeDuel||activeAssault?10000:30000;
- if(!force&&Date.now()-lastSocialSyncAt<cadence)return;
- socialSyncBusy=true;
- try{await loadSocialOverview();}
- finally{socialSyncBusy=false;}
+ if(!force&&now-lastSocialSyncAt<cadence)return;
+ socialSyncBusy=true;lastSocialSyncAt=now;
+ try{
+  if(force||now-lastSocialOverviewAt>=30000){
+   const overview=await online.request('/api/social/overview');online.social=overview;renderSocialOverview(overview);lastSocialOverviewAt=now;
+  }
+  await Promise.all([loadPvpDuels(false),loadSocialSquad(false)]);
+ }finally{socialSyncBusy=false;}
 }
-async function loadSquadAssault(){
+async function loadSquadAssault(refreshSnapshot=true){
  const panel=document.getElementById('squadAssaultPanel'),root=document.getElementById('squadAssaultContent'),online=window.VEK_ONLINE;
  if(!panel||!root||!online?.ready)return;
  if(!online.squad?.squad){panel.style.display='none';return;}
  panel.style.display='block';
- try{const snapshot=await online.refreshCloudSnapshot();applyOnlineSnapshot(snapshot);const data=await online.request('/api/social/squad/assault');online.squadAssault=data.assault||null;renderSquadAssault(online.squadAssault);}
+ try{if(refreshSnapshot){const snapshot=await online.refreshCloudSnapshot();applyOnlineSnapshot(snapshot);}const data=await online.request('/api/social/squad/assault');online.squadAssault=data.assault||null;renderSquadAssault(online.squadAssault);}
  catch(error){root.textContent='НЕ УДАЛОСЬ СИНХРОНИЗИРОВАТЬ ВЫЛАЗКУ: '+error.message;}
 }
 async function startSquadAssault(){
