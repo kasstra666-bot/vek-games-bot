@@ -228,6 +228,8 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - Each successful turn advances the shared sequence and passes the turn to the opponent. The final action writes both remaining health values to cloud snapshots and completes the duel in one D1 batch guarded by save revisions.
 - Completed PvP duels award server-calculated Elo rating (K=32), with a 1000-point starting rating, wins/losses/played counters, and a floor of zero. A unique `pvp_duel_results.duel_id` prevents a second result for the same duel; the result, both rating updates, final save health, duel completion, and action receipt are committed in the same D1 batch.
 - `GET /api/pvp/leaderboard?limit=10` returns up to 50 public entries plus the authenticated player’s own rating/rank. It exposes public ID, display name and PvP statistics only; Telegram IDs are never returned. The Arena panel displays the top ten and the current player’s record.
+- A completed duel against the same opponent is rated at most once in a rolling 24-hour window. Repeat duels remain playable and count toward W/L/played statistics, but award zero rating; `rating_applied` records this explicitly.
+- `GET /api/pvp/history?limit=20` returns the authenticated player’s latest 50 duel results with opponent display name, district, outcome, and rating change. Telegram IDs and private combat state are not exposed.
 - PvP has no currency/XP rewards, healing, retreat, or realtime push yet. Rating is the only completion reward in this stage.
 - Run the focused unit suite with `npm run test:pvp`; the complete server suite includes `npm run test:online` and `npm run test:combat`.
 
