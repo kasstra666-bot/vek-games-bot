@@ -341,6 +341,31 @@ function serverEventTalent(snapshot,type){
  return Object.entries(map[type]||{}).reduce((sum,[id,value])=>sum+Math.max(0,Math.min(20,Number(levels[id])||0))*value,0);
 }
 
+
+function resolveServerStoryAction(snapshot,action,choiceId){
+ const story=snapshot.story||(snapshot.story={chapter:1,step:0,clues:[],choice:null,decisions:{},decisionIds:{},rewardsClaimed:[],completed:false,rewardClaimed:false});
+ story.decisions=story.decisions&&typeof story.decisions==='object'?story.decisions:{};
+ story.decisionIds=story.decisionIds&&typeof story.decisionIds==='object'?story.decisionIds:{};
+ if(action==='briefing'){
+  if(story.completed||story.chapter<1||story.chapter>4||story.step!==0)return {error:'story_briefing_unavailable'};
+  story.step=1;
+  snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];
+  snapshot.log.unshift('Начата глава '+story.chapter+' — '+SERVER_STORY_CHAPTERS[story.chapter-1].name);
+ }else if(action==='choice'){
+  if(story.completed||story.chapter<1||story.chapter>4||story.step!==4)return {error:'story_choice_unavailable'};
+  const chapter=SERVER_STORY_CHAPTERS[story.chapter-1];
+  const pick=chapter.choices.find(item=>item[0]===choiceId);
+  if(!pick)return {error:'invalid_story_choice'};
+  story.decisions[story.chapter]=pick[1];story.decisionIds[story.chapter]=choiceId;story.choice=choiceId;
+  snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];
+  snapshot.log.unshift('Сюжетное решение · Глава '+story.chapter+': '+pick[1]);
+  if(story.chapter===4){story.finalEnding=choiceId;story.completed=true;story.chapter=5;story.step=0;snapshot.log.unshift('Кампания «Последний сигнал» завершена.');}
+  else{story.chapter++;story.step=0;story.choice=null;snapshot.log.unshift('Открыта новая глава: '+SERVER_STORY_CHAPTERS[story.chapter-1].name);}
+ }else return {error:'invalid_story_action'};
+ snapshot.log=snapshot.log.slice(0,6);
+ return {ok:true,story};
+}
+
 function advanceServerStory(snapshot,regionId,taskIndex){
  const st=snapshot.story||(snapshot.story={chapter:1,step:0,clues:[],choice:null,decisions:{},rewardsClaimed:[],completed:false,rewardClaimed:false});
  if(st.completed||!Number.isInteger(st.chapter)||st.chapter<1||st.chapter>4||st.step<1||st.step>3)return;
@@ -814,6 +839,22 @@ async function handle(request, env) {
     const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
     if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
     return response({ ok: true, skillId, level: currentLevel + 1, skillPoints: snapshot.skillPoints, revision: expectedRevision + 1, snapshot });
+  }
+
+  if (url.pathname === "/api/story/action" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const action=String(body.action||""),choiceId=typeof body.choiceId==="string"?body.choiceId:"",expectedRevision=body.expectedRevision;
+    if(!["briefing","choice"].includes(action)||typeof expectedRevision!=="number"||!Number.isSafeInteger(expectedRevision)||expectedRevision<1||choiceId.length>32)return response({error:"invalid_story_request"},400);
+    const saved=await env.DB.prepare("SELECT snapshot_json,revision,schema_version FROM player_saves WHERE player_id=?").bind(playerId).first();
+    if(!saved)return response({error:"player_save_unavailable"},404);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    const result=resolveServerStoryAction(snapshot,action,choiceId);if(result.error)return response({error:result.error},400);
+    const now=Math.floor(Date.now()/1000);
+    const update=await env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if(Number(update.meta?.changes||0)!==1)return response({error:"cloud_save_conflict"},409);
+    return response({ok:true,story:snapshot.story,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
   }
   if (url.pathname === "/api/player/me" && request.method === "GET") {
     const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
