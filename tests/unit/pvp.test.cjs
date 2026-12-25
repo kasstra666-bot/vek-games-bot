@@ -237,7 +237,7 @@ test('PvP matchmaking cancellation removes only the authenticated player queue e
         return null;
       },
       async run(){calls.push({kind:'run',sql,values:this.values});return {meta:{changes:1}};}
-    }
+    };},
   };
   worker ||= (await import('../../workers/api/index.js')).default;
   const response=await worker.fetch(new Request('https://api.example/api/pvp/queue/cancel',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),{DB});
