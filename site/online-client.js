@@ -3,7 +3,7 @@
   'use strict';
   const apiBase = String(window.VEK_API_BASE || '').replace(/\/$/, '');
   const tg = window.Telegram?.WebApp, storageKey = 'vek-online-session-v1';
-  const testMode = window.__VEK_TEST_MODE__ === true;
+  const testMode = window.__VEK_TEST_MODE__ === true && (location.hostname === '127.0.0.1' || location.hostname === 'localhost');
   const status = document.createElement('div');
   status.id = 'onlineStatus'; status.className = 'online-status'; status.textContent = 'СЕТЬ: ПРОВЕРКА TELEGRAM';
   const top = document.querySelector('.top');
