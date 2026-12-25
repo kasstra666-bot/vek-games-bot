@@ -24,7 +24,6 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
     steps:
       - name: Check out main
@@ -35,25 +34,16 @@ jobs:
         with:
           node-version: 22
 
-      - name: Validate deployment secrets and configure D1
+      - name: Validate deployment secrets
         shell: bash
         run: |
           set -euo pipefail
-          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID D1_DATABASE_ID BOT_TOKEN; do
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID BOT_TOKEN; do
             if [[ -z "${!name:-}" ]]; then
               echo "::error::Missing GitHub Actions secret: $name"
               exit 1
             fi
           done
-          node <<'NODE'
-          const fs = require('node:fs');
-          const path = 'wrangler.toml';
-          const id = process.env.D1_DATABASE_ID;
-          if (!/^[a-f0-9-]{32,36}$/i.test(id)) throw new Error('D1_DATABASE_ID is not a valid Cloudflare database identifier');
-          const config = fs.readFileSync(path, 'utf8');
-          if (!config.includes('REPLACE_WITH_D1_DATABASE_ID')) throw new Error('wrangler.toml does not contain the expected D1 placeholder');
-          fs.writeFileSync(path, config.replace('REPLACE_WITH_D1_DATABASE_ID', id));
-          NODE
 
       - name: Apply all D1 migrations
         run: npx --yes wrangler@latest d1 migrations apply vek-games-online --remote --config wrangler.toml --force
