@@ -1441,6 +1441,8 @@ function makeSquadAssaultFixture({playerId='424242',membership={id:9,leader_id:'
         if(sql.includes('SELECT s.id,s.leader_id,m.role FROM player_squad_members'))return membership;
         if(sql.includes('INSERT INTO squad_expeditions'))return {id:'squad-run-0001'};
         if(sql.includes('SELECT id,squad_id,region_id,task_index,combat_json,event_json,stage_type,action_seq,last_action_id,last_action_player_id,last_result_json,status FROM squad_expeditions'))return activeRun;
+        if(sql.includes('SELECT id,squad_id,leader_id,region_id,task_index,action_seq,stage_type,status FROM squad_expeditions'))return activeRun;
+        if(sql.includes('SELECT id,squad_id,region_id,task_index,event_json,stage_type,action_seq,status FROM squad_expeditions'))return activeRun;
         if(sql.includes('FROM squad_expedition_actions WHERE action_id'))return previousAction;
         if(sql.includes('SELECT squad_id FROM player_squad_members WHERE player_id'))return {squad_id:9};
         if(sql.includes('SELECT id,squad_id,region_id,task_index,combat_json,event_json,stage_type,action_seq,status,created_at,updated_at,finished_at FROM squad_expeditions'))return activeRun;
@@ -1450,6 +1452,7 @@ function makeSquadAssaultFixture({playerId='424242',membership={id:9,leader_id:'
         calls.push({kind:'all',sql,values:this.values});
         if(sql.includes('SELECT sm.player_id,ps.snapshot_json FROM player_squad_members'))return {results:memberRows.map(row=>({player_id:row.player_id,snapshot_json:row.snapshot_json}))};
         if(sql.includes('SELECT m.player_id,m.member_state_json,m.status,m.contribution,s.snapshot_json,s.revision,s.schema_version,p.public_id,p.first_name FROM squad_expedition_members'))return {results:memberRows};
+        if(sql.includes('SELECT s.snapshot_json FROM squad_expedition_members m JOIN player_saves s'))return {results:memberRows.map(row=>({snapshot_json:row.snapshot_json}))};
         if(sql.includes('SELECT m.player_id,m.member_state_json,m.status,m.contribution,p.public_id,p.username,p.first_name,s.snapshot_json FROM squad_expedition_members'))return {results:memberRows};
         return {results:[]};
       },
