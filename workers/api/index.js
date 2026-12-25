@@ -246,7 +246,7 @@ function createServerBossArtifact(snapshot,regionId){
 function serverBossForExpedition(snapshot,regionId,taskIndex){
  const story=snapshot.story,chapter=Number.isInteger(story?.chapter)&&story.chapter>=1&&story.chapter<=4?SERVER_STORY_CHAPTERS[story.chapter-1]:null;
  const indices=chapter?.taskIndices||[0,1,2];
- return !!(chapter&&story.step===3&&chapter.region===regionId&&indices[2]===taskIndex);
+ return !!(chapter&&!story.completed&&story.step===3&&chapter.region===regionId&&indices[2]===taskIndex);
 }
 
 const SERVER_ENEMY_MOVES = {
