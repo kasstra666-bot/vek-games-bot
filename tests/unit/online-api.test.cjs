@@ -718,7 +718,8 @@ test('server boss crosses the first phase threshold using authoritative HP state
   let snapshot={credits:100,xp:0,level:1,health:100,playerClass:'soldier',skills:{},inventory:{},artifacts:[],story:{chapter:1,step:3}};
   let run={id:'boss-phase-0001',region_id:'station',task_index:2,
     encounter_json:JSON.stringify({name:'Смотритель Нулевой платформы',boss:true,hp:65,maxHp:100,attack:8,baseAttack:8,agility:5,skill:'precision',rarity:'divine',phase:1}),
-    combat_json:null,action_seq:0,last_action_id:null,status:'active'};
+    combat_json:JSON.stringify({name:'Смотритель Нулевой платформы',boss:true,bossRegion:'station',hp:65,maxHp:100,attack:8,baseAttack:8,agility:5,skill:'precision',rarity:'divine',phase:1,taskIndex:2,energy:6,maxEnergy:6,turns:0,enemyStatuses:{},playerStatuses:{}}),
+    action_seq:0,last_action_id:null,status:'active'};
   const DB={
     prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
       async first(){
