@@ -740,7 +740,7 @@ async function handle(request, env) {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error:"unauthorized" },401);
     let body; try { body=await request.json(); } catch { return response({ error:"invalid_json" },400); }
-    const name=String(body.name||"").trim().replace(/\\s+/g," ").slice(0,32);
+    const name=String(body.name||"").trim().replace(/\s+/g," ").slice(0,32);
     if (name.length<3) return response({ error:"invalid_squad_name" },400);
     const existing=await env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(playerId).first();
     if (existing) return response({ error:"already_in_squad" },409);
