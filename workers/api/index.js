@@ -40,6 +40,14 @@ async function requirePlayer(request, env) {
   const row = await env.DB.prepare("SELECT player_id FROM sessions WHERE token_hash = ? AND expires_at > ?").bind(tokenHash, Math.floor(Date.now() / 1000)).first();
   return row ? String(row.player_id) : null;
 }
+const REGION_ENCOUNTERS = {
+  station: { difficulty: 1, enemies: [["Туннельный мародёр",38,7,8,"ambush"],["Бродячий дрон",32,8,10,"drone_burst"],["Сборщик металлолома",44,9,6,"scavenge"]], rarity:["common","uncommon","uncommon"], danger:.30 },
+  market: { difficulty: 2, enemies: [["Неоновый рейдер",48,10,8,"frenzy"],["Охотник за головами",55,11,9,"precision"],["Боевой дрон",42,12,11,"drone_burst"]], rarity:["uncommon","rare","rare"], danger:.38 },
+  park: { difficulty: 3, enemies: [["Одичавший мутант",62,12,7,"mutant_slam"],["Заражённый охотник",58,13,10,"toxic"],["Панцирный зверь",72,14,5,"armored_rush"]], rarity:["rare","rare","epic"], danger:.46 },
+  factory: { difficulty: 4, enemies: [["Заводской ликвидатор",75,15,9,"overload"],["Тяжёлый охранный робот",90,17,5,"fortify"],["Экспериментальный мутант",82,16,11,"unstable"]], rarity:["rare","epic","epic"], danger:.52 }
+};
+function randomInt(max) { const bytes = new Uint32Array(1); crypto.getRandomValues(bytes); return bytes[0] % max; }
+function enemyScale(level) { return Math.min(2, 1 + Math.min(30, level - 1) * .02 + Math.max(0, level - 31) * .005); }
 async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
@@ -53,6 +61,46 @@ async function handle(request, env) {
     const token = crypto.randomUUID() + "." + crypto.randomUUID(), tokenHash = await sha256(token);
     await env.DB.prepare("INSERT INTO sessions (token_hash, player_id, expires_at, created_at) VALUES (?, ?, ?, ?)").bind(tokenHash, user.id, now + SESSION_TTL, now).run();
     return response({ ok: true, token, expiresAt: now + SESSION_TTL, player: { id: user.id, username: user.username, firstName: user.firstName } });
+  }
+  if (url.pathname === "/api/expeditions/active" && request.method === "GET") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    const run = await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, created_at FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
+    return response({ ok: true, expedition: run ? { runId: run.id, regionId: run.region_id, taskIndex: run.task_index, enemy: run.encounter_json ? JSON.parse(run.encounter_json) : null, createdAt: run.created_at } : null });
+  }
+  if (url.pathname === "/api/expeditions/abandon" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    if (typeof body.runId !== "string" || body.runId.length > 64) return response({ error: "invalid_run_id" }, 400);
+    const now = Math.floor(Date.now() / 1000);
+    const result = await env.DB.prepare("UPDATE expedition_runs SET status = 'abandoned', finished_at = ? WHERE id = ? AND player_id = ? AND status = 'active'").bind(now, body.runId, playerId).run();
+    if (!Number(result.meta?.changes || 0)) return response({ error: "active_expedition_not_found" }, 404);
+    return response({ ok: true, status: "abandoned" });
+  }
+  if (url.pathname === "/api/expeditions/start" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const regionId = String(body.regionId || ""), taskIndex = Number(body.taskIndex), region = REGION_ENCOUNTERS[regionId];
+    if (!region || !Number.isInteger(taskIndex) || taskIndex < 0 || taskIndex > 4) return response({ error: "invalid_expedition" }, 400);
+    const saved = await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "save_not_migrated" }, 409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    if (snapshot.activeRun) return response({ error: "expedition_already_active" }, 409);
+    const active = await env.DB.prepare("SELECT id FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
+    if (active) return response({ error: "expedition_already_active" }, 409);
+    const health = Number(snapshot.health), level = Math.max(1, Math.floor(Number(snapshot.level) || 1));
+    if (!Number.isFinite(health) || health <= 0) return response({ error: "insufficient_health" }, 409);
+    const enemyIndex = randomInt(region.enemies.length), encounter = region.enemies[enemyIndex];
+    const willFight = randomInt(10000) < Math.floor(region.danger * 10000);
+    const scale = enemyScale(level), now = Math.floor(Date.now() / 1000), runId = crypto.randomUUID();
+    const hp = Math.round((encounter[1] + region.difficulty * 3) * scale);
+    const enemy = willFight ? { name: encounter[0], maxHp: hp, hp, attack: Math.round((encounter[2] + region.difficulty) * scale), agility: encounter[3], skill: encounter[4], rarity: region.rarity[enemyIndex] } : null;
+    try {
+      await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(enemy), now).run();
+    } catch { return response({ error: "expedition_already_active" }, 409); }
+    return response({ ok: true, runId, regionId, taskIndex, enemy, status: "active", serverAuthoritative: true }, 201);
   }
   if (url.pathname === "/api/player/me" && request.method === "GET") {
     const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
