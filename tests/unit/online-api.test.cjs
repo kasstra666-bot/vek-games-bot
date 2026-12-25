@@ -1649,3 +1649,62 @@ test('site Worker fails closed when the API service binding is unavailable', asy
   assert.equal(response.status, 503);
   assert.equal((await response.json()).error, 'online_api_unavailable');
 });
+
+function makeTelegramAuthEnv() {
+  const calls = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        sql, values: [],
+        bind(...values) { this.values = values; return this; },
+        async run() { calls.push({ kind: 'run', sql: this.sql, values: this.values }); return { meta: { changes: 1 } }; },
+        async first() { calls.push({ kind: 'first', sql: this.sql, values: this.values }); if (this.sql.includes('SELECT public_id FROM players')) return { public_id: 'abcdef123456' }; return null; }
+      };
+    }
+  };
+  return { env: { DB, BOT_TOKEN: '123456:TEST_BOT_TOKEN' }, calls };
+}
+async function signTelegramWidgetPayload(payload, botToken) {
+  const checkString = Object.keys(payload).sort().map(key => key + '=' + String(payload[key])).join('\n');
+  const secret = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(botToken));
+  const key = await webcrypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await webcrypto.subtle.sign('HMAC', key, new TextEncoder().encode(checkString));
+  return Buffer.from(signature).toString('hex');
+}
+
+test('Telegram browser login verifies signed widget data and creates a server session', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeTelegramAuthEnv();
+  const payload = { id: 424242, first_name: 'Выживший', username: 'runner', auth_date: Math.floor(Date.now() / 1000) };
+  payload.hash = await signTelegramWidgetPayload(payload, fixture.env.BOT_TOKEN);
+  const response = await worker.fetch(new Request('https://api.example/api/auth/telegram-widget', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload)
+  }), fixture.env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.player.id, '424242');
+  assert.equal(result.player.publicId, 'abcdef123456');
+  assert.ok(result.token);
+  assert.equal(fixture.calls.filter(call => call.kind === 'run' && call.sql.includes('INSERT INTO sessions')).length, 1);
+  assert.notEqual(fixture.calls.find(call => call.sql.includes('INSERT INTO sessions')).values[0], result.token, 'only the token hash is stored');
+});
+
+test('Telegram browser login rejects tampered and expired widget payloads', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeTelegramAuthEnv();
+  const tampered = { id: 424242, first_name: 'Выживший', auth_date: Math.floor(Date.now() / 1000), hash: '0'.repeat(64) };
+  const badSignature = await worker.fetch(new Request('https://api.example/api/auth/telegram-widget', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(tampered)
+  }), fixture.env);
+  assert.equal(badSignature.status, 401);
+  assert.equal(fixture.calls.length, 0);
+
+  const expired = { id: 424242, first_name: 'Выживший', auth_date: Math.floor(Date.now() / 1000) - 601 };
+  expired.hash = await signTelegramWidgetPayload(expired, fixture.env.BOT_TOKEN);
+  const stale = await worker.fetch(new Request('https://api.example/api/auth/telegram-widget', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(expired)
+  }), fixture.env);
+  assert.equal(stale.status, 401);
+  assert.equal((await stale.json()).error, 'telegram_auth_expired');
+  assert.equal(fixture.calls.length, 0);
+});
