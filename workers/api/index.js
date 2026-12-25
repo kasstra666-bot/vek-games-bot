@@ -257,7 +257,7 @@ const SERVER_ENEMY_MOVES = {
   overload:{mult:1.5},fortify:{heal:.07,guard:true},unstable:{mult:1.65},boss_signal:{mult:1.55,pierce:.35},boss_crown:{mult:1.7,bleed:true},boss_spore:{mult:1.45,pierce:.4,poison:true},boss_core:{mult:1.8,pierce:.3}
 };
 function resolveServerCombatAction(snapshot, combat, action, regionId) {
-  const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,flee:0};
+  const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,artifact:3,flee:0};
   if (!Object.prototype.hasOwnProperty.call(costs,action)) return {error:"invalid_combat_action"};
   if (combat.defeated || combat.lost) return {error:"combat_finished"};
   const stats = combatPlayerStats(snapshot), maxHp = combatMaxHealth(snapshot,stats);
@@ -276,6 +276,8 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
     if (!item) return {error:"no_healing_items"};
     if (snapshot.health >= maxHp) return {error:"health_full"};
   }
+  const equippedArtifact=action==="artifact"?(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact):null;
+  if(action==="artifact"&&(!equippedArtifact||!["rare","epic","legendary"].includes(equippedArtifact.rarity)))return {error:"artifact_ability_unavailable"};
   combat.energy -= costs[action];
   let notice = "", effect = "";
   if (action === "heal") {
@@ -287,7 +289,20 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
   } else if (action === "quickstep") { combat.guaranteedDodge = true; notice = "Идеальное уклонение подготовлено."; }
   else if (action === "surge") { combat.nextDamageBoost = 1.5; notice = "Боевой настрой активирован."; }
   else if (action === "defend") { combat.defending = true; combat.playerArmor = {turns:2,reduction:.35}; notice = "Защитная стойка: урон снижен на две атаки."; }
-  else {
+  else if(action==="artifact"){
+    const moveBoost=Number(combat.nextDamageBoost)||1,guard=combat.enemyGuard?.72:1;
+    combat.nextDamageBoost=0;combat.enemyGuard=0;
+    if(equippedArtifact.rarity==="rare"){
+      const damage=Math.max(2,Math.round((stats.strength*2.3+randomFloat()*4)*moveBoost*guard));
+      combat.hp=Math.max(0,combat.hp-damage);notice="💠 Импульсный удар наносит "+damage+" урона!";effect="artifact";
+    }else if(equippedArtifact.rarity==="epic"){
+      combat.artifactShield=true;notice="🛡️ Фазовый щит готов полностью поглотить следующую атаку.";effect="artifact";
+    }else{
+      const damage=Math.max(3,Math.round((stats.strength*2.9+randomFloat()*6)*moveBoost*guard)),healed=Math.min(Math.ceil(maxHp*.17),maxHp-snapshot.health);
+      combat.hp=Math.max(0,combat.hp-damage);snapshot.health+=healed;
+      notice="🌌 Сингулярный разлом: "+damage+" урона и +"+healed+" HP.";effect="artifact";
+    }
+  } else {
     const moveBoost = Number(combat.nextDamageBoost)||1; combat.nextDamageBoost = 0;
     const hitBase = action === "heavy" ? .78 : action === "power" ? .86 : .94;
     const hitChance = Math.max(.6,hitBase-Math.max(0,(Number(combat.agility)||5)-5)*.008);
@@ -380,12 +395,17 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
     if(guaranteed||randomFloat()<=dodge){notice+=" Уклонение от атаки.";}
     else {
       const armorMultiplier=combat.playerArmor?.turns>0?1-(combat.playerArmor.reduction||.35):1;
-      const damage=combatEnemyDamage(combat.attack,stats.defense,pierce,enemyMult,armorMultiplier,snapshot);
-      snapshot.health=Math.max(0,snapshot.health-damage);
-      if(combat.pendingPlayerStatus){combat.playerStatuses=combat.playerStatuses||{};combat.playerStatuses[combat.pendingPlayerStatus.type]=combat.pendingPlayerStatus;combat.pendingPlayerStatus=null;}
-      const counter=Math.round(damage*combatSkillBonus(snapshot,"counter")/100);
-      if(counter>0)combat.hp=Math.max(1,combat.hp-counter);
-      notice+=" Противник наносит "+damage+" урона."+(counter?" Ответный импульс: "+counter+".":"");
+      if(combat.artifactShield){
+        combat.artifactShield=false;combat.pendingPlayerStatus=null;
+        notice+=" Фазовый щит полностью поглощает атаку и её побочные эффекты.";
+      }else{
+        const damage=combatEnemyDamage(combat.attack,stats.defense,pierce,enemyMult,armorMultiplier,snapshot);
+        snapshot.health=Math.max(0,snapshot.health-damage);
+        if(combat.pendingPlayerStatus){combat.playerStatuses=combat.playerStatuses||{};combat.playerStatuses[combat.pendingPlayerStatus.type]=combat.pendingPlayerStatus;combat.pendingPlayerStatus=null;}
+        const counter=Math.round(damage*combatSkillBonus(snapshot,"counter")/100);
+        if(counter>0)combat.hp=Math.max(1,combat.hp-counter);
+        notice+=" Противник наносит "+damage+" урона."+(counter?" Ответный импульс: "+counter+".":"");
+      }
     }
     if(combat.playerArmor?.turns>0)combat.playerArmor.turns--;
     combat.defending=false;
