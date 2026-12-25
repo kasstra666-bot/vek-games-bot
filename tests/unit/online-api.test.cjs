@@ -661,7 +661,7 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
   const token='test-session-token';
   const request=(choiceId,actionId='event-action-0001')=>new Request('https://api.example/api/expeditions/event/resolve',{
     method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
-    body:JSON.stringify({runId:run.id,actionId,expectedSeq:0,expectedRevision:1,choiceId,reward:{coins:999999,xp:999999,items:{singularityCore:999}})
+    body:JSON.stringify({runId:run.id,actionId,expectedSeq:0,expectedRevision:1,choiceId,reward:{coins:999999,xp:999999,items:{singularityCore:999}}})
   });
   const env={DB};
   const invalid=await worker.fetch(request('grant_everything'),env);
@@ -676,5 +676,9 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
   assert.ok(payload.snapshot.inventory.cell>=3);
   assert.equal(payload.snapshot.inventory.singularityCore,undefined);
   assert.equal(payload.cloudSave.revision,2);
+  assert.equal(batches,1);
+  const replay=await worker.fetch(request('careful'),env);
+  assert.equal(replay.status,200);
+  assert.equal((await replay.json()).replayed,true);
   assert.equal(batches,1);
 });
