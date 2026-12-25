@@ -946,6 +946,90 @@ async function handle(request, env) {
     return response(publicResult);
   }
 
+
+  if (url.pathname === "/api/social/squad/assault/advance" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const runId=String(body.runId||""),actionId=String(body.actionId||""),expectedSeq=body.expectedSeq;
+    if(!runId||runId.length>64||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0)return response({error:"invalid_advance_request"},400);
+    const run=await env.DB.prepare("SELECT id,squad_id,leader_id,region_id,task_index,action_seq,stage_type,status FROM squad_expeditions WHERE id=?").bind(runId).first();
+    if(!run)return response({error:"squad_assault_not_found"},404);
+    const previous=await env.DB.prepare("SELECT run_id,player_id,result_json FROM squad_expedition_actions WHERE action_id=?").bind(actionId).first();
+    if(previous){if(previous.run_id!==runId||previous.player_id!==playerId)return response({error:"squad_action_id_conflict"},409);try{return response({...JSON.parse(previous.result_json),replayed:true});}catch{return response({error:"squad_assault_result_corrupt"},500);}}
+    if(run.status!=="active"||run.stage_type!=="intermission")return response({error:"squad_assault_not_ready_to_advance"},409);
+    if(run.leader_id!==playerId)return response({error:"squad_leader_required"},403);
+    const currentSeq=Number(run.action_seq)||0;if(expectedSeq!==currentSeq)return response({error:"stale_action",actionSeq:currentSeq},409);
+    const taskIndex=(Number(run.task_index)||0)+1;if(taskIndex>7)return response({error:"squad_assault_route_complete"},409);
+    const members=(await env.DB.prepare("SELECT s.snapshot_json FROM squad_expedition_members m JOIN player_saves s ON s.player_id=m.player_id WHERE m.run_id=?").bind(runId).all()).results||[];
+    if(!members.length)return response({error:"squad_assault_members_missing"},409);
+    let levels=[];try{levels=members.map(row=>Math.max(1,Number(JSON.parse(row.snapshot_json).level)||1));}catch{return response({error:"squad_member_save_corrupt"},409);}
+    const averageLevel=levels.reduce((sum,value)=>sum+value,0)/levels.length,scale=enemyScale(averageLevel),now=Math.floor(Date.now()/1000),world=await getWorldRegion(env,run.region_id,now);
+    const region=REGION_ENCOUNTERS[run.region_id];if(!region)return response({error:"invalid_region"},409);
+    const danger=Math.max(.05,Math.min(.85,region.danger+(Number(world.threat)-50)/1000+(Number(world.event_danger_delta)||0)));
+    const willFight=randomInt(10000)<Math.floor(danger*10000);
+    let stageType,event=null,enemy=null,combat={};
+    if(willFight){
+      const enemyIndex=randomInt(region.enemies.length),encounter=region.enemies[enemyIndex],hp=Math.round((encounter[1]+region.difficulty*3)*scale*(1+.32*(members.length-1))),attack=Math.round((encounter[2]+region.difficulty)*scale*(1+.1*(members.length-1)));
+      enemy={name:encounter[0],maxHp:hp,hp,attack,baseAttack:attack,agility:encounter[3],skill:encounter[4],rarity:region.rarity[enemyIndex]};
+      combat={...enemy,energy:6,maxEnergy:6,turns:0,enemyStatuses:{},defeated:false,lost:false};stageType="combat";
+    }else{event=rollServerEvent(run.region_id);stageType="event";}
+    const nextSeq=currentSeq+1,assault={runId,regionId:run.region_id,taskIndex,stageType,event,combat,actionSeq:nextSeq,status:"active"};
+    const publicResult={ok:true,assault};
+    const runStmt=env.DB.prepare("UPDATE squad_expeditions SET task_index=?,stage_type=?,event_json=?,encounter_json=?,combat_json=?,action_seq=action_seq+1,last_action_id=?,last_action_player_id=?,last_result_json=?,updated_at=? WHERE id=? AND status='active' AND stage_type='intermission' AND action_seq=? AND leader_id=?")
+      .bind(taskIndex,stageType,event?JSON.stringify(event):null,enemy?JSON.stringify(enemy):null,JSON.stringify(combat),actionId,playerId,JSON.stringify(publicResult),now,runId,currentSeq,playerId);
+    const actionStmt=env.DB.prepare("INSERT INTO squad_expedition_actions (action_id,run_id,player_id,action_seq,result_json,created_at) VALUES (?,?,?,?,?,?)").bind(actionId,runId,playerId,nextSeq,JSON.stringify(publicResult),now);
+    const writes=await env.DB.batch([runStmt,actionStmt]);
+    if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)return response({error:"squad_advance_conflict"},409);
+    return response(publicResult);
+  }
+
+  if (url.pathname === "/api/social/squad/assault/event/resolve" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const runId=String(body.runId||""),actionId=String(body.actionId||""),choiceId=String(body.choiceId||""),expectedSeq=body.expectedSeq;
+    if(!runId||runId.length>64||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0||!choiceId)return response({error:"invalid_squad_event_request"},400);
+    const run=await env.DB.prepare("SELECT id,squad_id,region_id,task_index,event_json,stage_type,action_seq,status FROM squad_expeditions WHERE id=?").bind(runId).first();
+    if(!run)return response({error:"squad_assault_not_found"},404);
+    const previous=await env.DB.prepare("SELECT run_id,player_id,result_json FROM squad_expedition_actions WHERE action_id=?").bind(actionId).first();
+    if(previous){if(previous.run_id!==runId||previous.player_id!==playerId)return response({error:"squad_action_id_conflict"},409);try{return response({...JSON.parse(previous.result_json),replayed:true});}catch{return response({error:"squad_assault_result_corrupt"},500);}}
+    if(run.status!=="active"||run.stage_type!=="event")return response({error:"squad_assault_event_not_active"},409);
+    const currentSeq=Number(run.action_seq)||0;if(expectedSeq!==currentSeq)return response({error:"stale_action",actionSeq:currentSeq},409);
+    const rows=(await env.DB.prepare("SELECT m.player_id,m.member_state_json,m.status,m.contribution,s.snapshot_json,s.revision,s.schema_version,p.public_id,p.first_name FROM squad_expedition_members m JOIN player_saves s ON s.player_id=m.player_id JOIN players p ON p.telegram_id=m.player_id WHERE m.run_id=? ORDER BY m.joined_at").bind(runId).all()).results||[];
+    const entries=[];for(const row of rows){try{entries.push({...row,memberState:JSON.parse(row.member_state_json||"{}"),snapshot:JSON.parse(row.snapshot_json||"{}")});}catch{return response({error:"squad_assault_state_corrupt"},409);}}
+    const actor=entries.find(entry=>entry.player_id===playerId);if(!actor)return response({error:"squad_assault_member_required"},403);if(actor.status!=="active")return response({error:"squad_member_down"},409);
+    let event;try{event=JSON.parse(run.event_json||"null");}catch{return response({error:"squad_event_state_corrupt"},409);}if(!event)return response({error:"squad_event_missing"},409);
+    const now=Math.floor(Date.now()/1000),world=await getWorldRegion(env,run.region_id,now),outcome=resolveServerEvent(actor.snapshot,{...run,event,world},choiceId);
+    if(outcome.error)return response({error:outcome.error},400);
+    const count=entries.length,xpBase=Math.floor((Number(outcome.xp)||0)/count),coinBase=Math.floor((Number(outcome.coins)||0)/count),snapshotsToSave=[];
+    for(const entry of entries){
+      const snapshot=entry.player_id===playerId?actor.snapshot:entry.snapshot;
+      if(entry.player_id===playerId){snapshot.xp=Number(entry.snapshot.xp)||0;snapshot.level=Math.max(1,Number(entry.snapshot.level)||1);snapshot.skillPoints=Number(entry.snapshot.skillPoints)||0;snapshot.credits=Number(entry.snapshot.credits)||0;}
+      const xpShare=xpBase+(entry.player_id===playerId?(Number(outcome.xp)||0)-xpBase*count:0),coinShare=coinBase+(entry.player_id===playerId?(Number(outcome.coins)||0)-coinBase*count:0);
+      addServerXp(snapshot,xpShare);snapshot.credits=(Number(snapshot.credits)||0)+coinShare;
+      snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Отрядная вылазка: доля события +"+xpShare+" XP, +"+coinShare+" ₡.");snapshot.log=snapshot.log.slice(0,6);
+      snapshotsToSave.push({playerId:entry.player_id,revision:Number(entry.revision),snapshot});
+    }
+    const safeChoice=["careful","bypass","scan","stabilize"].includes(choiceId),stabilityDelta=safeChoice?2:-1,threatDelta=safeChoice?-2:2,salvageDelta=safeChoice?-1:2;
+    const status=Number(run.task_index)>=7?"completed":"active",stageType="intermission",nextSeq=currentSeq+1;
+    const publicMembers=entries.map(entry=>({publicId:entry.public_id,firstName:entry.first_name||"Выживший",status:entry.status,contribution:Number(entry.contribution)||0}));
+    const publicResult={ok:true,runId,choice:choiceId,event:{rarity:event.rarity,title:event.title},outcome,reward:{xpPerMember:xpBase,creditsPerMember:coinBase,actorBonusXp:(Number(outcome.xp)||0)-xpBase*count,actorBonusCredits:(Number(outcome.coins)||0)-coinBase*count},snapshot:actor.snapshot,cloudSave:{schemaVersion:Number(actor.schema_version)||1,revision:Number(actor.revision)+1,updatedAt:now},worldContribution:{regionId:run.region_id,stability:stabilityDelta,threat:threatDelta},members:publicMembers,status,stageType,taskIndex:Number(run.task_index)||0,actionSeq:nextSeq};
+    const eventState={...event,lastResult:{...publicResult,snapshot:undefined}};
+    const revisionCase="CASE m.player_id "+entries.map(()=> "WHEN ? THEN ?").join(" ")+" ELSE -1 END",guardValues=entries.flatMap(entry=>[entry.player_id,Number(entry.revision)]);
+    const runSql="UPDATE squad_expeditions SET stage_type=?,event_json=?,action_seq=action_seq+1,last_action_id=?,last_action_player_id=?,last_result_json=?,status=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND stage_type='event' AND action_seq=? AND (SELECT COUNT(*) FROM squad_expedition_members WHERE run_id=?)=? AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m LEFT JOIN player_saves ps ON ps.player_id=m.player_id WHERE m.run_id=? AND (ps.player_id IS NULL OR ps.revision!="+revisionCase+"))";
+    const runValues=[stageType,JSON.stringify(eventState),actionId,playerId,JSON.stringify(publicResult),status,now,status==="active"?null:now,runId,currentSeq,runId,entries.length,runId,...guardValues];
+    const runStmt=env.DB.prepare(runSql).bind(...runValues),statements=[runStmt];
+    for(const entry of snapshotsToSave)statements.push(env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM squad_expeditions WHERE id=? AND action_seq=? AND last_action_id=?)").bind(JSON.stringify(entry.snapshot),now,entry.playerId,entry.revision,runId,nextSeq,actionId));
+    statements.push(env.DB.prepare("UPDATE squad_expedition_members SET last_action_seq=? WHERE run_id=? AND player_id=? AND status='active' AND EXISTS (SELECT 1 FROM squad_expeditions WHERE id=? AND action_seq=? AND last_action_id=?)").bind(nextSeq,runId,playerId,runId,nextSeq,actionId));
+    const base=WORLD_REGION_DEFAULTS[run.region_id],worldStmt=env.DB.prepare("INSERT INTO world_regions (region_id,stability,threat,salvage_pressure,event_cycle,event_id,event_title,event_description,event_danger_delta,event_loot_bonus,event_started_at,event_expires_at,revision,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?) ON CONFLICT(region_id) DO UPDATE SET stability=MAX(0,MIN(100,world_regions.stability+?)),threat=MAX(0,MIN(100,world_regions.threat+?)),salvage_pressure=MAX(0,MIN(100,world_regions.salvage_pressure+?)),revision=world_regions.revision+1,updated_at=excluded.updated_at")
+      .bind(run.region_id,Math.max(0,Math.min(100,base.stability+stabilityDelta)),Math.max(0,Math.min(100,base.threat+threatDelta)),Math.max(0,Math.min(100,base.salvage+salvageDelta)),world.event_cycle,world.event_id,world.event_title,world.event_description,world.event_danger_delta,world.event_loot_bonus,world.event_started_at,world.event_expires_at,now,stabilityDelta,threatDelta,salvageDelta);
+    const historyStmt=env.DB.prepare("INSERT INTO world_region_history (region_id,player_id,run_id,choice_id,stability_delta,threat_delta,salvage_delta,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(run.region_id,playerId,runId,choiceId,stabilityDelta,threatDelta,salvageDelta,now);
+    statements.push(worldStmt,historyStmt);
+    statements.push(env.DB.prepare("INSERT INTO squad_expedition_actions (action_id,run_id,player_id,action_seq,result_json,created_at) VALUES (?,?,?,?,?,?)").bind(actionId,runId,playerId,nextSeq,JSON.stringify(publicResult),now));
+    const writes=await env.DB.batch(statements);
+    if(Number(writes?.[0]?.meta?.changes||0)!==1||writes.slice(1).some(item=>Number(item?.meta?.changes||0)!==1))return response({error:"squad_event_conflict"},409);
+    return response(publicResult);
+  }
+
   if (url.pathname === "/api/expeditions/active" && request.method === "GET") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
