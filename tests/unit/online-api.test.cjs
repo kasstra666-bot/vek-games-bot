@@ -1504,6 +1504,8 @@ test('squad assault action shares victory XP and credits with every member and r
   assert.equal(payload.stageType,'intermission');
   assert.ok(payload.reward.xpPerMember>0);
   assert.ok(payload.reward.creditsPerMember>0);
+  assert.equal(payload.snapshot.xp,payload.reward.xpPerMember+payload.reward.actorBonusXp);
+  assert.equal(payload.snapshot.credits,100+payload.reward.creditsPerMember+payload.reward.actorBonusCredits);
   assert.equal(payload.cloudSave.revision,2);
   const batch=fixture.calls.find(call=>call.kind==='batch');
   assert.equal(batch.statements.length,5,'run CAS, both player saves, member state and action receipt are atomic');
