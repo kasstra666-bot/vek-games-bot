@@ -653,11 +653,78 @@ async function handle(request, env) {
     let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
     let user; try { user = await verifyTelegramInitData(body.initData, env.BOT_TOKEN); } catch (error) { return response({ error: error.message || "telegram_auth_failed" }, 401); }
     const now = Math.floor(Date.now() / 1000);
-    await env.DB.prepare("INSERT INTO players (telegram_id, username, first_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name, updated_at=excluded.updated_at").bind(user.id, user.username, user.firstName, now, now).run();
+    const generatedPublicId = crypto.randomUUID().replaceAll("-", "").slice(0,12);
+    await env.DB.prepare("INSERT INTO players (telegram_id, username, first_name, created_at, updated_at, public_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name, updated_at=excluded.updated_at").bind(user.id, user.username, user.firstName, now, now, generatedPublicId).run();
+    const publicProfile = await env.DB.prepare("SELECT public_id FROM players WHERE telegram_id = ?").bind(user.id).first();
     const token = crypto.randomUUID() + "." + crypto.randomUUID(), tokenHash = await sha256(token);
     await env.DB.prepare("INSERT INTO sessions (token_hash, player_id, expires_at, created_at) VALUES (?, ?, ?, ?)").bind(tokenHash, user.id, now + SESSION_TTL, now).run();
-    return response({ ok: true, token, expiresAt: now + SESSION_TTL, player: { id: user.id, username: user.username, firstName: user.firstName } });
+    return response({ ok: true, token, expiresAt: now + SESSION_TTL, player: { id: user.id, publicId:publicProfile?.public_id || null, username: user.username, firstName: user.firstName } });
   }
+
+  if (url.pathname === "/api/social/overview" && request.method === "GET") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    const me = await env.DB.prepare("SELECT public_id FROM players WHERE telegram_id = ?").bind(playerId).first();
+    if (!me?.public_id) return response({ error: "social_profile_unavailable" }, 503);
+    const friends = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name,s.snapshot_json FROM player_friends f JOIN players p ON p.telegram_id = CASE WHEN f.player_low = ? THEN f.player_high ELSE f.player_low END LEFT JOIN player_saves s ON s.player_id = p.telegram_id WHERE (f.player_low = ? OR f.player_high = ?) AND f.status = 'accepted' ORDER BY p.first_name LIMIT 100").bind(playerId,playerId,playerId).all()).results || [];
+    const incoming = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name FROM player_friends f JOIN players p ON p.telegram_id = f.requested_by WHERE (f.player_low = ? OR f.player_high = ?) AND f.status = 'pending' AND f.requested_by <> ? ORDER BY f.created_at DESC LIMIT 50").bind(playerId,playerId,playerId).all()).results || [];
+    const outgoing = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name FROM player_friends f JOIN players p ON p.telegram_id = CASE WHEN f.player_low = ? THEN f.player_high ELSE f.player_low END WHERE (f.player_low = ? OR f.player_high = ?) AND f.status = 'pending' AND f.requested_by = ? ORDER BY f.created_at DESC LIMIT 50").bind(playerId,playerId,playerId,playerId).all()).results || [];
+    const publicSummary = row => {
+      let snapshot = {}; try { snapshot = JSON.parse(row.snapshot_json || "{}"); } catch {}
+      return { publicId:row.public_id,username:row.username || null,firstName:row.first_name || "Выживший",level:Math.max(1,Number(snapshot.level)||1),playerClass:typeof snapshot.playerClass==="string"?snapshot.playerClass:"scout",bossesDefeated:Math.max(0,Number(snapshot.bossesDefeated)||0) };
+    };
+    const contact = row => ({ publicId:row.public_id,username:row.username || null,firstName:row.first_name || "Выживший" });
+    return response({ ok:true,profile:{publicId:me.public_id},friends:friends.map(publicSummary),incoming:incoming.map(contact),outgoing:outgoing.map(contact) });
+  }
+
+  if (url.pathname === "/api/social/friends/request" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error:"invalid_json" },400); }
+    const publicId = String(body.publicId || "").trim().toLowerCase();
+    if (!/^[a-f0-9]{12}$/.test(publicId)) return response({ error:"invalid_public_id" },400);
+    const target = await env.DB.prepare("SELECT telegram_id FROM players WHERE public_id = ?").bind(publicId).first();
+    if (!target) return response({ error:"player_not_found" },404);
+    const targetId = String(target.telegram_id);
+    if (targetId === playerId) return response({ error:"cannot_friend_self" },400);
+    const playerLow = playerId < targetId ? playerId : targetId, playerHigh = playerId < targetId ? targetId : playerId;
+    const relation = await env.DB.prepare("SELECT requested_by,status FROM player_friends WHERE player_low = ? AND player_high = ?").bind(playerLow,playerHigh).first();
+    if (relation?.status === "accepted") return response({ error:"already_friends" },409);
+    if (relation?.status === "pending") {
+      if (relation.requested_by === playerId) return response({ error:"friend_request_pending" },409);
+      const accepted = await env.DB.prepare("UPDATE player_friends SET status='accepted',updated_at=? WHERE player_low=? AND player_high=? AND status='pending' AND requested_by=?").bind(Math.floor(Date.now()/1000),playerLow,playerHigh,targetId).run();
+      if (Number(accepted.meta?.changes||0)!==1) return response({ error:"friend_request_conflict" },409);
+      return response({ ok:true,status:"accepted",publicId });
+    }
+    const pending = await env.DB.prepare("SELECT COUNT(*) AS total FROM player_friends WHERE requested_by = ? AND status = 'pending'").bind(playerId).first();
+    if ((Number(pending?.total)||0) >= 20) return response({ error:"too_many_pending_requests" },429);
+    const now = Math.floor(Date.now()/1000);
+    const inserted = await env.DB.prepare("INSERT OR IGNORE INTO player_friends (player_low,player_high,requested_by,status,created_at,updated_at) VALUES (?,?,?,'pending',?,?)").bind(playerLow,playerHigh,playerId,now,now).run();
+    if (Number(inserted.meta?.changes||0)!==1) return response({ error:"friend_request_conflict" },409);
+    return response({ ok:true,status:"pending",publicId },201);
+  }
+
+  if (url.pathname === "/api/social/friends/respond" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error:"invalid_json" },400); }
+    const publicId = String(body.publicId || "").trim().toLowerCase(), accept = body.accept;
+    if (!/^[a-f0-9]{12}$/.test(publicId) || typeof accept !== "boolean") return response({ error:"invalid_friend_response" },400);
+    const target = await env.DB.prepare("SELECT telegram_id FROM players WHERE public_id = ?").bind(publicId).first();
+    if (!target) return response({ error:"player_not_found" },404);
+    const targetId = String(target.telegram_id);
+    if (targetId === playerId) return response({ error:"invalid_friend_response" },400);
+    const playerLow = playerId < targetId ? playerId : targetId, playerHigh = playerId < targetId ? targetId : playerId;
+    const relation = await env.DB.prepare("SELECT requested_by,status FROM player_friends WHERE player_low = ? AND player_high = ?").bind(playerLow,playerHigh).first();
+    if (!relation || relation.status !== "pending" || relation.requested_by !== targetId) return response({ error:"incoming_request_not_found" },404);
+    const now = Math.floor(Date.now()/1000);
+    const changed = accept
+      ? await env.DB.prepare("UPDATE player_friends SET status='accepted',updated_at=? WHERE player_low=? AND player_high=? AND status='pending' AND requested_by=?").bind(now,playerLow,playerHigh,targetId).run()
+      : await env.DB.prepare("DELETE FROM player_friends WHERE player_low=? AND player_high=? AND status='pending' AND requested_by=?").bind(playerLow,playerHigh,targetId).run();
+    if (Number(changed.meta?.changes||0)!==1) return response({ error:"friend_request_conflict" },409);
+    return response({ ok:true,status:accept?"accepted":"declined",publicId });
+  }
+
   if (url.pathname === "/api/expeditions/active" && request.method === "GET") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
