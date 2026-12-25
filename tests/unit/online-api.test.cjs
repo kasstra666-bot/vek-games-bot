@@ -1588,3 +1588,111 @@ test('shared squad event resolves once and splits experience and credits across 
   assert.ok(batch.statements.some(statement=>statement.sql.includes('INSERT INTO world_region_history')));
   assert.ok(batch.statements.at(-1).sql.includes('INSERT INTO squad_expedition_actions'));
 });
+
+
+function makeSquadChatEnv({member=true,existing=[]}={}){
+  const messages=existing.map(row=>({...row}));let nextId=messages.reduce((max,row)=>Math.max(max,Number(row.id)||0),0)+1;
+  const calls=[];
+  const DB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT squad_id FROM player_squad_members WHERE player_id=?'))return member?{squad_id:7}:null;
+      if(sql.includes('SELECT sm.squad_id,p.first_name,p.username FROM player_squad_members'))return member?{squad_id:7,first_name:'Путник',username:'traveler'}:null;
+      if(sql.includes('SELECT id,player_id,message,created_at FROM squad_chat_messages WHERE action_id=?'))return messages.find(row=>row.action_id===this.values[0])||null;
+      if(sql.includes('INSERT INTO squad_chat_messages')) {
+        const [squad_id,player_id,display_name,message,action_id,created_at]=this.values;
+        if(messages.some(row=>row.squad_id===squad_id&&row.player_id===player_id&&row.created_at>this.values[10]))return null;
+        if(messages.filter(row=>row.squad_id===squad_id&&row.player_id===player_id&&row.created_at>this.values[12]).length>=20)return null;
+        const row={id:nextId++,squad_id,player_id,display_name,message,action_id,created_at};messages.push(row);return {id:row.id};
+      }
+      return null;
+    },
+    async all(){calls.push({kind:'all',sql,values:this.values});return {results:messages.filter(row=>row.squad_id===7&&(!this.values[1]||row.id>this.values[1])).sort((a,b)=>a.id-b.id).slice(-50)};}
+  };}};
+  return {env:{DB},messages,calls};
+}
+
+test('squad chat requires membership and rejects invalid cursors and payloads',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const outsider=makeSquadChatEnv({member:false});
+  const denied=await squadRequest(outsider,'/api/social/squad/chat');
+  assert.equal(denied.status,403);
+  const fixture=makeSquadChatEnv();
+  const invalidCursor=await squadRequest(fixture,'/api/social/squad/chat?after=-1');
+  assert.equal(invalidCursor.status,400);
+  const invalid=await squadRequest(fixture,'/api/social/squad/chat',{message:' ',actionId:'invalid'});
+  assert.equal(invalid.status,400);
+});
+
+test('squad chat persists messages, returns them to members and replays action IDs once',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSquadChatEnv();let broadcasts=[];
+  fixture.env.SQUAD_ROOMS={idFromName:id=>id,get:()=>({fetch:async request=>{broadcasts.push(await request.json());return new Response(null,{status:204});}})};
+  const payload={message:'Проверка связи. Отряд, ответьте.',actionId:'squad-chat-action-0001'};
+  const sent=await squadRequest(fixture,'/api/social/squad/chat',payload);
+  assert.equal(sent.status,201);
+  const sentBody=await sent.json();
+  assert.equal(sentBody.message.message,payload.message);
+  assert.equal(sentBody.message.displayName,'Путник');
+  const replay=await squadRequest(fixture,'/api/social/squad/chat',payload);
+  assert.equal(replay.status,200);
+  assert.equal((await replay.json()).replayed,true);
+  assert.equal(fixture.messages.length,1);
+  assert.equal(broadcasts.length,1,'a persisted message is broadcast exactly once');
+  assert.equal(broadcasts[0].message.message,payload.message);
+  const history=await squadRequest(fixture,'/api/social/squad/chat');
+  const historyBody=await history.json();
+  assert.equal(historyBody.messages.length,1);
+  assert.equal(historyBody.messages[0].self,true);
+  const conflict=await squadRequest(fixture,'/api/social/squad/chat',{...payload,message:'Подмена текста'});
+  assert.equal(conflict.status,409);
+});
+
+test('squad chat enforces message length and per-player rate limits',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSquadChatEnv();
+  const tooLong=await squadRequest(fixture,'/api/social/squad/chat',{message:'x'.repeat(501),actionId:'squad-chat-action-0002'});
+  assert.equal(tooLong.status,400);
+  const first=await squadRequest(fixture,'/api/social/squad/chat',{message:'Первое',actionId:'squad-chat-action-0003'});
+  assert.equal(first.status,201);
+  const second=await squadRequest(fixture,'/api/social/squad/chat',{message:'Слишком быстро',actionId:'squad-chat-action-0004'});
+  assert.equal(second.status,429);
+});
+
+
+test('squad chat WebSocket tickets are short-lived, single-use and member-bound',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let ticketRow=true,roomRequest=null;
+  const fixture=makeSquadTestEnv({
+    first:(sql,values)=>{
+      if(sql.includes('SELECT sm.squad_id FROM player_squad_members'))return {squad_id:7};
+      if(sql.includes('DELETE FROM squad_chat_tickets WHERE ticket_hash=?')){if(!ticketRow)return null;ticketRow=false;return {player_id:'424242',squad_id:7};}
+      return null;
+    }
+  });
+  fixture.env.ALLOWED_ORIGINS='https://game.example';
+  fixture.env.SQUAD_ROOMS={idFromName:id=>id,get:id=>({fetch:async request=>{roomRequest=request;return new Response('accepted',{status:200});}})};
+  const issued=await worker.fetch(new Request('https://api.example/api/social/squad/chat/ticket',{
+    method:'POST',headers:{authorization:'Bearer squad-session-token','content-type':'application/json'},body:'{}'
+  }),fixture.env);
+  assert.equal(issued.status,200);
+  const ticket=(await issued.json()).ticket;
+  assert.ok(ticket.length>=32);
+  const connected=await worker.fetch(new Request('https://api.example/api/social/squad/chat/socket?ticket='+encodeURIComponent(ticket),{
+    headers:{origin:'https://game.example'}
+  }),fixture.env);
+  assert.equal(connected.status,200);
+  assert.equal(roomRequest.headers.get('upgrade'),'websocket');
+  assert.equal(roomRequest.headers.get('x-vek-player-id'),'424242');
+  assert.equal(roomRequest.headers.get('x-vek-squad-id'),'7');
+  const replay=await worker.fetch(new Request('https://api.example/api/social/squad/chat/socket?ticket='+encodeURIComponent(ticket)),fixture.env);
+  assert.equal(replay.status,401);
+});
+
+test('squad Durable Object refuses non-WebSocket public room access',async()=>{
+  const {SquadRoom}=await import('../../workers/api/index.js');
+  const room=new SquadRoom({}, {DB:{}});
+  const result=await room.fetch(new Request('https://room.internal/connect'));
+  assert.equal(result.status,426);
+});
