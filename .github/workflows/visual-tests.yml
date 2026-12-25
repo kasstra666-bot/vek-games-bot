@@ -42,6 +42,9 @@ jobs:
       - name: Test server-authoritative PvP duel turns
         run: npm run test:pvp
 
+      - name: Test PvP database engagement locks
+        run: python tests/unit/pvp_locks_test.py
+
       - name: Install test dependencies
         run: npm install --no-package-lock
 
