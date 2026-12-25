@@ -45,7 +45,6 @@
     disableCombat() { combatReady = false; if (window.VEK_ONLINE) window.VEK_ONLINE.combatReady = false; },
     matchesBaseline(snapshot) { return !baselineState || JSON.stringify(playerState(snapshot)) === baselineState; },
     acceptLocalState(snapshot) { storeBaseline(snapshot); },
-    getActiveExpedition: () => api.getActiveExpedition()
   };
   async function connect() {
     if (!tg?.initData) { setStatus('СЕТЬ: ОЖИДАНИЕ TELEGRAM', 'local'); return; }
