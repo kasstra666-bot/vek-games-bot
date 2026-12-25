@@ -881,6 +881,8 @@ async function handle(request, env) {
     const runId=String(body.runId||""),actionId=String(body.actionId||""),action=String(body.action||""),expectedSeq=body.expectedSeq;
     if(!runId||runId.length>64||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0||action==="flee")return response({error:"invalid_squad_action"},400);
     const run=await env.DB.prepare("SELECT id,squad_id,region_id,combat_json,action_seq,last_action_id,last_action_player_id,last_result_json,status FROM squad_expeditions WHERE id=?").bind(runId).first();
+    const previousAction=await env.DB.prepare("SELECT run_id,player_id,result_json FROM squad_expedition_actions WHERE action_id=?").bind(actionId).first();
+    if(previousAction){if(previousAction.run_id!==runId||previousAction.player_id!==playerId)return response({error:"squad_action_id_conflict"},409);try{return response({...JSON.parse(previousAction.result_json),replayed:true});}catch{return response({error:"squad_assault_result_corrupt"},500);}}
     if(!run)return response({error:"squad_assault_not_found"},404);
     if(run.last_action_id===actionId&&run.last_result_json){if(run.last_action_player_id!==playerId)return response({error:"squad_action_id_conflict"},409);try{return response({...JSON.parse(run.last_result_json),replayed:true});}catch{return response({error:"squad_assault_result_corrupt"},500);}}
     if(run.status!=="active")return response({error:"squad_assault_not_active"},409);
@@ -935,6 +937,7 @@ async function handle(request, env) {
       statements.push(env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM squad_expeditions WHERE id=? AND action_seq=? AND last_action_id=?)").bind(JSON.stringify(entry.snapshot),now,entry.playerId,entry.revision,runId,nextSeq,actionId));
     }
     statements.push(env.DB.prepare("UPDATE squad_expedition_members SET member_state_json=?,status=?,contribution=contribution+?,last_action_seq=? WHERE run_id=? AND player_id=? AND status='active' AND EXISTS (SELECT 1 FROM squad_expeditions WHERE id=? AND action_seq=? AND last_action_id=?)").bind(JSON.stringify(actorState),actorDown?"down":"active",contribution,nextSeq,runId,playerId,runId,nextSeq,actionId));
+    statements.push(env.DB.prepare("INSERT INTO squad_expedition_actions (action_id,run_id,player_id,action_seq,result_json,created_at) VALUES (?,?,?,?,?,?)").bind(actionId,runId,playerId,nextSeq,JSON.stringify(publicResult),now));
     const writes=await env.DB.batch(statements);
     if(Number(writes?.[0]?.meta?.changes||0)!==1||writes.slice(1).some(item=>Number(item?.meta?.changes||0)!==1))return response({error:"squad_action_conflict"},409);
     return response(publicResult);
