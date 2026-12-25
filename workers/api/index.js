@@ -81,18 +81,37 @@ const COMBAT_CLASSES = {
 const COMBAT_GEAR = {
   jacket:{defense:2},cap:{agility:1},vest:{defense:3,health:3},cargo:{agility:2},trackers:{agility:2},grips:{defense:2,strength:1},
   fieldpack:{health:8,agility:2},helmet:{defense:3},chest:{defense:6,health:5},pants:{defense:2,agility:1},
-  boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1}
+  boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1},
+  echo_visor:{defense:5,agility:2},neon_carapace:{defense:8,health:8,strength:2},
+  bio_frame:{health:22,agility:4},omega_grips:{defense:13,strength:5}
 };
 const SERVER_GEAR_SLOTS = {
   jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",
   fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back"
 };
 const SERVER_HEAL_ITEMS = { medkit:35, bandage:20, herb:12, water:8 };
+const SERVER_GEAR_BASE = {
+  head:{defense:2},body:{defense:3,health:2},legs:{defense:1,agility:2},
+  feet:{agility:2},hands:{defense:2,strength:1},back:{health:5,agility:1}
+};
+const SERVER_GEAR_ZONE_FACTOR = {station:1,market:1.22,park:1.48,factory:1.78};
+const SERVER_GEAR_TIER_FACTOR = {common:1,uncommon:1.25,rare:1.6,epic:2.15,legendary:2.8};
+function serverGearInfo(id) {
+  if (SERVER_GEAR_SLOTS[id]) return {slot:SERVER_GEAR_SLOTS[id],bonus:COMBAT_GEAR[id] || {}};
+  const regional = {echo_visor:{slot:"head",bonus:COMBAT_GEAR.echo_visor},neon_carapace:{slot:"body",bonus:COMBAT_GEAR.neon_carapace},bio_frame:{slot:"back",bonus:COMBAT_GEAR.bio_frame},omega_grips:{slot:"hands",bonus:COMBAT_GEAR.omega_grips}};
+  if (regional[id]) return regional[id];
+  const match = /^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(id);
+  if (!match) return null;
+  const [,zone,slot,tier,variantText] = match, variant = Number(variantText)-1;
+  const factor = SERVER_GEAR_ZONE_FACTOR[zone] * SERVER_GEAR_TIER_FACTOR[tier] * (1 + variant*.055);
+  const bonus = Object.fromEntries(Object.entries(SERVER_GEAR_BASE[slot]).map(([key,value])=>[key,Math.max(1,Math.round(value*factor))]));
+  return {slot,bonus};
+}
 function combatPlayerStats(snapshot) {
   const cls = COMBAT_CLASSES[snapshot.playerClass] || COMBAT_CLASSES.scout;
   const stats = { strength:cls.strength, defense:cls.defense, agility:cls.agility, health:cls.health };
   for (const id of Object.values(snapshot.equipment || {})) {
-    const bonus = COMBAT_GEAR[id]; if (bonus) for (const [key,value] of Object.entries(bonus)) stats[key] = (stats[key] || 0) + value;
+    const bonus = serverGearInfo(id)?.bonus; if (bonus) for (const [key,value] of Object.entries(bonus)) stats[key] = (stats[key] || 0) + value;
   }
   const levels = snapshot.skills || {};
   const statSkills = {power:["strength",1],combat:["strength",2],mastery:["strength",2],legend:["all",1],guard:["defense",1],fortress:["defense",2],ironBlood:["health",8],survivor:["health",12],agile:["agility",1],reflex:["agility",2],vitality:["health",5]};
@@ -366,7 +385,7 @@ async function handle(request, env) {
     let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
     const action = String(body.action || ""), itemId = String(body.itemId || ""), slot = String(body.slot || ""), expectedRevision = Number(body.expectedRevision);
     if (!["equip","unequip"].includes(action) || !Number.isInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_gear_request" }, 400);
-    if (action === "equip" && !Object.prototype.hasOwnProperty.call(SERVER_GEAR_SLOTS,itemId)) return response({ error: "unknown_equipment" }, 400);
+    if (action === "equip" && !serverGearInfo(itemId)) return response({ error: "unknown_equipment" }, 400);
     if (action === "unequip" && !["head","body","legs","feet","hands","back"].includes(slot)) return response({ error: "invalid_equipment_slot" }, 400);
     const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!saved) return response({ error: "player_save_unavailable" }, 409);
@@ -374,7 +393,7 @@ async function handle(request, env) {
     let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
     snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
     snapshot.equipment = snapshot.equipment && typeof snapshot.equipment === "object" && !Array.isArray(snapshot.equipment) ? snapshot.equipment : {};
-    const targetSlot = action === "equip" ? SERVER_GEAR_SLOTS[itemId] : slot;
+    const targetSlot = action === "equip" ? serverGearInfo(itemId).slot : slot;
     if (action === "equip") {
       if ((Number(snapshot.inventory[itemId]) || 0) < 1) return response({ error: "item_not_owned" }, 409);
       const previous = snapshot.equipment[targetSlot];
