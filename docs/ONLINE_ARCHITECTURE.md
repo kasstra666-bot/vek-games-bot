@@ -10,7 +10,7 @@
 1. Mini App (site/) — визуализация и ввод действий. Данные браузера не считаются доверенными.
 2. Online API (workers/api/) — проверка Telegram initData, сессии и игровые команды.
 3. D1 — идентичность, серверные сохранения, общие события, гильдии и торговые лоты.
-4. Durable Objects — комнаты районов, кооперативные экспедиции, чат и синхронизация (позднее).
+4. Durable Objects — постоянные realtime-комнаты отрядного чата; realtime-синхронизация совместных экспедиций остаётся следующим этапом.
 5. GitHub Actions — проверки Worker и браузерной совместимости.
 
 ## Реализовано
@@ -47,18 +47,22 @@
 - Оба способа входа используют один D1-профиль; локальные сохранения не переносятся и не становятся источником прогресса.
 
 ## Развёртывание
-1. Создать D1: `npx wrangler d1 create vek-games-online`.
-2. Подставить полученный `database_id` в корневой `wrangler.toml`.
-3. Выполнить миграции: `npx wrangler d1 migrations apply vek-games-online --remote --config wrangler.toml`.
-4. Добавить секрет API Worker: `npx wrangler secret put BOT_TOKEN --config wrangler.toml`.
-5. Указать origin Mini App в `ALLOWED_ORIGINS` корневого `wrangler.toml`.
-6. Сначала развернуть API Worker: `npx wrangler deploy --config wrangler.toml`. Service Binding требует, чтобы целевой Worker уже существовал.
-7. Развернуть сайт-шлюз: `npx wrangler deploy --config site/wrangler.jsonc`. Site Worker проксирует все `/api/*` через Service Binding `API` к Worker `vek-games-online-api`; публичный API URL в клиенте не нужен.
-8. Bot token хранить только как Worker secret, никогда не публиковать в клиентском коде.
 
-### Автоматический production deploy
+### Уже подготовлено
+- Production D1 `vek-games-online` создана; ID в `wrangler.toml`: `171f7e18-e575-439b-8ac6-e190680a233e`.
+- Отдельная Preview D1 создана; ID: `d76fa083-45a0-4379-8cc4-74b64873bc61`.
+- Production origin указан в `ALLOWED_ORIGINS`.
+- В GitHub Actions repository secrets добавлены `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` и `BOT_TOKEN`. Отдельный секрет `D1_DATABASE_ID` не требуется: production ID берётся из `wrangler.toml`.
+- API Worker называется `vek-games-online-api`; сайт Worker проксирует `/api/*` к нему через Service Binding `API`.
 
-После создания D1 и проверки PR можно развернуть оба Worker одной ручной GitHub Actions операцией. Добавить в Settings → Secrets and variables → Actions следующие repository secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts Edit и D1 Edit), `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID` и `BOT_TOKEN`. Затем выполнить workflow `Deploy VEK GAMES online stack` на ветке `main` и явно подтвердить production deploy. Workflow сначала применяет все D1 migrations, затем задаёт секрет Telegram-бота, разворачивает API Worker и только после него — сайт-шлюз с Service Binding. Секреты и database ID не попадают в клиентский код или git.
+### Порядок выпуска
+1. Сначала проверить и объединить интеграционный PR в `main`; PR #45 пока открыт и не объединён.
+2. Открыть GitHub Actions → `Deploy VEK GAMES online stack`.
+3. Выбрать ветку `main`, установить `confirm_production = true` и запустить workflow только после финальной проверки.
+4. Workflow проверяет три секрета, применяет ожидающие D1 migrations к production D1, устанавливает `BOT_TOKEN` как Worker secret, разворачивает API Worker, затем сайт-шлюз.
+5. После успешного workflow отдельно проверить Telegram Mini App, браузерную авторизацию, API, сохранение персонажа, PvE/PvP и чат.
+
+Workflow намеренно не запускается автоматически и требует явного подтверждения production. До его успешного завершения нельзя считать общий мир опубликованным. Не запускать команды с удалением таблиц или сбросом базы. Bot token хранится только в GitHub Actions secret и Worker secret, не в клиентском коде.
 
 ## Серверный боевой цикл
 - `POST /api/expeditions/start` создаёт серверную экспедицию и выбирает encounter.
@@ -74,8 +78,8 @@ C — постоянный мир: общие районные события и
 D — социальные системы: профили, друзья, отряды, гильдии, чат, совместные экспедиции и рейдовые боссы.
 E — экономика и PvP: серверный рынок, безопасная передача предметов, дуэли и PvP-зоны.
 
-## Текущие ограничения
-Worker и D1 ещё не настроены для production: `wrangler.toml` содержит placeholder `database_id`. Production-клиент закрывает игровой интерфейс без Telegram-авторизации и при недоступности API; реальный общий мир не включится до создания D1, применения миграций, установки секретов и развёртывания Worker.
+## Текущие ограничения (26 декабря 2026)
+Production D1, Cloudflare account/API credentials и GitHub Actions secrets подготовлены. Однако миграции новой интеграционной ветки ещё не применены к production, API Worker и сайт-шлюз не развернуты из этой ветки, а PR #45 не объединён с `main`. Поэтому текущий публичный сайт ещё нельзя считать переведённым на новую онлайн-сборку. До подтверждённого production workflow не сбрасывать и не изменять данные production D1. Для входа с обычного браузера дополнительно требуется привязать домен сайта к Telegram Login Widget через @BotFather `/setdomain`.
 
 ## Чистый старт
 - Старый локальный прогресс не переносится ни автоматически, ни по кнопке.
