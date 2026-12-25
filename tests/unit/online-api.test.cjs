@@ -233,3 +233,61 @@ test('server rejects stale cloud revisions for skill upgrades', async () => {
   assert.equal((await response.json()).revision, 7);
   assert.equal(fixture.getSnapshot().skills.combat, undefined);
 });
+
+test('server validates and persists the initial player class selection', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({ playerClass: 'scout', classChangedAt: null, classSelectionConfirmed: false, health: 80, shelter: { medbay: 0 } }, 3);
+  const response = await worker.fetch(new Request('https://api.example/api/player/class/select', {
+    method: 'POST', headers: { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ playerClass: 'soldier', expectedRevision: 3 })
+  }), fixture.env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.playerClass, 'soldier');
+  assert.equal(result.health, 96);
+  assert.equal(result.revision, 4);
+  assert.equal(fixture.getSnapshot().classSelectionConfirmed, true);
+});
+
+test('server enforces the 24-hour class change cooldown', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({ playerClass: 'soldier', classChangedAt: Date.now(), classSelectionConfirmed: true, health: 120 }, 2);
+  const response = await worker.fetch(new Request('https://api.example/api/player/class/select', {
+    method: 'POST', headers: { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ playerClass: 'medic', expectedRevision: 2 })
+  }), fixture.env);
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, 'class_change_cooldown');
+  assert.equal(fixture.getSnapshot().playerClass, 'soldier');
+});
+
+test('server rejects unknown classes and stale class selection revisions', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({ playerClass: 'scout', classChangedAt: null }, 5);
+  const invalid = await worker.fetch(new Request('https://api.example/api/player/class/select', {
+    method: 'POST', headers: { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ playerClass: 'raider', expectedRevision: 5 })
+  }), fixture.env);
+  assert.equal(invalid.status, 400);
+  const stale = await worker.fetch(new Request('https://api.example/api/player/class/select', {
+    method: 'POST', headers: { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ playerClass: 'medic', expectedRevision: 4 })
+  }), fixture.env);
+  assert.equal(stale.status, 409);
+  assert.equal(fixture.getSnapshot().playerClass, 'scout');
+});
+
+test('class selection preserves health ratio including equipped gear and vitality talents', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({
+    playerClass: 'scout', classChangedAt: null, health: 54,
+    equipment: { body: 'vest' }, skills: { vitality: 1 }, shelter: { medbay: 0 }
+  }, 9);
+  const response = await worker.fetch(new Request('https://api.example/api/player/class/select', {
+    method: 'POST', headers: { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ playerClass: 'soldier', expectedRevision: 9 })
+  }), fixture.env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.health, 64);
+});
