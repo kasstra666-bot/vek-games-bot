@@ -219,7 +219,7 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - `POST /api/pvp/challenge` accepts a friend's public ID and one of the four known regions; self-challenges, non-friends, defeated characters, active expeditions, and players already engaged in a duel are rejected.
 - `POST /api/pvp/respond` lets only the invited player accept or decline. Invitations expire after ten minutes. Acceptance rechecks both server-owned character snapshots, health, and activity locks before creating the initial server-side combat state.
 - `POST /api/pvp/cancel` lets only the challenger cancel a pending invitation.
-- This is the invitation and duel-session foundation only. PvP turn resolution, rewards, rating changes, client controls, and live synchronization are intentionally not enabled until their server-authoritative combat and replay-protection tests are added.
+- This section records the initial invitation foundation; turn resolution, rating and the Arena controls are described in the following PvP sections.
 
 ## PvP duel turns (server-authoritative foundation)
 - Migration `0012_pvp_duels.sql` stores friend-only invitations and duel state; `0013_pvp_duel_actions.sql` stores idempotent action results with unique action IDs and duel sequence numbers.
