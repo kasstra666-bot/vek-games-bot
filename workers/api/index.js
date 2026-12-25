@@ -101,7 +101,7 @@ const SERVER_EVENT_CHOICES={
 
 const SERVER_EVENT_RARITY_MULT = {common:1,uncommon:1.3,rare:1.8,epic:2.7,legendary:4};
 const SERVER_EVENT_REGION = {station:{name:'Станция «Эхо»',risk:3,coins:[12,22],xp:[16,25]},market:{name:'Неон-маркет',risk:7,coins:[20,34],xp:[24,36]},park:{name:'Заросший парк',risk:12,coins:[30,48],xp:[34,49]},factory:{name:'Старая фабрика',risk:18,coins:[44,68],xp:[46,64]}};
-function rollServerEvent(regionId){const roll=randomInt(10000),rarity=roll<5500?'common':roll<8200?'uncommon':roll<9500?'rare':roll<9900?'epic':'legendary',pool=SERVER_REGION_EVENTS[regionId]||SERVER_REGION_EVENTS.station,entry=pool.find(x=>x[0]===rarity)||pool[0],choices=SERVER_EVENT_CHOICES[regionId]?.[rarity]||SERVER_EVENT_CHOICES.station[rarity];return {rarity,title:entry[1],place:entry[2],desc:entry[3],choices:choices.map(x=>({id:x[0],title:x[1],description:x[2]}))};}
+function rollServerEvent(regionId){const roll=randomInt(10000),rarity=roll<5500?'common':roll<8200?'uncommon':roll<9500?'rare':roll<9900?'epic':'legendary',pool=SERVER_REGION_EVENTS[regionId]||SERVER_REGION_EVENTS.station,entry=pool.find(x=>x[0]===rarity)||pool[0],choices=SERVER_EVENT_CHOICES[regionId]?.[rarity]||SERVER_EVENT_CHOICES.station[rarity];return {rarity,title:entry[1],place:entry[2],desc:entry[3],choices};}
 
 const REGION_ENCOUNTERS = {
   station: { difficulty: 1, enemies: [["Туннельный мародёр",38,7,8,"ambush"],["Бродячий дрон",32,8,10,"drone_burst"],["Сборщик металлолома",44,9,6,"scavenge"]], rarity:["common","uncommon","uncommon"], danger:.30 },
@@ -357,12 +357,12 @@ function resolveServerEvent(snapshot,run,choiceId){
  inventory[guaranteed[0]]=(Number(inventory[guaranteed[0]])||0)+guaranteedQty;
  let drop=null;
  const chance={common:.35,uncommon:.55,rare:.78,epic:.94,legendary:1}[rarity]||.35;
- const scoutBonus=staff.scout?.08+rank('scout')*.02+(sStory?.05:0);
+ const scoutBonus=staff.scout ? 0.08+rank('scout')*.02+(sStory ? 0.05 : 0) : 0;
  if(randomFloat()<Math.min(.99,chance+(passive==='resources'?artifactBonus/100:0)+serverEventTalent(snapshot,'loot')/100+(staff.scout?scoutBonus:0))){
   const pool=SERVER_LOOT[run.region_id]?.[rarity]||SERVER_LOOT[run.region_id]?.common||["scrap"];drop=pool[randomInt(pool.length)];inventory[drop]=(Number(inventory[drop])||0)+1;
  }
  let gearDrop=null;
- const gearChance=Math.min(.5,({common:.12,uncommon:.17,rare:.23,epic:.30,legendary:.38}[rarity]||.12)+(Number(shelter.workshop)||0)*.04+(stories.scout?.choice==='cartography'?.05:0));
+ const gearChance=Math.min(.5,({common:.12,uncommon:.17,rare:.23,epic:.30,legendary:.38}[rarity]||.12)+(Number(shelter.workshop)||0)*.04+(stories.scout?.choice==='cartography' ? 0.05 : 0));
  if(randomFloat()<gearChance){
   const tiers=["common","uncommon","rare","epic","legendary"],idx=tiers.indexOf(rarity),available=tiers.slice(0,Math.max(1,idx+1)),weights=available.map((_,i)=>(i+1)**2);
   let roll=randomFloat()*weights.reduce((a,b)=>a+b,0),picked=available[0];for(let i=0;i<available.length;i++){roll-=weights[i];if(roll<=0){picked=available[i];break;}}
@@ -370,11 +370,7 @@ function resolveServerEvent(snapshot,run,choiceId){
   gearDrop="gear_"+run.region_id+"_"+slot+"_"+picked+"_"+(variant+1);inventory[gearDrop]=(Number(inventory[gearDrop])||0)+1;
  }
  if(passive==='coins'&&randomFloat()<artifactBonus/100)coins*=2;
- let incoming=Math.max(1,Math.round(Math.max(1,damage)*(1-Math.max(0,Math.min(.6,0))/1)));
- const reduction=Math.max(0,Math.min(.6,(Number(snapshot.skills?.bulwark)||0)*3/100+(Number(snapshot.skills?.stability)||0)*4/100+(Number(snapshot.skills?.lastStand)||0)*5/100));
- incoming=Math.max(1,Math.round(Math.max(1,damage)*(1-reduction)));
- if((snapshot.playerClass||'scout')==='soldier')incoming=Math.round(incoming*.88);
- damage=incoming;
+ damage=incomingCombatDamage(damage,snapshot);
  if(snapshot.playerClass==='scout'){if(randomFloat()<.18)coins+=5;if(!drop&&randomFloat()<.12){const pool=SERVER_LOOT[run.region_id]?.[rarity]||SERVER_LOOT[run.region_id]?.common;drop=pool[randomInt(pool.length)];inventory[drop]=(Number(inventory[drop])||0)+1;}}
  if(snapshot.playerClass==='engineer'&&randomFloat()<.25&&!drop){drop='scrap';inventory.scrap=(Number(inventory.scrap)||0)+1;}
  if(staff.engineer&&randomFloat()<.10+rank('engineer')*.05+(stories.engineer?.choice==='salvage'?.05:0)&&!drop){drop='scrap';inventory.scrap=(Number(inventory.scrap)||0)+1;}
