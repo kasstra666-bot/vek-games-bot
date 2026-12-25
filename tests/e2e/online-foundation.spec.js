@@ -563,7 +563,7 @@ test('production browser entry is blocked until Telegram online authentication',
   }));
   await page.goto('/');
   await expect(page.locator('#onlineGate')).toBeVisible();
-  await expect(page.locator('#onlineGate')).toContainText('локальная игра отключена');
+  await expect(page.locator('#onlineGate')).toContainText('Для браузерной версии войдите через Telegram.');
   await expect(page.locator('#onlineGate a')).toHaveAttribute('href', 'https://t.me/Vekgame_bot');
   await expect(page.locator('#onlineStatus')).toContainText('ОЖИДАНИЕ TELEGRAM');
 });
