@@ -684,6 +684,81 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
 });
 
 
+
+test('campaign final mission starts the matching boss from server story state only', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const snapshot={health:100,level:1,story:{chapter:1,step:3},shelterStaffProgress:{scout:{rank:0}}};
+  let inserted=null;
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot)};
+      if(sql.includes('SELECT id FROM expedition_runs'))return null;
+      return null;
+    },
+    async run(){if(sql.includes('INSERT INTO expedition_runs'))inserted=this.values;return {meta:{changes:1}};}
+  };}};
+  const response=await worker.fetch(new Request('https://api.example/api/expeditions/start',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',taskIndex:2,boss:true,reward:{credits:999999}})
+  }),{DB});
+  assert.equal(response.status,201);
+  const payload=await response.json();
+  assert.equal(payload.enemy.boss,true);
+  assert.equal(payload.enemy.name,'Смотритель Нулевой платформы');
+  assert.equal(payload.enemy.phase,1);
+  assert.equal(payload.enemy.maxHp,payload.enemy.hp);
+  assert.equal(inserted[4]&&JSON.parse(inserted[4]).boss,true);
+  assert.equal(payload.event,null);
+});
+
+test('server boss victory awards artifact and advances campaign exactly once', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let snapshot={credits:100,xp:0,level:1,health:80,playerClass:'soldier',skills:{},inventory:{},artifacts:[],bossesDefeated:0,runs:0,
+    story:{chapter:1,step:3,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false},log:[]};
+  let revision=4,batches=0;
+  let run={id:'boss-run-0001',region_id:'station',task_index:2,
+    encounter_json:JSON.stringify({name:'Смотритель Нулевой платформы',boss:true,bossRegion:'station',hp:1,maxHp:100,attack:8,baseAttack:8,agility:5,skill:'boss_signal',rarity:'divine',phase:1}),
+    combat_json:JSON.stringify({name:'Смотритель Нулевой платформы',boss:true,bossRegion:'station',hp:0,maxHp:100,attack:8,baseAttack:8,agility:5,skill:'boss_signal',rarity:'divine',phase:1,taskIndex:2,energy:2,maxEnergy:6,turns:0,enemyStatuses:{},playerStatuses:{}}),
+    action_seq:0,last_action_id:null,status:'active'};
+  const DB={
+    prepare(sql){const statement={sql,values:[],bind(...values){this.values=values;return this;},
+      async first(){
+        if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+        if(sql.includes('SELECT id, region_id, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
+        if(sql.includes('SELECT snapshot_json, revision FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision};
+        return null;
+      }};return statement;},
+    async batch(statements){
+      batches++;
+      snapshot=JSON.parse(statements[0].values[0]);revision++;
+      run={...run,combat_json:statements[1].values[0],action_seq:1,last_action_id:statements[1].values[1],status:'completed'};
+      return [{meta:{changes:1}},{meta:{changes:1}}];
+    }
+  };
+  const send=()=>worker.fetch(new Request('https://api.example/api/expeditions/action',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({runId:run.id,actionId:'boss-action-0001',expectedSeq:0,action:'attack',reward:{credits:999999,artifact:'forged'}})
+  }),{DB});
+  const response=await send();
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.status,'completed');
+  assert.equal(payload.reward.artifact.name,'Сердце последнего сигнала');
+  assert.equal(payload.reward.artifact.region,'station');
+  assert.equal(snapshot.artifacts.length,1);
+  assert.equal(snapshot.bossesDefeated,1);
+  assert.equal(snapshot.runs,1);
+  assert.equal(snapshot.story.step,4);
+  assert.ok(snapshot.credits>100&&snapshot.credits<10000);
+  assert.equal(revision,5);
+  assert.equal(batches,1);
+  const replay=await send();
+  assert.equal(replay.status,200);
+  assert.equal((await replay.json()).replayed,true);
+  assert.equal(batches,1);
+});
+
 test('campaign briefing and chapter choices are validated and saved by the server', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   let snapshot={credits:100,xp:0,level:1,health:100,story:{chapter:1,step:4,clues:['clue-a','clue-b','clue-c'],decisions:{},decisionIds:{},rewardsClaimed:[1],completed:false,rewardClaimed:true},log:[]};
