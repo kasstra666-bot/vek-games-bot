@@ -41,14 +41,13 @@
 
 ## Развёртывание
 1. Создать D1: `npx wrangler d1 create vek-games-online`.
-2. Подставить `database_id` в `wrangler.toml`.
-3. Выполнить миграции: `npx wrangler d1 migrations apply vek-games-online --remote`.
-4. Добавить секрет: `npx wrangler secret put BOT_TOKEN`.
-5. Указать origin Mini App в `ALLOWED_ORIGINS`.
-6. Опубликовать API: `npx wrangler deploy`.
-7. Сначала развернуть API Worker: `npx wrangler deploy --config wrangler.toml` (целевой Worker должен существовать до создания Service Binding).
-8. Развернуть сайт-шлюз: `npx wrangler deploy --config site/wrangler.jsonc`. Site Worker проксирует все `/api/*` через Service Binding `API` к Worker `vek-games-online-api`; публичный API URL в клиенте не нужен.
-9. Bot token не публиковать в клиентском коде.
+2. Подставить полученный `database_id` в корневой `wrangler.toml`.
+3. Выполнить миграции: `npx wrangler d1 migrations apply vek-games-online --remote --config wrangler.toml`.
+4. Добавить секрет API Worker: `npx wrangler secret put BOT_TOKEN --config wrangler.toml`.
+5. Указать origin Mini App в `ALLOWED_ORIGINS` корневого `wrangler.toml`.
+6. Сначала развернуть API Worker: `npx wrangler deploy --config wrangler.toml`. Service Binding требует, чтобы целевой Worker уже существовал.
+7. Развернуть сайт-шлюз: `npx wrangler deploy --config site/wrangler.jsonc`. Site Worker проксирует все `/api/*` через Service Binding `API` к Worker `vek-games-online-api`; публичный API URL в клиенте не нужен.
+8. Bot token хранить только как Worker secret, никогда не публиковать в клиентском коде.
 
 ## Серверный боевой цикл
 - `POST /api/expeditions/start` создаёт серверную экспедицию и выбирает encounter.
