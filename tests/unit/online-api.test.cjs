@@ -712,6 +712,41 @@ test('campaign final mission starts the matching boss from server story state on
   assert.equal(payload.event,null);
 });
 
+
+test('server boss crosses the first phase threshold using authoritative HP state', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let snapshot={credits:100,xp:0,level:1,health:100,playerClass:'soldier',skills:{},inventory:{},artifacts:[],story:{chapter:1,step:3}};
+  let run={id:'boss-phase-0001',region_id:'station',task_index:2,
+    encounter_json:JSON.stringify({name:'Смотритель Нулевой платформы',boss:true,hp:65,maxHp:100,attack:8,baseAttack:8,agility:5,skill:'precision',rarity:'divine',phase:1}),
+    combat_json:null,action_seq:0,last_action_id:null,status:'active'};
+  const DB={
+    prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+      async first(){
+        if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+        if(sql.includes('SELECT id, region_id, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
+        if(sql.includes('SELECT snapshot_json, revision FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision:1};
+        return null;
+      }};},
+    async batch(statements){
+      const combat=JSON.parse(statements[1].values[0]);
+      assert.equal(combat.phase,2);
+      assert.equal(combat.skill,'boss_signal');
+      assert.equal(combat.attack,10);
+      run={...run,combat_json:statements[1].values[0],action_seq:1,last_action_id:statements[1].values[1]};
+      snapshot=JSON.parse(statements[0].values[0]);
+      return [{meta:{changes:1}},{meta:{changes:1}}];
+    }
+  };
+  const response=await worker.fetch(new Request('https://api.example/api/expeditions/action',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({runId:run.id,actionId:'boss-phase-action-1',expectedSeq:0,action:'defend'})
+  }),{DB});
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.combat.phase,2);
+  assert.match(payload.notice,/ФАЗА 2/);
+});
+
 test('server boss victory awards artifact and advances campaign exactly once', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   let snapshot={credits:100,xp:0,level:1,health:80,playerClass:'soldier',skills:{},inventory:{},artifacts:[],bossesDefeated:0,runs:0,
