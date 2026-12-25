@@ -712,6 +712,10 @@ test('campaign briefing and chapter choices are validated and saved by the serve
   assert.equal(payload.story.decisionIds[1],'shared');
   assert.equal(payload.cloudSave.revision,8);
   const briefing=await send('briefing');
-  assert.equal(briefing.status,400);
-  assert.equal(revision,8);
+  assert.equal(briefing.status,200);
+  const started=await briefing.json();
+  assert.equal(started.story.chapter,2);
+  assert.equal(started.story.step,1);
+  assert.equal(started.cloudSave.revision,9);
+  assert.equal(revision,9);
 });
