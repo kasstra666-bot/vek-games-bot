@@ -173,3 +173,90 @@ test('PvP history is authenticated and returns no private Telegram identifiers',
   assert.equal(result.history[0].ratingApplied,true);
   assert.equal(JSON.stringify(result).includes(challenger),false);
 });
+
+
+function queueFixture({candidate=null,busy=false}={}){
+  const calls=[],playerId=challenger,now=Math.floor(Date.now()/1000),duelId='33333333-3333-4333-8333-333333333333';
+  let queued={rating:1030,joined_at:now,expires_at:now+1800};
+  const DB={prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:playerId};
+      if(sql.includes('SELECT 1 AS busy WHERE EXISTS'))return busy?{busy:1}:null;
+      if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:'{"health":100,"level":5}'};
+      if(sql.includes('SELECT rating FROM pvp_ratings'))return {rating:1030};
+      if(sql.includes('SELECT joined_at FROM pvp_duel_queue'))return {joined_at:now};
+      if(sql.includes('SELECT q.player_id,q.rating,p.first_name,s.snapshot_json FROM pvp_duel_queue'))return candidate;
+      if(sql.includes('INSERT OR IGNORE INTO pvp_duels'))return candidate?{id:duelId}:null;
+      if(sql.includes('SELECT rating,joined_at,expires_at FROM pvp_duel_queue'))return queued;
+      if(sql.includes('SELECT COUNT(*) AS total,SUM'))return {total:1,position:1};
+      if(sql.includes('SELECT COUNT(*) AS total FROM pvp_duel_queue'))return {total:1};
+      return null;
+    },
+    async run(){calls.push({kind:'run',sql,values:this.values});return {meta:{changes:1}};}
+  };return q;}};
+  return {DB,calls,duelId,now};
+}
+async function queueCall(f,path,body,method){
+  worker ||= (await import('../../workers/api/index.js')).default;
+  return worker.fetch(new Request('https://api.example'+path,{
+    method:method|| (body===undefined?'GET':'POST'),
+    headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    ...(body===undefined?{}:{body:JSON.stringify(body)})
+  }),{DB:f.DB});
+}
+
+test('PvP matchmaking requires authentication and validates the selected region',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const unauth=await worker.fetch(new Request('https://api.example/api/pvp/queue/join',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),{DB:{}});
+  assert.equal(unauth.status,401);
+  const f=queueFixture();
+  const invalid=await queueCall(f,'/api/pvp/queue/join',{regionId:'unknown'});
+  assert.equal(invalid.status,400);
+  assert.equal((await invalid.json()).error,'invalid_pvp_region');
+});
+
+test('PvP matchmaking queues a healthy available player when no candidate is found',async()=>{
+  const f=queueFixture();
+  const r=await queueCall(f,'/api/pvp/queue/join',{regionId:'park'});
+  assert.equal(r.status,200);
+  const result=await r.json();
+  assert.equal(result.status,'queued');
+  assert.equal(result.rating,1030);
+  assert.ok(f.calls.some(call=>call.kind==='run'&&call.sql.includes('INSERT INTO pvp_duel_queue')));
+  assert.ok(f.calls.some(call=>call.kind==='first'&&call.sql.includes('pvp_duel_queue q JOIN players')));
+});
+
+test('PvP matchmaking pairs queued players through the existing pending duel workflow',async()=>{
+  const f=queueFixture({candidate:{player_id:challenged,rating:1010,first_name:'Сталкер',snapshot_json:'{"health":90}'}});
+  const r=await queueCall(f,'/api/pvp/queue/join',{regionId:'factory'});
+  assert.equal(r.status,201);
+  const result=await r.json();
+  assert.equal(result.status,'matched');
+  assert.equal(result.duel.status,'pending');
+  assert.equal(result.duel.targetName,'Сталкер');
+  const insert=f.calls.find(call=>call.kind==='first'&&call.sql.includes('INSERT OR IGNORE INTO pvp_duels'));
+  assert.ok(insert);
+  assert.match(insert.sql,/NOT EXISTS/);
+  assert.equal(insert.values.length,(insert.sql.match(/\?/g)||[]).length);
+  assert.ok(f.calls.some(call=>call.kind==='run'&&call.sql.includes('DELETE FROM pvp_duel_queue')));
+});
+
+test('PvP matchmaking rejects players already busy in an expedition or duel',async()=>{
+  const f=queueFixture({busy:true});
+  const r=await queueCall(f,'/api/pvp/queue/join',{regionId:'station'});
+  assert.equal(r.status,409);
+  assert.equal((await r.json()).error,'pvp_player_busy');
+});
+
+test('PvP matchmaking queue can be inspected and cancelled by its owner',async()=>{
+  const f=queueFixture();
+  const status=await queueCall(f,'/api/pvp/queue',undefined,'GET');
+  assert.equal(status.status,200);
+  const data=await status.json();
+  assert.equal(data.status,'queued');
+  assert.equal(data.queue.position,1);
+  const cancelled=await queueCall(f,'/api/pvp/queue/cancel',{});
+  assert.equal(cancelled.status,200);
+  assert.ok(f.calls.some(call=>call.kind==='run'&&call.sql.includes('DELETE FROM pvp_duel_queue WHERE player_id=?')));
+});
