@@ -209,7 +209,8 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
   const playerTick=tickServerStatuses(combat,"player");
   if(playerTick>0)snapshot.health=Math.max(0,snapshot.health-incomingCombatDamage(playerTick,snapshot));
   const stunned=!!combat.enemyStatuses?.stun?.turns;
-  if(stunned){combat.enemyStatuses.stun.turns--;if(combat.enemyStatuses.stun.turns<=0)delete combat.enemyStatuses.stun;notice+=" Противник оглушён и пропускает ход.";}
+  if(snapshot.health<=0) { /* periodic effects already ended the turn */ }
+  else if(stunned){combat.enemyStatuses.stun.turns--;if(combat.enemyStatuses.stun.turns<=0)delete combat.enemyStatuses.stun;notice+=" Противник оглушён и пропускает ход.";}
   else {
     const dodge=Math.min(.65,stats.agility*.012+combatSkillBonus(snapshot,"dodge")/100), guaranteed=!!combat.guaranteedDodge;
     combat.guaranteedDodge=false;
