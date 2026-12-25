@@ -45,6 +45,9 @@ jobs:
       - name: Test PvP database engagement locks
         run: python tests/unit/pvp_locks_test.py
 
+      - name: Test cross-mode expedition activity locks
+        run: python tests/unit/activity_locks_test.py
+
       - name: Install test dependencies
         run: npm install --no-package-lock
 
