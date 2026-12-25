@@ -166,3 +166,70 @@ for (const retiredPath of ['/api/player/migrate', '/api/player/import-local']) {
     assert.equal((await response.json()).error, 'not_found');
   });
 }
+
+function makeSkillEnv(snapshot, revision = 1) {
+  const calls = [], token = 'test-session-token';
+  let stored = JSON.stringify(snapshot), currentRevision = revision;
+  const DB = { prepare(sql) { const q = { sql, values: [], bind(...values) { this.values = values; return this; },
+    async first() {
+      calls.push({ kind: 'first', sql: this.sql, values: this.values });
+      if (this.sql.includes('SELECT player_id FROM sessions')) return { player_id: '424242' };
+      if (this.sql.includes('SELECT snapshot_json, revision FROM player_saves')) return { snapshot_json: stored, revision: currentRevision };
+      return null;
+    },
+    async run() {
+      calls.push({ kind: 'run', sql: this.sql, values: this.values });
+      if (this.sql.includes('UPDATE player_saves')) {
+        if (currentRevision !== this.values[3]) return { meta: { changes: 0 } };
+        stored = this.values[0]; currentRevision++; return { meta: { changes: 1 } };
+      }
+      return { meta: { changes: 1 } };
+    }
+  }; return q; } };
+  return { env: { DB }, calls, token, getSnapshot: () => JSON.parse(stored), getRevision: () => currentRevision };
+}
+
+test('server awards skill upgrades only after validating points and prerequisites', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({ skillPoints: 3, skills: { power: 1 } }, 4);
+  const response = await worker.fetch(new Request('https://api.example/api/player/skills/upgrade', {
+    method: 'POST', headers: { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ skillId: 'combat', expectedRevision: 4 })
+  }), fixture.env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.level, 1);
+  assert.equal(result.skillPoints, 1);
+  assert.equal(result.revision, 5);
+  assert.equal(fixture.getSnapshot().skills.combat, 1);
+});
+
+test('server rejects skill upgrades with missing prerequisites or insufficient points', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const locked = makeSkillEnv({ skillPoints: 20, skills: {} });
+  const lockedResponse = await worker.fetch(new Request('https://api.example/api/player/skills/upgrade', {
+    method: 'POST', headers: { authorization: 'Bearer ' + locked.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ skillId: 'combat', expectedRevision: 1 })
+  }), locked.env);
+  assert.equal(lockedResponse.status, 403);
+  assert.equal((await lockedResponse.json()).error, 'skill_prerequisite_locked');
+  const poor = makeSkillEnv({ skillPoints: 0, skills: { power: 1 } });
+  const poorResponse = await worker.fetch(new Request('https://api.example/api/player/skills/upgrade', {
+    method: 'POST', headers: { authorization: 'Bearer ' + poor.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ skillId: 'combat', expectedRevision: 1 })
+  }), poor.env);
+  assert.equal(poorResponse.status, 409);
+  assert.equal((await poorResponse.json()).error, 'insufficient_skill_points');
+});
+
+test('server rejects stale cloud revisions for skill upgrades', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({ skillPoints: 3, skills: { power: 1 } }, 7);
+  const response = await worker.fetch(new Request('https://api.example/api/player/skills/upgrade', {
+    method: 'POST', headers: { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ skillId: 'combat', expectedRevision: 6 })
+  }), fixture.env);
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).revision, 7);
+  assert.equal(fixture.getSnapshot().skills.combat, undefined);
+});
