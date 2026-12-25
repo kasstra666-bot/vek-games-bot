@@ -34,6 +34,11 @@ jobs:
       - name: Check online API syntax
         run: npm run check:online
 
+      - name: Validate Cloudflare Worker deployment configurations
+        run: |
+          npx --yes wrangler@latest deploy --dry-run --outdir /tmp/vek-api-dry-run --config wrangler.toml
+          npx --yes wrangler@latest deploy --dry-run --outdir /tmp/vek-site-dry-run --config site/wrangler.jsonc
+
       - name: Test online API authorization and expedition rules
         run: npm run test:online
 
