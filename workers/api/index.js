@@ -348,7 +348,7 @@ function resolveServerEvent(snapshot,run,choiceId){
  const equipped=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact),passive=equipped?.passive,artifactBonus=Math.max(0,Number(equipped?.passiveValue)||0);
  const rank=id=>Math.max(0,Math.min(3,Number(progress[id]?.rank)||0));
  const qStory=stories.quartermaster?.choice==='broker',sStory=stories.scout?.choice==='cache';
- let coins=Math.round((region.coins[0]+randomFloat()*(region.coins[1]-region.coins[0]))*mult*.82*(passive==='coins'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'coins')/100)*(1+(Number(shelter.generator)||0)*.08)*(staff.quartermaster?1.08+rank('quartermaster')*.02+(qStory?.05:0):1));
+ let coins=Math.round((region.coins[0]+randomFloat()*(region.coins[1]-region.coins[0]))*mult*.82*(passive==='coins'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'coins')/100)*(1+(Number(shelter.generator)||0)*.08)*(staff.quartermaster?1.08+rank('quartermaster')*.02+(qStory ? 0.05 : 0):1));
  let xp=Math.round((region.xp[0]+randomFloat()*(region.xp[1]-region.xp[0]))*mult*.8*(passive==='xp'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'xp')/100));
  let damage=Math.round(region.risk*(rarity==='legendary'?.75:rarity==='epic'?.5:rarity==='rare'?.35:.2));
  damage=Math.round(damage*(1-(Number(shelter.radio)||0)*.08));
@@ -373,7 +373,7 @@ function resolveServerEvent(snapshot,run,choiceId){
  damage=incomingCombatDamage(damage,snapshot);
  if(snapshot.playerClass==='scout'){if(randomFloat()<.18)coins+=5;if(!drop&&randomFloat()<.12){const pool=SERVER_LOOT[run.region_id]?.[rarity]||SERVER_LOOT[run.region_id]?.common;drop=pool[randomInt(pool.length)];inventory[drop]=(Number(inventory[drop])||0)+1;}}
  if(snapshot.playerClass==='engineer'&&randomFloat()<.25&&!drop){drop='scrap';inventory.scrap=(Number(inventory.scrap)||0)+1;}
- if(staff.engineer&&randomFloat()<.10+rank('engineer')*.05+(stories.engineer?.choice==='salvage'?.05:0)&&!drop){drop='scrap';inventory.scrap=(Number(inventory.scrap)||0)+1;}
+ if(staff.engineer&&randomFloat()<.10+rank('engineer')*.05+(stories.engineer?.choice==='salvage' ? 0.05 : 0)&&!drop){drop='scrap';inventory.scrap=(Number(inventory.scrap)||0)+1;}
  if(run.region_id==='factory'&&stories.engineer?.choice==='precision'&&randomFloat()<.05)inventory.circuit=(Number(inventory.circuit)||0)+1;
  const maxHp=combatMaxHealth(snapshot,combatPlayerStats(snapshot));
  snapshot.health=Math.max(1,Math.min(maxHp,Number(snapshot.health)||1)-damage);
