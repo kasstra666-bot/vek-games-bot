@@ -123,6 +123,41 @@ const SERVER_RESOURCE_SELL_PRICES = {
  steelBearing:5,ceramicPlate:11,servoMotor:26,reactorGlass:49,singularityCore:110
 };
 const SERVER_GEAR_SLOTS = { jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back" };
+
+const SERVER_HOME_TASK_GROUPS = [
+  {key:"runs",thresholds:[1,2,3,5,7,10,15,20,30,40]},
+  {key:"bosses",thresholds:[1,2,3,4,5,6,7,8,9,10]},
+  {key:"levels",thresholds:[2,3,4,5,6,7,8,9,10,11]},
+  {key:"scrap",thresholds:[5,7,10,12,15,18,20,25,30,40]},
+  {key:"fabric",thresholds:[4,5,7,9,12,15,18,20,25,30]},
+  {key:"cells",thresholds:[3,4,5,7,9,12,15,18,20,25]},
+  {key:"artifacts",thresholds:[1,2,3,4,5,6,7,8,9,10]},
+  {key:"gear",thresholds:[1,2,3,4,5,6,7,8,9,10]},
+  {key:"story",thresholds:[1,2,3,4,5,6,7,8,9,10]},
+  {key:"skills",thresholds:[1,2,3,4,5,6,7,8,9,10]}
+];
+const SERVER_HOME_TASKS = SERVER_HOME_TASK_GROUPS.flatMap((group,groupIndex)=>group.thresholds.map((threshold,index)=>({
+  id:group.key+"_"+(index+1),group:group.key,number:groupIndex*10+index+1,
+  target:threshold-(index?group.thresholds[index-1]:0),threshold,index,groupIndex
+})));
+function serverHomeTaskMetric(snapshot,key) {
+  const inventory=snapshot.inventory&&typeof snapshot.inventory==="object"&&!Array.isArray(snapshot.inventory)?snapshot.inventory:{};
+  const equipment=snapshot.equipment&&typeof snapshot.equipment==="object"&&!Array.isArray(snapshot.equipment)?snapshot.equipment:{};
+  if(key==="runs")return Math.max(0,Number(snapshot.runs)||0);
+  if(key==="bosses")return Math.max(0,Number(snapshot.bossesDefeated)||0);
+  if(key==="levels")return Math.max(1,Number(snapshot.level)||1);
+  if(key==="scrap"||key==="fabric")return Math.max(0,Number(inventory[key])||0);
+  if(key==="cells")return Math.max(0,Number(inventory.cell)||0);
+  if(key==="artifacts")return Array.isArray(snapshot.artifacts)?snapshot.artifacts.length:0;
+  if(key==="gear")return Object.keys(SERVER_GEAR_SLOTS).filter(id=>(Number(inventory[id])||0)>0||Object.values(equipment).includes(id)).length;
+  if(key==="story") {
+    const story=snapshot.story&&typeof snapshot.story==="object"?snapshot.story:{};
+    return story.completed?12:Math.max(0,(Math.max(1,Number(story.chapter)||1)-1)*3+Math.min(3,Number(story.step)||0));
+  }
+  if(key==="skills")return Object.values(snapshot.skills&&typeof snapshot.skills==="object"?snapshot.skills:{}).reduce((sum,value)=>sum+Math.max(0,Number(value)||0),0);
+  return 0;
+}
+
 const COMBAT_GEAR = {
   jacket:{defense:2},cap:{agility:1},vest:{defense:3,health:3},cargo:{agility:2},trackers:{agility:2},grips:{defense:2,strength:1},
   fieldpack:{health:8,agility:2},helmet:{defense:3},chest:{defense:6,health:5},pants:{defense:2,agility:1},
@@ -515,6 +550,61 @@ async function handle(request, env) {
     const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
     if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
     return response({ ok:true, itemId, price, snapshot, cloudSave:{ schemaVersion:Number(saved.schema_version)||1, revision:expectedRevision+1, updatedAt:now } });
+  }
+
+
+  if (url.pathname === "/api/player/tasks/claim" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const taskId = typeof body.taskId === "string" ? body.taskId : "";
+    const expectedRevision = body.expectedRevision;
+    if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_task_request" }, 400);
+    const taskIndex = SERVER_HOME_TASKS.findIndex(task=>task.id===taskId);
+    if (taskIndex < 0) return response({ error: "unknown_task" }, 400);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision, schema_version FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" }, 404);
+    if (Number(saved.revision) !== expectedRevision) return response({ error: "cloud_save_conflict", revision: Number(saved.revision) }, 409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    snapshot.claimedMiniTasks = Array.isArray(snapshot.claimedMiniTasks) ? snapshot.claimedMiniTasks.filter(id=>typeof id==="string") : [];
+    snapshot.miniTaskBaselines = snapshot.miniTaskBaselines && typeof snapshot.miniTaskBaselines==="object" && !Array.isArray(snapshot.miniTaskBaselines) ? snapshot.miniTaskBaselines : {};
+    const nextIndex = SERVER_HOME_TASKS.findIndex(task=>!snapshot.claimedMiniTasks.includes(task.id));
+    if (nextIndex < 0) return response({ error: "all_tasks_claimed" }, 409);
+    const task = SERVER_HOME_TASKS[nextIndex];
+    if (task.id !== taskId) return response({ error: "task_not_next", nextTaskId: task.id }, 409);
+    const metric = serverHomeTaskMetric(snapshot,task.group);
+    if (!Object.prototype.hasOwnProperty.call(snapshot.miniTaskBaselines,task.id)) {
+      const baseline = task.number === 1 ? 0 : metric;
+      snapshot.miniTaskBaselines[task.id] = baseline;
+      if (task.number !== 1) {
+        const now = Math.floor(Date.now()/1000);
+        const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+        if (Number(update.meta?.changes || 0) !== 1) return response({ error:"cloud_save_conflict" },409);
+        return response({ ok:true, baselineInitialized:true, taskId, snapshot, cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now} });
+      }
+    }
+    const baseline = Math.max(0,Number(snapshot.miniTaskBaselines[task.id])||0);
+    const progress = Math.max(0,metric-baseline);
+    if (progress < task.target) return response({ error:"task_not_complete", progress:Math.min(task.target,progress), target:task.target },409);
+    const index = task.index, groupIndex = task.groupIndex, final = task.number === 100, milestone = task.number % 10 === 0;
+    const coins = final ? 500 : milestone ? 70 + task.number*2 : 8 + ((index+groupIndex)%6)*2;
+    const xp = final ? 150 : milestone ? 18 + Math.floor(task.number*.4) : 2 + ((index+groupIndex)%3);
+    const skillPoints = final ? 10 : milestone ? 1 : 0;
+    snapshot.claimedMiniTasks.push(task.id);
+    snapshot.credits = Math.max(0,Number(snapshot.credits)||0) + coins;
+    const gainedLevels = addServerXp(snapshot,xp);
+    snapshot.skillPoints = Math.max(0,Number(snapshot.skillPoints)||0) + skillPoints;
+    if (taskIndex < SERVER_HOME_TASKS.length-1) {
+      const nextTask = SERVER_HOME_TASKS[taskIndex+1];
+      snapshot.miniTaskBaselines[nextTask.id] = serverHomeTaskMetric(snapshot,nextTask.group);
+    }
+    snapshot.log = Array.isArray(snapshot.log) ? snapshot.log : [];
+    snapshot.log.unshift("Цель выжившего "+task.number+"/100 выполнена: "+task.id+" — +"+coins+" кредитов, +"+xp+" XP"+(skillPoints?" и +"+skillPoints+" очков навыков":"")+".");
+    snapshot.log = snapshot.log.slice(0,6);
+    const now = Math.floor(Date.now()/1000);
+    const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if (Number(update.meta?.changes || 0) !== 1) return response({ error:"cloud_save_conflict" },409);
+    return response({ ok:true, task:{id:task.id,number:task.number,coins,xp,skillPoints,gainedLevels}, snapshot, cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now} });
   }
 
   if (url.pathname === "/api/player/shelter/upgrade" && request.method === "POST") {
