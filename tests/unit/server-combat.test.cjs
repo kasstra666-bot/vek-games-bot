@@ -71,6 +71,7 @@ test('repeating the same action id returns its saved result without applying twi
   assert.equal(second.status,200);
   const replay=await second.json();
   assert.equal(replay.replayed,true);
+  assert.equal(replay.combat.nextDamageBoost,1.5);
   assert.equal(f.run.action_seq,1);
   assert.equal(f.batchCalls,1);
 });
