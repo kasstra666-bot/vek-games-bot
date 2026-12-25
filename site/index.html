@@ -1984,7 +1984,7 @@ async function startSquadChatRealtime(){
    if(squadChatSocket===socket){try{socket.close();}catch{}}
   });
  }catch{
-  if(generation!==squadChatGeneration){squadChatRealtimeConnecting=false;return;}
+  if(generation!==squadChatGeneration)return;
   squadChatRealtimeConnecting=false;startSquadChatPolling();scheduleSquadChatReconnect();
  }
 }
