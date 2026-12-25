@@ -14,6 +14,48 @@ test('online bootstrap waits for Telegram and does not expose a local-import pat
 
 
 
+
+test('Telegram trading terminal can escrow and cancel a shared market listing', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-market-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'market-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'market-player'}}
+  }));
+  let revision=1,listed=false,cancelled=false;
+  let snapshot={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:5,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
+    artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},
+    story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
+  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision,updatedAt:1},snapshot}}));
+  await page.route('**/api/market/listings', route => route.fulfill({json:{ok:true,listings:listed&&!cancelled?[{id:'market-listing-0001',itemId:'scrap',quantity:2,unitPrice:15,sellerTag:'ОПЕРАТИВНИК-AB123',mine:true}]:[],maxActiveListings:10,maxQuantity:99,maxUnitPrice:100000}}));
+  let createPayload=null,cancelPayload=null;
+  await page.route('**/api/market/listings/create', async route => {
+    createPayload=route.request().postDataJSON();listed=true;snapshot={...snapshot,inventory:{...snapshot.inventory,scrap:3}};revision++;
+    await route.fulfill({json:{ok:true,listing:{id:'market-listing-0001',itemId:'scrap',quantity:2,unitPrice:15,mine:true},snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
+  });
+  await page.route('**/api/market/listings/cancel', async route => {
+    cancelPayload=route.request().postDataJSON();cancelled=true;snapshot={...snapshot,inventory:{...snapshot.inventory,scrap:5}};revision++;
+    await route.fulfill({json:{ok:true,listingId:'market-listing-0001',returned:2,snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
+  });
+  await page.goto('/');
+  await page.getByRole('button',{name:'Пропустить'}).click();
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await page.evaluate(()=>{show('shop');showShopTab('market')});
+  await page.locator('#marketItemId').selectOption('scrap');
+  await page.locator('#marketQuantity').fill('2');
+  await page.locator('#marketUnitPrice').fill('15');
+  await page.getByRole('button',{name:'ВЫСТАВИТЬ ЛОТ'}).click();
+  await expect.poll(()=>createPayload).toEqual({itemId:'scrap',quantity:2,unitPrice:15,expectedRevision:1});
+  await expect(page.locator('#playerMarketListings')).toContainText('ТВОЙ ЛОТ');
+  await page.getByRole('button',{name:'СНЯТЬ'}).click();
+  await expect.poll(()=>cancelPayload).toEqual({listingId:'market-listing-0001',expectedRevision:2});
+  const final=await page.evaluate(()=>({scrap:state.inventory.scrap,revision:window.VEK_ONLINE.cloudSave.revision}));
+  expect(final.scrap).toBe(5);
+  expect(final.revision).toBe(3);
+});
+
 test('Telegram city map displays the persistent shared world and active regional events', async ({ page }) => {
   await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
     contentType:'application/javascript',
