@@ -45,6 +45,7 @@ test('Telegram UI hydrates from the cloud snapshot and routes class selection to
       snapshot: { credits: 100, xp: 0, level: 1, health: 120, playerClass: 'soldier', classChangedAt: Date.now(),
         classSelectionConfirmed: true, skillPoints: 0, skills: {}, inventory: { jacket: 1, medkit: 1, cell: 2, scrap: 4, fabric: 3 } } } });
   });
+  await page.addInitScript(() => localStorage.setItem('vek-demo-save', JSON.stringify({ credits: 999999, level: 99, inventory: { core: 999 } })));
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('ПЕРСОНАЖ ПОЛУЧЕН');
   await page.evaluate(() => setClass('soldier'));
@@ -55,6 +56,8 @@ test('Telegram UI hydrates from the cloud snapshot and routes class selection to
     credits: document.querySelector('#credits')?.textContent
   }));
   expect(result).toEqual({ playerClass: 'soldier', revision: 5, credits: '100' });
+  const localSave = await page.evaluate(() => JSON.parse(localStorage.getItem('vek-demo-save')));
+  expect(localSave).toEqual({ credits: 999999, level: 99, inventory: { core: 999 } });
 });
 
 test('Telegram skill upgrades use the server snapshot and revision', async ({ page }) => {
