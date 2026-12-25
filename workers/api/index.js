@@ -676,10 +676,17 @@ function pvpPublicMatch(match,viewerId) {
   };
 }
 function resolvePvpTurn(state,playerId,action) {
-  if(!["attack","heavy","guard"].includes(action))return {error:"invalid_pvp_action"};
+  if(!["attack","heavy","guard","surrender"].includes(action))return {error:"invalid_pvp_action"};
   const attacker=state.players[playerId],defender=Object.values(state.players).find(player=>player.id!==playerId);
   if(!attacker||!defender)return {error:"pvp_state_corrupt"};
   let damage=0,notice="";
+  if(action==="surrender"){
+    state.round=(Number(state.round)||0)+1;
+    state.log=Array.isArray(state.log)?state.log:[];
+    state.log.push({round:state.round,player:attacker.name,action,damage:0,notice:"сдаётся. Победа присуждена сопернику.",at:Math.floor(Date.now()/1000)});
+    state.log=state.log.slice(-24);
+    return {ok:true,action,damage:0,notice:"Ты сдался. Соперник победил.",finished:true,winnerId:defender.id,state};
+  }
   if(action==="guard"){
     attacker.guard=true;
     notice="занимает оборонительную позицию";
@@ -821,8 +828,8 @@ async function handle(request, env) {
     const writes=await env.DB.batch([
       env.DB.prepare("UPDATE pvp_matches SET state_json=?,turn_player_id=?,action_seq=action_seq+1,last_action_id=?,last_result_json=?,status=?,winner_id=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND turn_player_id=?").bind(JSON.stringify(state),turnPlayerId,actionId,JSON.stringify(publicResult),status,winnerId,now,result.finished?now:null,matchId,expectedSeq,playerId),
       env.DB.prepare("INSERT INTO pvp_actions (action_id,match_id,player_id,action_seq,result_json,created_at) SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND action_seq=? AND last_action_id=?)").bind(actionId,matchId,playerId,nextSeq,JSON.stringify(publicResult),now,matchId,nextSeq,actionId),
-      env.DB.prepare("UPDATE pvp_ratings SET rating=MAX(100, rating+20),wins=wins+1,updated_at=? WHERE player_id=? AND EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND last_action_id=? AND status='completed' AND winner_id=?)").bind(now,playerId,matchId,actionId,playerId),
-      env.DB.prepare("UPDATE pvp_ratings SET rating=MAX(100, rating-15),losses=losses+1,updated_at=? WHERE player_id=? AND EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND last_action_id=? AND status='completed' AND winner_id=?)").bind(now,opponentId,matchId,actionId,playerId),
+      env.DB.prepare("UPDATE pvp_ratings SET rating=rating+20,wins=wins+1,updated_at=? WHERE player_id=(SELECT winner_id FROM pvp_matches WHERE id=? AND last_action_id=? AND status='completed')").bind(now,matchId,actionId),
+      env.DB.prepare("UPDATE pvp_ratings SET rating=MAX(100,rating-15),losses=losses+1,updated_at=? WHERE player_id=(SELECT CASE WHEN challenger_id=winner_id THEN opponent_id ELSE challenger_id END FROM pvp_matches WHERE id=? AND last_action_id=? AND status='completed')").bind(now,matchId,actionId),
       env.DB.prepare("DELETE FROM pvp_active_players WHERE match_id=? AND EXISTS (SELECT 1 FROM pvp_matches WHERE id=? AND last_action_id=? AND status='completed')").bind(matchId,matchId,actionId)
     ]);
     if(Number(writes?.[0]?.meta?.changes||0)!==1)return response({error:"concurrent_action_conflict"},409);
