@@ -103,65 +103,66 @@ test('server rejects scout route 7 until scout reaches rank 3', async () => {
   assert.equal((await response.json()).error, 'scout_route_locked');
 });
 
-function makeImportEnv({ revision = 1, priorRun = null } = {}) {
+function makePlayerEnv(existingSave = null) {
   const calls = [], token = 'test-session-token';
+  let save = existingSave;
   const DB = {
     prepare(sql) {
       const statement = { sql, values: [], bind(...values) { this.values = values; return this; },
         async first() {
-          calls.push({ kind:'first', sql:this.sql, values:this.values });
-          if (this.sql.includes('SELECT player_id FROM sessions')) return { player_id:'424242' };
-          if (this.sql.includes('SELECT revision FROM player_saves')) return { revision };
-          if (this.sql.includes('SELECT id FROM expedition_runs')) return priorRun;
+          calls.push({ kind: 'first', sql: this.sql, values: this.values });
+          if (this.sql.includes('SELECT player_id FROM sessions')) return { player_id: '424242' };
+          if (this.sql.includes('SELECT schema_version, revision, updated_at, snapshot_json FROM player_saves')) return save;
           return null;
         },
         async run() {
-          calls.push({ kind:'run', sql:this.sql, values:this.values });
-          return { meta:{ changes: revision === 1 && !priorRun ? 1 : 0 } };
+          calls.push({ kind: 'run', sql: this.sql, values: this.values });
+          if (this.sql.includes('INSERT OR IGNORE INTO player_saves') && !save) save = { schema_version: 1, revision: 1, updated_at: this.values[2], snapshot_json: this.values[1] };
+          return { meta: { changes: 1 } };
         }
       };
       return statement;
     }
   };
-  return { env:{ DB }, calls, token };
+  return { env: { DB }, calls, token, getSave: () => save };
 }
 
-test('one-time local save import advances revision only before server progress',async()=>{
+test('first authenticated player load creates a server-authored clean starter character', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
-  const fixture=makeImportEnv();
-  const response=await worker.fetch(new Request('https://api.example/api/player/import-local',{
-    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
-    body:JSON.stringify({schemaVersion:1,snapshot:{health:73,level:9,inventory:{scrap:12}}})
-  }),fixture.env);
-  assert.equal(response.status,200);
-  const result=await response.json();
-  assert.equal(result.imported,true);
-  assert.equal(result.cloudSave.revision,2);
-  const update=fixture.calls.find(call=>call.kind==='run');
-  assert.match(update.sql,/revision = 1/);
-  assert.match(update.sql,/NOT EXISTS \(SELECT 1 FROM expedition_runs/);
+  const fixture = makePlayerEnv();
+  const response = await worker.fetch(new Request('https://api.example/api/player/me', { headers: { authorization: 'Bearer ' + fixture.token } }), fixture.env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.cloudSave.revision, 1);
+  assert.equal(result.snapshot.level, 1);
+  assert.equal(result.snapshot.xp, 0);
+  assert.equal(result.snapshot.skillPoints, 0);
+  assert.equal(result.snapshot.credits, 100);
+  assert.deepEqual(result.snapshot.inventory, { jacket: 1, medkit: 1, cell: 2, scrap: 4, fabric: 3 });
+  assert.equal(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT OR IGNORE INTO player_saves')), true);
 });
 
-test('local import is blocked after cloud revision advances',async()=>{
+test('existing cloud character is never overwritten by starter initialization', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
-  const fixture=makeImportEnv({revision:3});
-  const response=await worker.fetch(new Request('https://api.example/api/player/import-local',{
-    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
-    body:JSON.stringify({schemaVersion:1,snapshot:{health:1}})
-  }),fixture.env);
-  assert.equal(response.status,409);
-  assert.equal((await response.json()).error,'cloud_save_advanced');
-  assert.equal(fixture.calls.some(call=>call.kind==='run'),false);
+  const existing = { schema_version: 1, revision: 8, updated_at: 123, snapshot_json: JSON.stringify({ level: 7, credits: 999 }) };
+  const fixture = makePlayerEnv(existing);
+  const response = await worker.fetch(new Request('https://api.example/api/player/me', { headers: { authorization: 'Bearer ' + fixture.token } }), fixture.env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.snapshot.level, 7);
+  assert.equal(result.snapshot.credits, 999);
+  assert.equal(result.cloudSave.revision, 8);
+  assert.equal(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT OR IGNORE INTO player_saves')), true);
 });
 
-test('local import is blocked once any server expedition exists',async()=>{
-  worker ||= (await import('../../workers/api/index.js')).default;
-  const fixture=makeImportEnv({priorRun:{id:'existing-run'}});
-  const response=await worker.fetch(new Request('https://api.example/api/player/import-local',{
-    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
-    body:JSON.stringify({schemaVersion:1,snapshot:{health:1}})
-  }),fixture.env);
-  assert.equal(response.status,409);
-  assert.equal((await response.json()).error,'server_progress_exists');
-  assert.equal(fixture.calls.some(call=>call.kind==='run'),false);
-});
+for (const retiredPath of ['/api/player/migrate', '/api/player/import-local']) {
+  test(retiredPath + ' rejects all client-supplied save payloads', async () => {
+    worker ||= (await import('../../workers/api/index.js')).default;
+    const response = await worker.fetch(new Request('https://api.example' + retiredPath, {
+      method: 'POST', headers: { authorization: 'Bearer test-session-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ schemaVersion: 1, snapshot: { level: 99, credits: 999999, skillPoints: 999 } })
+    }), { DB: {} });
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).error, 'not_found');
+  });
+}
