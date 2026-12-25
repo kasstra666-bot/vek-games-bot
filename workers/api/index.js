@@ -840,12 +840,12 @@ async function handle(request, env) {
     if(finished){
       const loserId=winner===duel.challenger_id?duel.challenged_id:duel.challenger_id;
       statements.push(env.DB.prepare("INSERT INTO pvp_duel_results (duel_id,winner_id,loser_id,winner_rating_before,winner_rating_after,loser_rating_before,loser_rating_after,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(duelId,winner,loserId,ratingAward.winner.before,ratingAward.winner.after,ratingAward.loser.before,ratingAward.loser.after,now));
-      statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) VALUES (?,?,1,0,1,?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+excluded.rating),wins=pvp_ratings.wins+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(winner,ratingAward.winner.delta,now));
-      statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) VALUES (?,?,0,1,1,?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+excluded.rating),losses=pvp_ratings.losses+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(loserId,ratingAward.loser.delta,now));
+      statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) VALUES (?,?,1,0,1,?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+(excluded.rating-1000)),wins=pvp_ratings.wins+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(winner,1000+ratingAward.winner.delta,now));
+      statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) VALUES (?,?,0,1,1,?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+(excluded.rating-1000)),losses=pvp_ratings.losses+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(loserId,1000+ratingAward.loser.delta,now));
     }
     const writes=await env.DB.batch(statements);
     const offset=finished?2:0;
-    const expectedWrites=finished?7:2;
+    const expectedWrites=finished?5:2;
     if(writes.slice(0,offset).some(item=>Number(item?.meta?.changes||0)!==1)||writes.slice(offset,offset+expectedWrites).some(item=>Number(item?.meta?.changes||0)!==1))return response({error:"pvp_action_conflict"},409);
     return response(publicResult);
   }
