@@ -1833,7 +1833,7 @@ async function combatAction(action){
  refresh();renderRegionMissions();
 }
 
-function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;const bossWon=!!activeRun.combat.boss;activeRun.combat=null;if(bossWon){advanceStory(chosen,selectedTaskIndex);activeRun=null;refresh()}renderRegionMissions()}
+function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;const bossWon=!!activeRun.combat.boss,serverRun=!!activeRun.serverAuthoritative;activeRun.combat=null;if(serverRun){activeRun=null;selectedTaskIndex=null;refresh();renderRegionMissions();return}if(bossWon){advanceStory(chosen,selectedTaskIndex);activeRun=null;refresh()}renderRegionMissions()}
 function continueAfterAvoid(){if(!activeRun?.combat?.avoided)return;activeRun.combat=null;renderRegionMissions()}
 let selectedTaskIndex=Number.isInteger(state.selectedTaskIndex)?state.selectedTaskIndex:null;
 function openRegionFromMap(id){if(!regions[id])return;show('adventure');chooseRegion(id,'map')}
@@ -1936,7 +1936,7 @@ function resolveEvent(choice){
  refresh();
 }
 function clearMissionSelection(){activeRun=null;selectedTaskIndex=null;renderRegionMissions()}
-function leaveMission(){if(!activeRun){clearMissionSelection();return}const abandon=()=>clearMissionSelection(),message='Покинуть текущую экспедицию? Незавершённый прогресс и награда за эту точку будут потеряны.';if(tg&&typeof tg.showConfirm==='function'){tg.showConfirm(message,confirmed=>{if(confirmed)abandon()});return}if(typeof window.confirm==='function'&&window.confirm(message))abandon()}
+async function leaveMission(){if(!activeRun){clearMissionSelection();return}const abandon=async()=>{if(activeRun?.serverAuthoritative&&activeRun.serverRunId){try{await window.VEK_ONLINE.abandonExpedition(activeRun.serverRunId)}catch(error){const area=document.getElementById('missionArea');if(area){const note=document.createElement('p');note.className='notice';note.textContent='Сервер не подтвердил завершение экспедиции ('+(error.message||'ошибка сети')+'). Текущая схватка сохранена.';area.appendChild(note)}return}}clearMissionSelection()},message='Покинуть текущую экспедицию? Незавершённый прогресс и награда за эту точку будут потеряны.';if(tg&&typeof tg.showConfirm==='function'){tg.showConfirm(message,confirmed=>{if(confirmed)void abandon()});return}if(typeof window.confirm==='function'&&window.confirm(message))await abandon()}
 async function useItem(id){
  const qty=state.inventory[id]||0;if(qty<1)return;
  const effects={medkit:{heal:35,label:'Аптечка'},bandage:{heal:20,label:'Полевой бинт'},herb:{heal:12,label:'Лечебные травы'},water:{heal:8,label:'Вода'}};
