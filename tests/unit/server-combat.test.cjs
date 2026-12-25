@@ -91,3 +91,15 @@ test('server rejects combat requests without a valid session',async()=>{
   const response=await worker.fetch(new Request('https://api.example/api/expeditions/action',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),{DB:{}});
   assert.equal(response.status,401);
 });
+
+test('server records avoid as a terminal non-reward combat outcome',async()=>{
+  const f=combatFixture();
+  const response=await action(f,{runId:f.run.id,actionId:'action-avoid-01',expectedSeq:0,action:'avoid'});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.combat.avoided,true);
+  assert.equal(result.status,'abandoned');
+  assert.equal(result.reward,null);
+  assert.ok(result.player.health<100);
+  assert.equal(f.run.status,'abandoned');
+});
