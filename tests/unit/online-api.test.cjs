@@ -1627,7 +1627,8 @@ test('squad chat requires membership and rejects invalid cursors and payloads',a
 
 test('squad chat persists messages, returns them to members and replays action IDs once',async()=>{
   worker ||= (await import('../../workers/api/index.js')).default;
-  const fixture=makeSquadChatEnv();
+  const fixture=makeSquadChatEnv();let broadcasts=[];
+  fixture.env.SQUAD_ROOMS={idFromName:id=>id,get:()=>({fetch:async request=>{broadcasts.push(await request.json());return new Response(null,{status:204});}})};
   const payload={message:'Проверка связи. Отряд, ответьте.',actionId:'squad-chat-action-0001'};
   const sent=await squadRequest(fixture,'/api/social/squad/chat',payload);
   assert.equal(sent.status,201);
@@ -1638,6 +1639,8 @@ test('squad chat persists messages, returns them to members and replays action I
   assert.equal(replay.status,200);
   assert.equal((await replay.json()).replayed,true);
   assert.equal(fixture.messages.length,1);
+  assert.equal(broadcasts.length,1,'a persisted message is broadcast exactly once');
+  assert.equal(broadcasts[0].message.message,payload.message);
   const history=await squadRequest(fixture,'/api/social/squad/chat');
   const historyBody=await history.json();
   assert.equal(historyBody.messages.length,1);
@@ -1655,4 +1658,41 @@ test('squad chat enforces message length and per-player rate limits',async()=>{
   assert.equal(first.status,201);
   const second=await squadRequest(fixture,'/api/social/squad/chat',{message:'Слишком быстро',actionId:'squad-chat-action-0004'});
   assert.equal(second.status,429);
+});
+
+
+test('squad chat WebSocket tickets are short-lived, single-use and member-bound',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let ticketRow=true,roomRequest=null;
+  const fixture=makeSquadTestEnv({
+    first:(sql,values)=>{
+      if(sql.includes('SELECT sm.squad_id FROM player_squad_members'))return {squad_id:7};
+      if(sql.includes('DELETE FROM squad_chat_tickets WHERE ticket_hash=?')){if(!ticketRow)return null;ticketRow=false;return {player_id:'424242',squad_id:7};}
+      return null;
+    }
+  });
+  fixture.env.ALLOWED_ORIGINS='https://game.example';
+  fixture.env.SQUAD_ROOMS={idFromName:id=>id,get:id=>({fetch:async request=>{roomRequest=request;return new Response('accepted',{status:200});}})};
+  const issued=await worker.fetch(new Request('https://api.example/api/social/squad/chat/ticket',{
+    method:'POST',headers:{authorization:'Bearer squad-session-token','content-type':'application/json'},body:'{}'
+  }),fixture.env);
+  assert.equal(issued.status,200);
+  const ticket=(await issued.json()).ticket;
+  assert.ok(ticket.length>=32);
+  const connected=await worker.fetch(new Request('https://api.example/api/social/squad/chat/socket?ticket='+encodeURIComponent(ticket),{
+    headers:{origin:'https://game.example'}
+  }),fixture.env);
+  assert.equal(connected.status,200);
+  assert.equal(roomRequest.headers.get('upgrade'),'websocket');
+  assert.equal(roomRequest.headers.get('x-vek-player-id'),'424242');
+  assert.equal(roomRequest.headers.get('x-vek-squad-id'),'7');
+  const replay=await worker.fetch(new Request('https://api.example/api/social/squad/chat/socket?ticket='+encodeURIComponent(ticket)),fixture.env);
+  assert.equal(replay.status,401);
+});
+
+test('squad Durable Object refuses non-WebSocket public room access',async()=>{
+  const {SquadRoom}=await import('../../workers/api/index.js');
+  const room=new SquadRoom({}, {DB:{}});
+  const result=await room.fetch(new Request('https://room.internal/connect'));
+  assert.equal(result.status,426);
 });
