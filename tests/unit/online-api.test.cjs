@@ -1617,3 +1617,35 @@ test('player save read requires authentication and returns the cloud snapshot co
   assert.deepEqual(result.snapshot, { level: 9, credits: 321, inventory: { scrap: 8 } });
   assert.equal(fixture.calls.some(call => call.kind === 'run'), false, 'read endpoint must not mutate the cloud save');
 });
+
+test('site Worker proxies API paths to the online API service binding', async () => {
+  const siteWorker = (await import('../../site/worker.mjs')).default;
+  let apiCalls = 0, assetCalls = 0;
+  const response = await siteWorker.fetch(new Request('https://vek-games-bot.kasstra666.workers.dev/api/health'), {
+    API: { async fetch(request) { apiCalls++; assert.equal(new URL(request.url).pathname, '/api/health'); return Response.json({ ok: true, service: 'api' }); } },
+    ASSETS: { async fetch() { assetCalls++; return new Response('asset'); } }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, service: 'api' });
+  assert.equal(apiCalls, 1);
+  assert.equal(assetCalls, 0);
+});
+
+test('site Worker serves static requests through the assets binding', async () => {
+  const siteWorker = (await import('../../site/worker.mjs')).default;
+  const response = await siteWorker.fetch(new Request('https://vek-games-bot.kasstra666.workers.dev/'), {
+    API: { async fetch() { throw new Error('API must not receive static requests'); } },
+    ASSETS: { async fetch(request) { return new Response('index for ' + new URL(request.url).pathname); } }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'index for /');
+});
+
+test('site Worker fails closed when the API service binding is unavailable', async () => {
+  const siteWorker = (await import('../../site/worker.mjs')).default;
+  const response = await siteWorker.fetch(new Request('https://vek-games-bot.kasstra666.workers.dev/api/player/me'), {
+    ASSETS: { async fetch() { return new Response('asset'); } }
+  });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, 'online_api_unavailable');
+});
