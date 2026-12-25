@@ -185,7 +185,7 @@ Worker и D1 ещё не настроены для production: `wrangler.toml` �
 - POST /api/social/friends/request принимает только публичный код, проверяет существование игрока, запрещает запрос самому себе и ограничивает число исходящих незавершённых запросов.
 - Встречные запросы автоматически превращаются в принятую связь; входящие запросы можно принять или отклонить через /api/social/friends/respond.
 - Связи хранятся в D1 с канонической парой ID, внешними ключами и уникальным ограничением. Клиент не может назначить себе союзника или подделать профиль.
-- Telegram UI показывает личный код, контакты и запросы; отряды и совместные вылазки реализованы через D1. Чат и push/realtime-синхронизация ещё не реализованы.
+- Telegram UI показывает личный код, контакты и запросы; отряды и совместные вылазки реализованы через D1. Постоянный чат отряда и realtime-доставка через Durable Objects добавлены миграциями 0015–0016; сообщения доступны только текущим участникам отряда.
 
 
 ## Отряды и приглашения
@@ -196,7 +196,7 @@ Worker и D1 ещё не настроены для production: `wrangler.toml` �
 - `POST /api/social/squad/invite` доступен лидеру и принимает публичный код уже принятого союзника. Незнакомых игроков пригласить нельзя.
 - `POST /api/social/squad/respond` принимает или отклоняет приглашение. Вступление повторно проверяет лимит в четыре места и уникальное членство на стороне D1.
 - `POST /api/social/squad/leave` позволяет участнику покинуть отряд; выход лидера расформировывает отряд и удаляет приглашения.
-- Публичные карточки отряда не раскрывают Telegram ID. Совместные экспедиции, передача лидерства и чат не включены в этот этап и появятся после серверной синхронизации группового боя.
+- Публичные карточки отряда не раскрывают Telegram ID. Совместные экспедиции и передача лидерства описаны в следующих разделах; постоянный чат отряда реализован отдельным realtime-каналом.
 
 
 ### Shared player market
@@ -243,7 +243,7 @@ Worker и D1 ещё не настроены для production: `wrangler.toml` �
 - `GET /api/pvp/leaderboard?limit=10` returns up to 50 public entries plus the authenticated player’s own rating/rank. It exposes public ID, display name and PvP statistics only; Telegram IDs are never returned. The Arena panel displays the top ten and the current player’s record.
 - A completed duel against the same opponent is rated at most once in a rolling 24-hour window. Repeat duels remain playable and count toward W/L/played statistics, but award zero rating; `rating_applied` records this explicitly.
 - `GET /api/pvp/history?limit=20` returns the authenticated player’s latest 50 duel results with opponent display name, district, outcome, and rating change. Telegram IDs and private combat state are not exposed.
-- PvP-дуэли, Elo-рейтинг, история и антифарм реализованы в feature-ветке. Награды XP/валютой, лечение, отступление, очередь подбора соперника и realtime push ещё не реализованы.
+- PvP-дуэли, Elo-рейтинг, история, антифарм и рейтинг-aware очередь подбора реализованы в feature-ветке. Дополнительные XP/валютные награды, лечение и отступление в PvP ещё не реализованы. Realtime push отрядного чата реализован отдельно; обновление статуса дуэлей пока использует polling.
 - Run the focused unit suite with `npm run test:pvp`; the complete server suite includes `npm run test:online` and `npm run test:combat`.
 
 
