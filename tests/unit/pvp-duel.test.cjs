@@ -65,3 +65,20 @@ test('PvP resolves a legal turn on the server and advances the action sequence',
   assert.equal(f.duel.action_seq,1);
   assert.equal(f.batches,1);
 });
+
+test('PvP leaderboard returns public profiles only and clamps its limit',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let requestedLimit=0;
+  const DB={prepare(sql){const q={values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};if(sql.includes('FROM pvp_ratings r WHERE r.player_id=?'))return {rating:1016,wins:1,losses:0,played:1,rank:1};return null;},
+    async all(){if(sql.includes('FROM pvp_ratings r JOIN players')){requestedLimit=q.values[0];return {results:[{public_id:'abc123def456',first_name:'Выживший',username:null,rating:1016,wins:1,losses:0,played:1}]};}return {results:[]};}};
+    return q;
+  }};
+  const r=await worker.fetch(new Request('https://api.example/api/pvp/leaderboard?limit=500',{headers:{authorization:'Bearer '+token}}),{DB});
+  assert.equal(r.status,200);
+  const result=await r.json();
+  assert.equal(requestedLimit,50);
+  assert.equal(result.entries[0].rating,1016);
+  assert.equal(result.me.rank,1);
+  assert.equal(JSON.stringify(result).includes(challenger),false);
+});
