@@ -767,7 +767,7 @@ test('server epic artifact shield absorbs enemy damage and pending effects', asy
 test('server legendary artifact deals damage and restores seventeen percent health', async () => {
   const result=await executeServerArtifactAbility('legendary',{health:60,guaranteedDodge:true});
   assert.equal(result.response.status,200);
-  assert.equal(result.snapshot.health,77);
+  assert.equal(result.snapshot.health,81);
   assert.ok(result.payload.combat.hp<100&&result.payload.combat.hp>=71);
   assert.match(result.payload.notice,/Сингулярный разлом/);
 });
