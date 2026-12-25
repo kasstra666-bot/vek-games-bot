@@ -788,13 +788,14 @@ async function handle(request, env) {
     }catch{return response({error:"player_save_corrupt"},409);}
     const state={players:{[a.id]:a,[b.id]:b},round:0,log:[]},matchId=crypto.randomUUID(),now=Math.floor(Date.now()/1000);
     await env.DB.batch([
-      env.DB.prepare("UPDATE pvp_challenges SET status='accepted',updated_at=? WHERE id=? AND target_id=? AND status='pending' AND expires_at>?").bind(now,challengeId,playerId,now),
-      env.DB.prepare("INSERT OR IGNORE INTO pvp_matches (id,challenge_id,challenger_id,opponent_id,state_json,turn_player_id,action_seq,status,created_at,updated_at) SELECT ?,?,?,?,?,?,0,'active',?,? WHERE EXISTS (SELECT 1 FROM pvp_challenges WHERE id=? AND status='accepted')").bind(matchId,challengeId,String(challenge.challenger_id),playerId,JSON.stringify(state),String(challenge.challenger_id),now,now,challengeId),
-      env.DB.prepare("INSERT OR IGNORE INTO pvp_ratings (player_id,rating,wins,losses,draws,updated_at) VALUES (?,1000,0,0,0,?),(?,1000,0,0,0,?)").bind(String(challenge.challenger_id),now,playerId,now),
-      env.DB.prepare("INSERT INTO pvp_active_players (player_id,match_id) SELECT challenger_id,id FROM pvp_matches WHERE id=? AND status='active' UNION ALL SELECT opponent_id,id FROM pvp_matches WHERE id=? AND status='active'").bind(matchId,matchId)
+      env.DB.prepare("INSERT INTO pvp_active_players (player_id,match_id) SELECT ?,? WHERE EXISTS (SELECT 1 FROM pvp_challenges WHERE id=? AND status='pending' AND expires_at>?) AND NOT EXISTS (SELECT 1 FROM pvp_active_players WHERE player_id IN (?,?)) UNION ALL SELECT ?,? WHERE EXISTS (SELECT 1 FROM pvp_challenges WHERE id=? AND status='pending' AND expires_at>?) AND NOT EXISTS (SELECT 1 FROM pvp_active_players WHERE player_id IN (?,?))").bind(String(challenge.challenger_id),matchId,challengeId,now,String(challenge.challenger_id),playerId,playerId,matchId,challengeId,now,String(challenge.challenger_id),playerId),
+      env.DB.prepare("UPDATE pvp_challenges SET status='accepted',updated_at=? WHERE id=? AND target_id=? AND status='pending' AND expires_at>? AND (SELECT COUNT(*) FROM pvp_active_players WHERE match_id=?)=2").bind(now,challengeId,playerId,now,matchId),
+      env.DB.prepare("INSERT OR IGNORE INTO pvp_matches (id,challenge_id,challenger_id,opponent_id,state_json,turn_player_id,action_seq,status,created_at,updated_at) SELECT ?,?,?,?,?,?,0,'active',?,? WHERE EXISTS (SELECT 1 FROM pvp_challenges WHERE id=? AND status='accepted') AND (SELECT COUNT(*) FROM pvp_active_players WHERE match_id=?)=2").bind(matchId,challengeId,String(challenge.challenger_id),playerId,JSON.stringify(state),String(challenge.challenger_id),now,now,challengeId,matchId),
+      env.DB.prepare("INSERT OR IGNORE INTO pvp_ratings (player_id,rating,wins,losses,draws,updated_at) SELECT ?,1000,0,0,0,? WHERE EXISTS (SELECT 1 FROM pvp_matches WHERE id=?) UNION ALL SELECT ?,1000,0,0,0,? WHERE EXISTS (SELECT 1 FROM pvp_matches WHERE id=?)").bind(String(challenge.challenger_id),now,matchId,playerId,now,matchId),
+      env.DB.prepare("DELETE FROM pvp_active_players WHERE match_id=? AND NOT EXISTS (SELECT 1 FROM pvp_matches WHERE id=?)").bind(matchId,matchId)
     ]);
     const match=await env.DB.prepare("SELECT * FROM pvp_matches WHERE challenge_id=?").bind(challengeId).first();
-    return match?response({ok:true,match:pvpPublicMatch(match,playerId)},201):response({error:"challenge_accept_conflict"},409);
+    return match?response({ok:true,match:pvpPublicMatch(match,playerId)},201):response({error:"pvp_match_conflict"},409);
   }
 
   if(url.pathname==="/api/pvp/match/action"&&request.method==="POST"){
