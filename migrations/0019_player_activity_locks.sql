@@ -96,20 +96,17 @@ END;
 -- race between solo expedition start and squad expedition start.
 CREATE TRIGGER IF NOT EXISTS player_activity_guard_squad_insert
 BEFORE INSERT ON squad_expeditions
-WHEN NEW.status='active'
- AND EXISTS (
-   SELECT 1 FROM player_squad_members sm
-   JOIN player_activity_locks l ON l.player_id=sm.player_id
-   WHERE sm.squad_id=NEW.squad_id
- ) OR EXISTS (
-   SELECT 1 FROM player_squad_members sm
-   JOIN pvp_duel_player_locks l ON l.player_id=sm.player_id
-   WHERE sm.squad_id=NEW.squad_id
- ) OR EXISTS (
-   SELECT 1 FROM player_squad_members sm
-   JOIN pvp_duel_player_locks l ON l.player_id=sm.player_id
-   WHERE sm.squad_id=NEW.squad_id
- )
+WHEN NEW.status='active' AND (
+  EXISTS (
+    SELECT 1 FROM player_squad_members sm
+    JOIN player_activity_locks l ON l.player_id=sm.player_id
+    WHERE sm.squad_id=NEW.squad_id
+  ) OR EXISTS (
+    SELECT 1 FROM player_squad_members sm
+    JOIN pvp_duel_player_locks l ON l.player_id=sm.player_id
+    WHERE sm.squad_id=NEW.squad_id
+  )
+)
 BEGIN
   SELECT RAISE(ABORT,'player_already_on_expedition');
 END;
@@ -126,12 +123,17 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS player_activity_guard_squad_activate
 BEFORE UPDATE OF status ON squad_expeditions
-WHEN NEW.status='active' AND OLD.status<>'active'
- AND EXISTS (
-   SELECT 1 FROM player_squad_members sm
-   JOIN player_activity_locks l ON l.player_id=sm.player_id
-   WHERE sm.squad_id=NEW.squad_id
- )
+WHEN NEW.status='active' AND OLD.status<>'active' AND (
+  EXISTS (
+    SELECT 1 FROM player_squad_members sm
+    JOIN player_activity_locks l ON l.player_id=sm.player_id
+    WHERE sm.squad_id=NEW.squad_id
+  ) OR EXISTS (
+    SELECT 1 FROM player_squad_members sm
+    JOIN pvp_duel_player_locks l ON l.player_id=sm.player_id
+    WHERE sm.squad_id=NEW.squad_id
+  )
+)
 BEGIN
   SELECT RAISE(ABORT,'player_already_on_expedition');
 END;
