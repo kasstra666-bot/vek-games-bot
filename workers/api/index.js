@@ -426,7 +426,7 @@ async function handle(request, env) {
     let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
     const recipeId = typeof body.recipeId === "string" ? body.recipeId : "";
     const expectedRevision = body.expectedRevision;
-    const recipe = SERVER_CRAFT_RECIPES[recipeId];
+    const recipe = Object.prototype.hasOwnProperty.call(SERVER_CRAFT_RECIPES, recipeId) ? SERVER_CRAFT_RECIPES[recipeId] : null;
     if (!recipe || typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_craft_request" }, 400);
     const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!saved) return response({ error: "player_save_unavailable" }, 404);
@@ -496,7 +496,7 @@ async function handle(request, env) {
     let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
     const itemId = typeof body.itemId === "string" ? body.itemId : "";
     const expectedRevision = body.expectedRevision;
-    const price = SERVER_RESOURCE_SELL_PRICES[itemId];
+    const price = Object.prototype.hasOwnProperty.call(SERVER_RESOURCE_SELL_PRICES, itemId) ? SERVER_RESOURCE_SELL_PRICES[itemId] : 0;
     if (!price || typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_sale_request" }, 400);
     const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!saved) return response({ error: "player_save_unavailable" }, 404);
