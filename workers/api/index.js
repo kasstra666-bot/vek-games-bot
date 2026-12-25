@@ -365,11 +365,11 @@ async function handle(request, env) {
       return response({ error: "class_change_cooldown", retryAt: changedAt + 86400000 }, 409);
     }
     if (playerClass !== previousClass) {
-      const previousMax = Math.max(1, COMBAT_CLASSES[previousClass].health + (Number(snapshot.shelter?.medbay) || 0) * 12);
-      const nextMax = Math.max(1, COMBAT_CLASSES[playerClass].health + (Number(snapshot.shelter?.medbay) || 0) * 12);
+      const previousMax = combatMaxHealth(snapshot, combatPlayerStats(snapshot));
       const healthRatio = Math.max(0, Math.min(1, (Number(snapshot.health) || 0) / previousMax));
-      snapshot.health = Math.round(nextMax * healthRatio);
       snapshot.playerClass = playerClass;
+      const nextMax = combatMaxHealth(snapshot, combatPlayerStats(snapshot));
+      snapshot.health = Math.round(nextMax * healthRatio);
       snapshot.classChangedAt = now;
     }
     snapshot.classSelectionConfirmed = true;
