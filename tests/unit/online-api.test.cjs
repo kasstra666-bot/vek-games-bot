@@ -1137,3 +1137,48 @@ test('campaign briefing and chapter choices are validated and saved by the serve
   assert.equal(started.cloudSave.revision,9);
   assert.equal(revision,9);
 });
+
+
+test('social friend requests are created from public codes and reciprocal requests accept safely', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let actor='111111', relation=null, inserted=0, updated=0;
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:actor};
+      if(sql.includes('SELECT telegram_id FROM players WHERE public_id'))return {telegram_id:actor==='111111'?'222222':'111111'};
+      if(sql.includes('SELECT requested_by,status FROM player_friends'))return relation;
+      if(sql.includes('SELECT COUNT(*) AS total FROM player_friends'))return {total:0};
+      return null;
+    },
+    async run(){
+      if(sql.includes('INSERT OR IGNORE INTO player_friends')){inserted++;relation={requested_by:this.values[2],status:'pending'};return {meta:{changes:1}};}
+      if(sql.includes("UPDATE player_friends SET status='accepted'")){updated++;relation={...relation,status:'accepted'};return {meta:{changes:1}};}
+      return {meta:{changes:1}};
+    }
+  };}};
+  const env={DB},token='social-session-token';
+  const send=()=>worker.fetch(new Request('https://api.example/api/social/friends/request',{
+    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({publicId:'abcdef123456'})
+  }),env);
+  const created=await send();assert.equal(created.status,201);assert.equal((await created.json()).status,'pending');assert.equal(inserted,1);
+  const duplicate=await send();assert.equal(duplicate.status,409);assert.equal((await duplicate.json()).error,'friend_request_pending');
+  actor='222222';
+  const reciprocal=await send();assert.equal(reciprocal.status,200);assert.equal((await reciprocal.json()).status,'accepted');assert.equal(updated,1);
+  const acceptedAgain=await send();assert.equal(acceptedAgain.status,409);assert.equal((await acceptedAgain.json()).error,'already_friends');
+});
+
+test('social friend requests reject self-adds and malformed public codes', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const token='social-session-token';
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},async first(){
+    if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'111111'};
+    if(sql.includes('SELECT telegram_id FROM players WHERE public_id'))return {telegram_id:'111111'};
+    return null;
+  },async run(){return {meta:{changes:1}};}};}};
+  const env={DB};
+  const send=publicId=>worker.fetch(new Request('https://api.example/api/social/friends/request',{
+    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({publicId})
+  }),env);
+  const malformed=await send('not-a-code');assert.equal(malformed.status,400);
+  const self=await send('abcdef123456');assert.equal(self.status,400);assert.equal((await self.json()).error,'cannot_friend_self');
+});
