@@ -63,6 +63,46 @@ async function requirePlayer(request, env) {
   const row = await env.DB.prepare("SELECT player_id FROM sessions WHERE token_hash = ? AND expires_at > ?").bind(tokenHash, Math.floor(Date.now() / 1000)).first();
   return row ? String(row.player_id) : null;
 }
+const SERVER_REGION_EVENTS={
+station:[['common','Брошенный рюкзак','Платформа станции «Эхо»','У колонны забыли потёртый рюкзак. Внутри слышен тихий звон.'],['uncommon','Запертый вагон','Старый поезд в тоннеле','Двери вагона заклинило, но внутри видны ящики с припасами.'],['rare','Скрытая диспетчерская','Подземный пост управления','За стеновой панелью обнаружен работающий терминал управления путями.'],['epic','Поезд-призрак','Закрытая ветка метро','На пустой ветке сам собой включился состав. Внутри мерцает голубой свет.'],['legendary','Ядро последнего сигнала','Нулевая платформа','Под платформой найден передатчик, который продолжает посылать сигнал сквозь разрушенный город.']],
+market:[['common','Опустевший прилавок','Торговый ряд Неон-маркета','Под прилавком осталась герметичная коробка с батареями и деталями.'],['uncommon','Торговец в маске','Переулок за неоновой вывеской','Незнакомец предлагает обменять редкие детали на информацию о безопасных маршрутах.'],['rare','Чёрный терминал','Подпольная лавка','Терминал хранит список тайников и закрытых складов маркета.'],['epic','Аукцион последнего света','Секретный зал под рынком','На закрытом аукционе продают довоенные технологии. Один лот явно выделяется.'],['legendary','Хранилище Неон-маркета','Подземный торговый банк','За бронированной дверью обнаружен сейф с запасом довоенных энергоячеек.']],
+park:[['common','Следы у фонтана','Старый фонтан парка','У воды видны следы небольшого животного и несколько упавших контейнеров.'],['uncommon','Заброшенная оранжерея','Стеклянная теплица','Внутри теплицы сохранились семена и рабочая система полива.'],['rare','Олень среди руин','Площадь у колеса обозрения','Дикое животное застряло среди обломков аттракциона. Рядом лежит медицинский набор.'],['epic','Сердце биокупола','Центральная оранжерея парка','Под стеклянным куполом работает система, поддерживающая жизнь редких растений.'],['legendary','Последний живой сад','Скрытая долина за парком','В глубине парка обнаружен нетронутый участок с уникальными растениями и чистой водой.']],
+factory:[['common','Рассыпанные детали','Главный сборочный цех','У остановленного конвейера лежат пригодные шестерни и металлические пластины.'],['uncommon','Заклинившая турбина','Турбинный зал фабрики','Одна из турбин медленно вращается и скрежещет. Рядом находится панель отключения.'],['rare','Автоматический сборщик','Линия производства','Промышленный робот охраняет ящик с редкими компонентами.'],['epic','Перегретый реактор','Энергетический блок фабрики','В реакторном отсеке растёт температура. Внутри остался редкий энергетический модуль.'],['legendary','Сердце старой фабрики','Главный энергоблок','Под турбинами обнаружено управляющее ядро, которое может запитать целый район.']]};
+const SERVER_EVENT_CHOICES={
+ station:{
+  common:[['careful','Проверить рюкзак','Осмотреть находку и убедиться, что рядом нет угрозы.'],['search','Вскрыть на месте','Быстро забрать всё ценное, не тратя время на осмотр.']],
+  uncommon:[['careful','Освободить дверь','Аккуратно снять блокировку и проверить вагон.'],['search','Вскрыть силой','Выбить заклинившие двери и забрать припасы.']],
+  rare:[['careful','Просканировать терминал','Сначала изучить систему и найти безопасный доступ.'],['search','Переподключить питание','Подать энергию напрямую и попытаться получить полный доступ.']],
+  epic:[['careful','Остановить состав','Проверить управление и обезопасить платформу.'],['search','Подняться в поезд','Проникнуть внутрь до того, как состав исчезнет.']],
+  legendary:[['careful','Стабилизировать сигнал','Настроить передатчик и извлечь ядро без перегрузки.'],['search','Забрать ядро целиком','Отключить защиту и вырвать источник сигнала.']]
+ },
+ market:{
+  common:[['careful','Проверить упаковку','Осмотреть коробку и забрать только уцелевшие товары.'],['search','Сгребать всё подряд','Быстро обыскать прилавок, не разбирая содержимое.']],
+  uncommon:[['careful','Предложить честный обмен','Выяснить условия сделки и договориться с торговцем.'],['search','Надавить на торговца','Попытаться забрать редкие детали силой.']],
+  rare:[['careful','Запустить диагностику','Проверить терминал и безопасно считать данные.'],['search','Взломать систему','Обойти защиту напрямую ради полного списка тайников.']],
+  epic:[['careful','Изучить лоты','Проверить аукцион и выбрать наиболее ценный предмет.'],['search','Сделать рискованную ставку','Вложить ресурсы в главный лот и попытаться сорвать куш.']],
+  legendary:[['careful','Отключить сигнализацию','Найти контрольный контур и открыть хранилище тихо.'],['search','Вскрыть сейф','Повредить замок и забрать содержимое до блокировки.']]
+ },
+ park:{
+  common:[['careful','Изучить следы','Осмотреть землю и найти безопасный путь к находке.'],['search','Обыскать берег','Спуститься к фонтану и забрать всё полезное.']],
+  uncommon:[['careful','Включить полив','Восстановить систему и собрать уцелевшие семена.'],['search','Сорвать образцы','Собрать редкие растения, не дожидаясь стабилизации теплицы.']],
+  rare:[['careful','Освободить животное','Убрать обломки и забрать аптечку после спасения.'],['search','Забрать припасы','Рискнуть приблизиться и первым схватить медицинский набор.']],
+  epic:[['careful','Стабилизировать купол','Выровнять давление и сохранить редкие растения.'],['search','Перенаправить энергию','Перегрузить систему ради доступа к центральному модулю.']],
+  legendary:[['careful','Собрать семена','Аккуратно взять образцы, сохранив живой сад.'],['search','Срезать сердцевину','Извлечь самый ценный материал, рискуя повредить сад.']]
+ },
+ factory:{
+  common:[['careful','Собрать пригодные детали','Проверить металл и отобрать целые компоненты.'],['search','Разобрать конвейер','Снять детали с оборудования, пока оно не запустилось.']],
+  uncommon:[['careful','Остановить турбину','Сбросить нагрузку и извлечь компоненты безопасно.'],['search','Перезапустить механизм','Подать питание и попытаться получить редкие детали.']],
+  rare:[['careful','Отключить сборщика','Найти сервисный порт и выключить робота.'],['search','Забрать компоненты силой','Проникнуть к грузу, пока робот активен.']],
+  epic:[['careful','Сбросить давление','Охладить реакторный отсек и сохранить оборудование.'],['search','Открыть реакторный отсек','Войти внутрь до аварийной блокировки.']],
+  legendary:[['careful','Синхронизировать ядро','Стабилизировать систему и извлечь ресурс без перегрузки.'],['search','Вытащить сердцевину','Отключить защиту и забрать ядро напрямую.']]
+ }
+};
+
+const SERVER_EVENT_RARITY_MULT = {common:1,uncommon:1.3,rare:1.8,epic:2.7,legendary:4};
+const SERVER_EVENT_REGION = {station:{name:'Станция «Эхо»',risk:3,coins:[12,22],xp:[16,25]},market:{name:'Неон-маркет',risk:7,coins:[20,34],xp:[24,36]},park:{name:'Заросший парк',risk:12,coins:[30,48],xp:[34,49]},factory:{name:'Старая фабрика',risk:18,coins:[44,68],xp:[46,64]}};
+function rollServerEvent(regionId){const roll=randomInt(10000),rarity=roll<5500?'common':roll<8200?'uncommon':roll<9500?'rare':roll<9900?'epic':'legendary',pool=SERVER_REGION_EVENTS[regionId]||SERVER_REGION_EVENTS.station,entry=pool.find(x=>x[0]===rarity)||pool[0],choices=SERVER_EVENT_CHOICES[regionId]?.[rarity]||SERVER_EVENT_CHOICES.station[rarity];return {rarity,title:entry[1],place:entry[2],desc:entry[3],choices:choices.map(x=>({id:x[0],title:x[1],description:x[2]}))};}
+
 const REGION_ENCOUNTERS = {
   station: { difficulty: 1, enemies: [["Туннельный мародёр",38,7,8,"ambush"],["Бродячий дрон",32,8,10,"drone_burst"],["Сборщик металлолома",44,9,6,"scavenge"]], rarity:["common","uncommon","uncommon"], danger:.30 },
   market: { difficulty: 2, enemies: [["Неоновый рейдер",48,10,8,"frenzy"],["Охотник за головами",55,11,9,"precision"],["Боевой дрон",42,12,11,"drone_burst"]], rarity:["uncommon","rare","rare"], danger:.38 },
@@ -288,6 +328,66 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
   else {combat.energy=Math.min(combat.maxEnergy,combat.energy+2);combat.turns=(Number(combat.turns)||0)+1;}
   return {ok:true,action,combat,snapshot,notice:notice+(specialNotice?" "+specialNotice:""),effect};
 }
+
+function serverEventTalent(snapshot,type){
+ const levels=snapshot.skills||{};
+ const map={coins:{fortune:4},xp:{explorer:5},loot:{tracker:3,scavenger:4},regen:{regeneration:2}};
+ return Object.entries(map[type]||{}).reduce((sum,[id,value])=>sum+Math.max(0,Math.min(20,Number(levels[id])||0))*value,0);
+}
+function resolveServerEvent(snapshot,run,choiceId){
+ const event=run.event,region=SERVER_EVENT_REGION[run.region_id];
+ if(!event||!region)return {error:"event_state_missing"};
+ const choices=SERVER_EVENT_CHOICES[run.region_id]?.[event.rarity]||[];
+ const choice=choices.find(x=>x[0]===choiceId);
+ if(!choice)return {error:"invalid_event_choice"};
+ const safe=["careful","bypass","scan","stabilize"].includes(choiceId);
+ const rarity=event.rarity,mult=SERVER_EVENT_RARITY_MULT[rarity]||1;
+ const guaranteedTable={station:[["cell",1],["circuit",1],["scrap",2],["medkit",1],["fabric",2],["subwayCopper",1],["transitToken",1],["signalCrystal",1]],market:[["fabric",2],["scrap",2],["circuit",1],["medkit",1],["cell",1],["marketSpice",2],["synthFiber",1],["holoChip",1]],park:[["herb",2],["water",2],["seed",1],["herb",3],["seed",2],["wildMushroom",2],["resin",1],["bioSample",1]],factory:[["scrap",3],["circuit",2],["cell",2],["alloy",1],["core",1],["steelBearing",2],["ceramicPlate",1],["servoMotor",1]]};
+ const guaranteed=(guaranteedTable[run.region_id]||guaranteedTable.station)[run.task_index]||guaranteedTable[run.region_id][0];
+ const inventory=snapshot.inventory||(snapshot.inventory={}),shelter=snapshot.shelter||{},staff=snapshot.shelterStaff||{},progress=snapshot.shelterStaffProgress||{},stories=snapshot.shelterStaffStories||{};
+ const equipped=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact),passive=equipped?.passive,artifactBonus=Math.max(0,Number(equipped?.passiveValue)||0);
+ const rank=id=>Math.max(0,Math.min(3,Number(progress[id]?.rank)||0));
+ const qStory=stories.quartermaster?.choice==='broker',sStory=stories.scout?.choice==='cache';
+ let coins=Math.round((region.coins[0]+randomFloat()*(region.coins[1]-region.coins[0]))*mult*.82*(passive==='coins'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'coins')/100)*(1+(Number(shelter.generator)||0)*.08)*(staff.quartermaster?1.08+rank('quartermaster')*.02+(qStory?.05:0):1));
+ let xp=Math.round((region.xp[0]+randomFloat()*(region.xp[1]-region.xp[0]))*mult*.8*(passive==='xp'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'xp')/100));
+ let damage=Math.round(region.risk*(rarity==='legendary'?.75:rarity==='epic'?.5:rarity==='rare'?.35:.2));
+ damage=Math.round(damage*(1-(Number(shelter.radio)||0)*.08));
+ if(safe){damage=Math.floor(damage*.35);coins=Math.round(coins*.85);xp=Math.round(xp*1.05);}else{coins=Math.round(coins*1.12);damage=Math.round(damage*1.25);}
+ const guaranteedQty=Math.max(1,guaranteed[1]+({common:0,uncommon:0,rare:1,epic:1,legendary:2}[rarity]||0));
+ inventory[guaranteed[0]]=(Number(inventory[guaranteed[0]])||0)+guaranteedQty;
+ let drop=null;
+ const chance={common:.35,uncommon:.55,rare:.78,epic:.94,legendary:1}[rarity]||.35;
+ const scoutBonus=staff.scout?.08+rank('scout')*.02+(sStory?.05:0);
+ if(randomFloat()<Math.min(.99,chance+(passive==='resources'?artifactBonus/100:0)+serverEventTalent(snapshot,'loot')/100+(staff.scout?scoutBonus:0))){
+  const pool=SERVER_LOOT[run.region_id]?.[rarity]||SERVER_LOOT[run.region_id]?.common||["scrap"];drop=pool[randomInt(pool.length)];inventory[drop]=(Number(inventory[drop])||0)+1;
+ }
+ let gearDrop=null;
+ const gearChance=Math.min(.5,({common:.12,uncommon:.17,rare:.23,epic:.30,legendary:.38}[rarity]||.12)+(Number(shelter.workshop)||0)*.04+(stories.scout?.choice==='cartography'?.05:0));
+ if(randomFloat()<gearChance){
+  const tiers=["common","uncommon","rare","epic","legendary"],idx=tiers.indexOf(rarity),available=tiers.slice(0,Math.max(1,idx+1)),weights=available.map((_,i)=>(i+1)**2);
+  let roll=randomFloat()*weights.reduce((a,b)=>a+b,0),picked=available[0];for(let i=0;i<available.length;i++){roll-=weights[i];if(roll<=0){picked=available[i];break;}}
+  const slots=["head","body","legs","feet","hands","back"],slot=slots[randomInt(slots.length)],variant=randomInt(3);
+  gearDrop="gear_"+run.region_id+"_"+slot+"_"+picked+"_"+(variant+1);inventory[gearDrop]=(Number(inventory[gearDrop])||0)+1;
+ }
+ if(passive==='coins'&&randomFloat()<artifactBonus/100)coins*=2;
+ let incoming=Math.max(1,Math.round(Math.max(1,damage)*(1-Math.max(0,Math.min(.6,0))/1)));
+ const reduction=Math.max(0,Math.min(.6,(Number(snapshot.skills?.bulwark)||0)*3/100+(Number(snapshot.skills?.stability)||0)*4/100+(Number(snapshot.skills?.lastStand)||0)*5/100));
+ incoming=Math.max(1,Math.round(Math.max(1,damage)*(1-reduction)));
+ if((snapshot.playerClass||'scout')==='soldier')incoming=Math.round(incoming*.88);
+ damage=incoming;
+ if(snapshot.playerClass==='scout'){if(randomFloat()<.18)coins+=5;if(!drop&&randomFloat()<.12){const pool=SERVER_LOOT[run.region_id]?.[rarity]||SERVER_LOOT[run.region_id]?.common;drop=pool[randomInt(pool.length)];inventory[drop]=(Number(inventory[drop])||0)+1;}}
+ if(snapshot.playerClass==='engineer'&&randomFloat()<.25&&!drop){drop='scrap';inventory.scrap=(Number(inventory.scrap)||0)+1;}
+ if(staff.engineer&&randomFloat()<.10+rank('engineer')*.05+(stories.engineer?.choice==='salvage'?.05:0)&&!drop){drop='scrap';inventory.scrap=(Number(inventory.scrap)||0)+1;}
+ if(run.region_id==='factory'&&stories.engineer?.choice==='precision'&&randomFloat()<.05)inventory.circuit=(Number(inventory.circuit)||0)+1;
+ const maxHp=combatMaxHealth(snapshot,combatPlayerStats(snapshot));
+ snapshot.health=Math.max(1,Math.min(maxHp,Number(snapshot.health)||1)-damage);
+ const regen=Math.min(maxHp-snapshot.health,Math.floor(maxHp*serverEventTalent(snapshot,'regen')/100));if(regen>0)snapshot.health+=regen;
+ snapshot.credits=(Number(snapshot.credits)||0)+coins;addServerXp(snapshot,xp);snapshot.runs=(Number(snapshot.runs)||0)+1;
+ const staffIds=['engineer','quartermaster','scout'];for(const id of staffIds){if(id==='engineer'&&run.region_id!=='factory')continue;if(!staff[id])continue;const p=progress[id]||(progress[id]={progress:0,rank:0});if((Number(p.rank)||0)<3){p.progress=(Number(p.progress)||0)+1;if(p.progress>=3){p.progress-=3;p.rank=Math.min(3,(Number(p.rank)||0)+1);}}}
+ const log=(snapshot.log||[]);log.unshift(region.name+': '+event.title+' ('+rarity+') — +'+coins+' ₡, +'+xp+' XP, '+guaranteed[0]+' ×'+guaranteedQty);snapshot.log=log.slice(0,6);
+ return {coins,xp,damage,regen,guaranteedItem:guaranteed[0],guaranteedQty,drop,gearDrop,choice:choiceId};
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
@@ -305,8 +405,8 @@ async function handle(request, env) {
   if (url.pathname === "/api/expeditions/active" && request.method === "GET") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
-    const run = await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, combat_json, action_seq, created_at FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
-    return response({ ok: true, expedition: run ? { runId: run.id, regionId: run.region_id, taskIndex: run.task_index, enemy: run.encounter_json ? JSON.parse(run.encounter_json) : null, combat: run.combat_json ? JSON.parse(run.combat_json) : null, actionSeq: Number(run.action_seq)||0, createdAt: run.created_at } : null });
+    const run = await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, event_json, combat_json, action_seq, last_action_id, created_at FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
+    return response({ ok: true, expedition: run ? { runId: run.id, regionId: run.region_id, taskIndex: run.task_index, enemy: run.encounter_json ? JSON.parse(run.encounter_json) : null, event: run.event_json ? JSON.parse(run.event_json) : null, combat: run.combat_json ? JSON.parse(run.combat_json) : null, actionSeq: Number(run.action_seq)||0, createdAt: run.created_at } : null });
   }
 
   if (url.pathname === "/api/expeditions/action" && request.method === "POST") {
@@ -346,6 +446,31 @@ async function handle(request, env) {
     if (savedChanges !== 1 || runChanges !== 1) return response({ error:"concurrent_action_conflict" },409);
     return response({ ...publicResult, actionSeq:nextSeq });
   }
+
+  if (url.pathname === "/api/expeditions/event/resolve" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const runId=String(body.runId||""),actionId=String(body.actionId||""),choiceId=String(body.choiceId||""),expectedSeq=body.expectedSeq,expectedRevision=body.expectedRevision;
+    if(!runId||runId.length>64||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_event_request"},400);
+    const run=await env.DB.prepare("SELECT id,region_id,task_index,event_json,action_seq,last_action_id,status FROM expedition_runs WHERE id=? AND player_id=?").bind(runId,playerId).first();
+    if(!run)return response({error:"expedition_not_found"},404);
+    if(run.last_action_id===actionId&&run.event_json){let prior;try{prior=JSON.parse(run.event_json).lastResult;}catch{}if(prior)return response({...prior,actionSeq:Number(run.action_seq)||0,replayed:true});}
+    if(run.status!=="active")return response({error:"expedition_not_active"},409);
+    if(Number(run.action_seq)!==expectedSeq)return response({error:"stale_action",actionSeq:Number(run.action_seq)||0},409);
+    const saved=await env.DB.prepare("SELECT snapshot_json,revision,schema_version FROM player_saves WHERE player_id=?").bind(playerId).first();
+    if(!saved)return response({error:"player_save_unavailable"},404);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
+    let snapshot,event;try{snapshot=JSON.parse(saved.snapshot_json);event=JSON.parse(run.event_json||"null");}catch{return response({error:"event_state_corrupt"},409);}
+    if(!event)return response({error:"no_event_encounter"},409);
+    const outcome=resolveServerEvent(snapshot,{...run,event},choiceId);if(outcome.error)return response({error:outcome.error},400);
+    const now=Math.floor(Date.now()/1000),nextSeq=expectedSeq+1,publicResult={ok:true,status:"completed",choice:choiceId,event:{rarity:event.rarity,title:event.title},outcome,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}};
+    const eventState={...event,lastResult:{...publicResult,snapshot:undefined}};
+    const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM expedition_runs WHERE id=? AND player_id=? AND status='active' AND action_seq=?)").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,runId,playerId,expectedSeq);
+    const runStmt=env.DB.prepare("UPDATE expedition_runs SET event_json=?,action_seq=action_seq+1,last_action_id=?,status='completed',finished_at=? WHERE id=? AND player_id=? AND status='active' AND action_seq=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)").bind(JSON.stringify(eventState),actionId,now,runId,playerId,expectedSeq,playerId,expectedRevision+1);
+    const writes=await env.DB.batch([saveStmt,runStmt]);if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)return response({error:"concurrent_action_conflict"},409);
+    return response(publicResult);
+  }
+
   if (url.pathname === "/api/expeditions/abandon" && request.method === "POST") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
@@ -375,13 +500,14 @@ async function handle(request, env) {
     if (!Number.isFinite(health) || health <= 0) return response({ error: "insufficient_health" }, 409);
     const enemyIndex = randomInt(region.enemies.length), encounter = region.enemies[enemyIndex];
     const willFight = randomInt(10000) < Math.floor(region.danger * 10000);
+    const event = willFight ? null : rollServerEvent(regionId);
     const scale = enemyScale(level), now = Math.floor(Date.now() / 1000), runId = crypto.randomUUID();
     const hp = Math.round((encounter[1] + region.difficulty * 3) * scale);
     const enemy = willFight ? { name: encounter[0], maxHp: hp, hp, attack: Math.round((encounter[2] + region.difficulty) * scale), agility: encounter[3], skill: encounter[4], rarity: region.rarity[enemyIndex] } : null;
     try {
-      await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(enemy), now).run();
+      await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, event_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(willFight ? { name:encounter[0], maxHp:hp, hp, attack:Math.round((encounter[2]+region.difficulty)*scale), agility:encounter[3], skill:encounter[4], rarity:region.rarity[enemyIndex] } : null), JSON.stringify(event), now).run();
     } catch { return response({ error: "expedition_already_active" }, 409); }
-    return response({ ok: true, runId, regionId, taskIndex, enemy, status: "active", serverAuthoritative: true }, 201);
+    return response({ ok: true, runId, regionId, taskIndex, enemy:willFight ? { name:encounter[0], maxHp:hp, hp, attack:Math.round((encounter[2]+region.difficulty)*scale), agility:encounter[3], skill:encounter[4], rarity:region.rarity[enemyIndex] } : null, event, status: "active", serverAuthoritative: true }, 201);
   }
 
   if (url.pathname === "/api/player/gear" && request.method === "POST") {
