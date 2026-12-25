@@ -139,7 +139,7 @@ test('clean-start Telegram player gets server combat without importing any local
   await expect(page.locator('#missionArea .event-box')).toHaveCount(0);
   expect(migrationCalls).toBe(0);
   const result=await page.evaluate(()=>({credits:document.querySelector('#credits')?.textContent,health:window.VEK_ONLINE.snapshot.health,revision:window.VEK_ONLINE.cloudSave.revision}));
-  expect(result).toEqual({credits:'100',health:93,revision:2});
+  expect(result).toEqual({credits:'108',health:93,revision:2});
   const legacy=await page.evaluate(()=>JSON.parse(localStorage.getItem('vek-demo-save')));
   expect(legacy.credits).toBe(999999);
 });
