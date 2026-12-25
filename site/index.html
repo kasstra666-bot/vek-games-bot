@@ -1665,7 +1665,7 @@ function combatStatusMarkup(f){const rows=[];const add=(statuses,prefix)=>{for(c
 async function submitServerCombatAction(action){
  const f=activeRun?.combat;if(!f?.serverAuthoritative||!activeRun?.serverRunId)return;
  try{
-  const result=await window.VEK_ONLINE.submitCombatAction(activeRun.serverRunId,'act-'+crypto.randomUUID().replaceAll('-',''),Number(f.actionSeq)||0,action);
+  const result=await window.VEK_ONLINE.submitCombatAction(activeRun.serverRunId,'act-'+(crypto.randomUUID?crypto.randomUUID().replaceAll('-',''):Date.now().toString(36)+Math.random().toString(36).slice(2)),Number(f.actionSeq)||0,action);
   const artIndex=f.artIndex,runId=activeRun.serverRunId;
   Object.assign(f,result.combat,{serverAuthoritative:true,actionSeq:result.actionSeq,enemySkill:result.combat.skill||f.enemySkill,artIndex,pending:false});
   activeRun.serverRunId=runId;
