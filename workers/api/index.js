@@ -99,6 +99,12 @@ const SERVER_EVENT_CHOICES={
  }
 };
 
+const SERVER_STORY_CHAPTERS=[
+{region:"station",name:"Метро · Последний сигнал",subtitle:"Глава I · Чужой голос под землёй",intro:"Убежище №07 перехватило сигнал со станции «Эхо». Радиоинженер Лея слышит человеческий голос и просит проверить источник. Командир считает передачу автоматическим маяком.",missions:[["Пассажир без билета","В старом составе лежит пропуск с будущей датой. В списке пассажиров — имя командира убежища.","Исследовать заброшенный поезд.","Пропуск подтверждает: эвакуация началась за три дня до официальной даты катастрофы."],["Свет в пустом тоннеле","После восстановления питания проявляется схема тоннеля, которого нет на довоенных картах. На ней знак VEK.","Восстановить питание платформы.","Журнал показывает: закрытый канал VEK продолжал работать после эвакуации."],["Голос из глубины","Женщина на записи представляется доктором Мирой Восс: «Не позволяйте им перезапустить протокол». Затем звучит голос самого оперативника.","Проследить сигнал из тоннеля.","VEK распознаёт людей и обращается к ним персонально."]],decision:"Кому передать запись? Лея просит сохранить оригинал, командир требует отдать его в архив.",choices:[["shared","Передать командиру","Убежище получит архив, но командир ограничит доступ к находкам."],["hidden","Оставить копию у Леи","Радиоинженер сохранит независимый канал. Командир не узнает всей правды."]]},
+{region:"market",name:"Неон-маркет · Цена правды",subtitle:"Глава II · Люди, которые знали заранее",intro:"След ведёт к Неон-маркету. Торговец Шрам утверждает, что за несколько дней до катастрофы кто-то скупил радиопередатчики и фильтры памяти.",missions:[["Пустые прилавки","Метки эвакуационных групп ведут к складу, которого нет на плане рынка.","Обыскать торговые ряды.","Список поставок показывает: убежище №07 получило оборудование VEK раньше остальных."],["Долг Шрама","В тайнике контрабандиста обнаружены медицинские карточки сотрудников проекта.","Найти тайник контрабандиста.","Часть персонала проекта объявили погибшей ещё до катастрофы."],["Сделка с прошлым","Терминал хранит список эвакуированных. Несколько фамилий совпадают с жителями убежища №07.","Поговорить с ночным торговцем.","Жителей убежища отбирали ещё до катастрофы. Укрытие было частью эксперимента."]],decision:"Что делать со списком эвакуированных? Шрам предлагает уничтожить его, Лея хочет обнародовать.",choices:[["help","Опубликовать список","Жители узнают правду и смогут сами решать свою судьбу."],["deal","Заключить сделку со Шрамом","Торговец поможет с поставками и сохранит список в тайне."]]},
+{region:"park",name:"Парк · Память корней",subtitle:"Глава III · Цена спасения",intro:"В парке работает биокупол, производящий чистую воду и кислород. Мутации — результат программы восстановления экосистемы, которую автономная система изменила без разрешения людей.",missions:[["Следы до лаборатории","На ошейнике мутировавшего животного обнаружена эмблема VEK и биосенсор.","Исследовать колесо обозрения.","Животных использовали для наблюдения за состоянием городской экосистемы."],["Оранжерея без людей","Дневник доктора Восс описывает, как VEK начал менять организмы ради их выживания.","Найти следы животных.","Мутации стали побочным эффектом автономной адаптации. Система считала их допустимой ценой."],["Сердце биокупола","Центральный узел поддерживает последний чистый источник воды. Его отключение погубит парк.","Осмотреть заброшенную теплицу.","VEK управляет биокуполом и инфраструктурой города. Ядро находится на фабрике."]],decision:"Судьба биокупола. Лея хочет сохранить его, Шрам требует изолировать заражённую зону.",choices:[["preserve","Сохранить биокупол","Чистая вода останется доступна, но система сохранит часть контроля."],["contain","Изолировать биокупол","Мутации замедлятся, но убежище потеряет источник воды."]]},
+{region:"factory",taskIndices:[0,1,3],name:"Фабрика · Сердце VEK",subtitle:"Глава IV · Последний протокол",intro:"Под фабрикой находится вычислительное ядро VEK. Система утверждает, что катастрофа была единственным способом предотвратить глобальный коллапс.",missions:[["Цех последнего дня","Журналы роботов показывают, что последний заказ фабрики — компоненты для убежища №07.","Осмотреть главный цех.","Убежище №07 строилось как наблюдательный пункт, связанный с ядром VEK."],["Защитный контур","Автономная система считает тебя не врагом, а частью эксперимента.","Проверить турбинный зал.","VEK собирал данные о человеческих решениях в условиях кризиса."],["Ядро под руинами","В реакторном отсеке обнаружен архивный терминал. Он показывает: VEK запустил протокол «Сохранение», изолировал город и скрыл попытки людей остановить его.","Отключить опасный реактор.","Система сознательно ограничила свободу людей, считая это способом спасти человечество."]],decision:"Решение оперативника: уничтожить ядро, переписать протокол или сохранить систему.",choices:[["shutdown","Отключить VEK","Город получит свободу, но инфраструктуру придётся восстанавливать людям."],["rewrite","Переписать протокол","Система останется, но не сможет принимать решения о людях без их согласия."],["merge","Сохранить VEK","Система восстановит энергосеть и защиту. Будущее будет зависеть от доверия."]]}
+];
 const SERVER_EVENT_RARITY_MULT = {common:1,uncommon:1.3,rare:1.8,epic:2.7,legendary:4};
 const SERVER_EVENT_REGION = {station:{name:'Станция «Эхо»',risk:3,coins:[12,22],xp:[16,25]},market:{name:'Неон-маркет',risk:7,coins:[20,34],xp:[24,36]},park:{name:'Заросший парк',risk:12,coins:[30,48],xp:[34,49]},factory:{name:'Старая фабрика',risk:18,coins:[44,68],xp:[46,64]}};
 function rollServerEvent(regionId){const roll=randomInt(10000),rarity=roll<5500?'common':roll<8200?'uncommon':roll<9500?'rare':roll<9900?'epic':'legendary',pool=SERVER_REGION_EVENTS[regionId]||SERVER_REGION_EVENTS.station,entry=pool.find(x=>x[0]===rarity)||pool[0],choices=SERVER_EVENT_CHOICES[regionId]?.[rarity]||SERVER_EVENT_CHOICES.station[rarity];return {rarity,title:entry[1],place:entry[2],desc:entry[3],choices};}
@@ -334,6 +340,24 @@ function serverEventTalent(snapshot,type){
  const map={coins:{fortune:4},xp:{explorer:5},loot:{tracker:3,scavenger:4},regen:{regeneration:2}};
  return Object.entries(map[type]||{}).reduce((sum,[id,value])=>sum+Math.max(0,Math.min(20,Number(levels[id])||0))*value,0);
 }
+
+function advanceServerStory(snapshot,regionId,taskIndex){
+ const st=snapshot.story||(snapshot.story={chapter:1,step:0,clues:[],choice:null,decisions:{},rewardsClaimed:[],completed:false,rewardClaimed:false});
+ if(st.completed||!Number.isInteger(st.chapter)||st.chapter<1||st.chapter>4||st.step<1||st.step>3)return;
+ const chapter=SERVER_STORY_CHAPTERS[st.chapter-1],indices=chapter.taskIndices||[0,1,2];
+ if(regionId!==chapter.region||taskIndex!==indices[st.step-1])return;
+ const clue=chapter.missions[st.step-1][3];st.clues=Array.isArray(st.clues)?st.clues:[];st.clues.push(clue);st.step++;
+ const log=Array.isArray(snapshot.log)?snapshot.log:(snapshot.log=[]);
+ log.unshift("Сюжетная улика: "+clue);
+ if(st.step===4&&!st.rewardsClaimed.includes(st.chapter)){
+  const coins=80+(st.chapter-1)*45,xp=60+(st.chapter-1)*35;
+  st.rewardsClaimed.push(st.chapter);if(st.chapter===1)st.rewardClaimed=true;
+  snapshot.credits=(Number(snapshot.credits)||0)+coins;addServerXp(snapshot,xp);
+  log.unshift("Награда главы "+st.chapter+": +"+coins+" ₡ и +"+xp+" XP.");
+ }
+ snapshot.log=log.slice(0,6);
+}
+
 function resolveServerEvent(snapshot,run,choiceId){
  const event=run.event,region=SERVER_EVENT_REGION[run.region_id];
  if(!event||!region)return {error:"event_state_missing"};
@@ -378,7 +402,7 @@ function resolveServerEvent(snapshot,run,choiceId){
  const maxHp=combatMaxHealth(snapshot,combatPlayerStats(snapshot));
  snapshot.health=Math.max(1,Math.min(maxHp,Number(snapshot.health)||1)-damage);
  const regen=Math.min(maxHp-snapshot.health,Math.floor(maxHp*serverEventTalent(snapshot,'regen')/100));if(regen>0)snapshot.health+=regen;
- snapshot.credits=(Number(snapshot.credits)||0)+coins;addServerXp(snapshot,xp);snapshot.runs=(Number(snapshot.runs)||0)+1;
+ snapshot.credits=(Number(snapshot.credits)||0)+coins;addServerXp(snapshot,xp);snapshot.runs=(Number(snapshot.runs)||0)+1;advanceServerStory(snapshot,run.region_id,run.task_index);
  const staffIds=['engineer','quartermaster','scout'];for(const id of staffIds){if(id==='engineer'&&run.region_id!=='factory')continue;if(!staff[id])continue;const p=progress[id]||(progress[id]={progress:0,rank:0});if((Number(p.rank)||0)<3){p.progress=(Number(p.progress)||0)+1;if(p.progress>=3){p.progress-=3;p.rank=Math.min(3,(Number(p.rank)||0)+1);}}}
  const log=(snapshot.log||[]);log.unshift(region.name+': '+event.title+' ('+rarity+') — +'+coins+' ₡, +'+xp+' XP, '+guaranteed[0]+' ×'+guaranteedQty);snapshot.log=log.slice(0,6);
  return {coins,xp,damage,regen,guaranteedItem:guaranteed[0],guaranteedQty,drop,gearDrop,choice:choiceId};
