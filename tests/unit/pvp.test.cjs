@@ -226,3 +226,24 @@ test('PvP matchmaking widens the rating window while queued and counts earlier a
   const positionQuery=calls.find(x=>x.kind==='first'&&x.sql.includes('SELECT COUNT(*) AS ahead'));
   assert.match(positionQuery.sql,/joined_at<\?/);
 });
+
+test('PvP matchmaking cancellation removes only the authenticated player queue entry',async()=>{
+  const calls=[],token='queue-cancel-token';
+  const DB={
+    prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+      async first(){
+        calls.push({kind:'first',sql,values:this.values});
+        if(sql.includes('SELECT player_id FROM sessions'))return {player_id:playerId};
+        return null;
+      },
+      async run(){calls.push({kind:'run',sql,values:this.values});return {meta:{changes:1}};}
+    }
+  };
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/queue/cancel',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),{DB});
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true,status:'cancelled'});
+  const deletion=calls.find(x=>x.kind==='run'&&x.sql.includes('DELETE FROM pvp_matchmaking_queue'));
+  assert.ok(deletion);
+  assert.deepEqual(deletion.values,[playerId]);
+});
