@@ -231,7 +231,8 @@ test('Telegram campaign choice is sent to the server and cloud story snapshot is
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
   await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
   await page.getByRole('button',{name:'Пропустить'}).click();
-  await page.locator('.nav button[data-page="story"]').click();
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="story"]').click();
   await page.getByRole('button',{name:/Передать командиру/}).click();
   await expect(page.locator('#storyContent')).toContainText('Глава II');
   expect(payload).toMatchObject({action:'choice',choiceId:'shared',expectedRevision:7});
