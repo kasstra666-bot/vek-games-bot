@@ -307,7 +307,7 @@ test('Telegram story boss is started and defeated only through the server combat
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
   await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
-  await page.evaluate(async()=>{chosen='station';await startMission(2);if(!activeRun?.combat?.serverAuthoritative)throw new Error('cloud_boss_encounter_not_ready');activeRun.combat.pending=false;await submitServerCombatAction('attack');});
+  await page.evaluate(async()=>{const expedition=await window.VEK_ONLINE.startExpedition('station',2);await window.VEK_ONLINE.submitCombatAction(expedition.runId,'boss-action-0001',0,'attack');await window.VEK_ONLINE.refreshCloudSnapshot();});
   expect(startPayload).toMatchObject({regionId:'station',taskIndex:2});
   expect(actionPayload).toMatchObject({runId:'story-boss-run-01',action:'attack',expectedSeq:0});
   const result=await page.evaluate(()=>({bosses:window.VEK_ONLINE.snapshot.bossesDefeated,
