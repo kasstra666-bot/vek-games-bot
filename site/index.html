@@ -2065,7 +2065,7 @@ function applyCloudSnapshot(snapshot,resetExpedition=false){
   equipment:{...defaults.equipment,...(snapshot.equipment||{})},
   skills:{...defaults.skills,...(snapshot.skills||{})}};
  if(resetExpedition){chosen=null;activeRun=null;selectedTaskIndex=null}
- applyShelterScoutRoutes();normalizeSavedState();refresh();
+ applyShelterScoutRoutes();normalizeSavedState();refresh();if(chosen)renderRegionMissions();
 }
 window.addEventListener('vek-online-ready',event=>applyCloudSnapshot(event.detail?.snapshot,true));
 window.addEventListener('vek-online-state',event=>{if(event.detail?.snapshot)applyCloudSnapshot(event.detail.snapshot)});
