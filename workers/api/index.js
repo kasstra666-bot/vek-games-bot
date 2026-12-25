@@ -134,6 +134,21 @@ const SERVER_ENEMY_MOVES = {
   mutant_slam:{mult:1.5,bleed:true},toxic:{mult:1.15,pierce:.35,poison:true},armored_rush:{mult:1.35,pierce:.25},
   overload:{mult:1.5},fortify:{heal:.07,guard:true},unstable:{mult:1.65}
 };
+const SERVER_ENEMY_RESISTANCES = {
+  ambush:{bleed:.1},drone_burst:{stun:.55},scavenge:{poison:.2},frenzy:{bleed:.2},precision:{stun:.25},
+  mutant_slam:{bleed:.35},toxic:{poison:.5},armored_rush:{bleed:.45},overload:{stun:.2},
+  fortify:{poison:.3,bleed:.4},unstable:{poison:.25,stun:.25}
+};
+function applyServerEnemyStatus(combat,type,turns,damage) {
+  const resistance = SERVER_ENEMY_RESISTANCES[combat.skill]?.[type] || 0;
+  if (randomFloat() < resistance) {
+    combat.statusNotice = "Противник сопротивляется эффекту.";
+    return false;
+  }
+  combat.enemyStatuses = combat.enemyStatuses || {};
+  combat.enemyStatuses[type] = { turns, damage };
+  return true;
+}
 function resolveServerCombatAction(snapshot, combat, action, regionId) {
   const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,flee:0,avoid:0};
   if (!Object.prototype.hasOwnProperty.call(costs,action)) return {error:"invalid_combat_action"};
@@ -180,10 +195,10 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
       if (critical) damage = Math.round(damage*(1.5+combatSkillBonus(snapshot,"critDamage")/100));
       combat.hp = Math.max(0,combat.hp-damage);
       let extra = "";
-      if (power && randomFloat()<.18) { combat.enemyStatuses = combat.enemyStatuses||{}; combat.enemyStatuses.stun={turns:1,damage:0}; extra=" · ОГЛУШЕНИЕ"; }
-      else if ((heavy||critical) && randomFloat()<(critical?.55:.45)) { combat.enemyStatuses=combat.enemyStatuses||{}; combat.enemyStatuses.bleed={turns:2,damage:Math.max(2,Math.round(damage*.08))}; extra=" · КРОВОТЕЧЕНИЕ"; }
+      if (power && randomFloat()<.18) { if (applyServerEnemyStatus(combat,"stun",1,0)) extra=" · ОГЛУШЕНИЕ"; }
+      else if ((heavy||critical) && randomFloat()<(critical?.55:.45)) { if (applyServerEnemyStatus(combat,"bleed",2,Math.max(2,Math.round(damage*.08)))) extra=" · КРОВОТЕЧЕНИЕ"; }
       if (randomFloat()<Math.min(.5,combatSkillBonus(snapshot,"double")/100)) { const second=Math.max(1,Math.round(damage*.65)); combat.hp=Math.max(0,combat.hp-second); damage+=second; extra+=" · ДВОЙНОЙ УДАР"; }
-      notice = (power?"Разрывной выпад":heavy?"Сильный удар":"Обычная атака")+": "+damage+" урона"+(critical?" · КРИТ!":"")+extra+".";
+      notice = (power?"Разрывной выпад":heavy?"Сильный удар":"Обычная атака")+": "+damage+" урона"+(critical?" · КРИТ!":"")+extra+(combat.statusNotice?" · "+combat.statusNotice:"")+".";
       effect = critical?"critical":extra?"double":"hit";
     } else { notice="Атака промахнулась."; effect="miss"; }
   }
