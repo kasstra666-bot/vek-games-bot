@@ -267,6 +267,25 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
   else {combat.energy=Math.min(combat.maxEnergy,combat.energy+2);combat.turns=(Number(combat.turns)||0)+1;}
   return {ok:true,action,combat,snapshot,notice:notice+(specialNotice?" "+specialNotice:""),effect};
 }
+const SERVER_SHELTER_COSTS = {
+  medbay:[{credits:85,scrap:8,fabric:6},{credits:145,scrap:14,fabric:10,cell:2},{credits:230,scrap:22,fabric:16,circuit:3}],
+  generator:[{credits:100,scrap:8,cell:5},{credits:170,scrap:14,cell:9,circuit:2},{credits:260,scrap:22,cell:14,circuit:5}],
+  radio:[{credits:90,scrap:6,circuit:3},{credits:155,scrap:10,circuit:6,cell:2},{credits:245,scrap:16,circuit:10,cell:4}],
+  workshop:[{credits:95,scrap:10,alloy:2},{credits:160,scrap:16,alloy:5,circuit:2},{credits:250,scrap:24,alloy:8,circuit:4}]
+};
+const SERVER_CRAFT_RECIPES = {
+  cap:{fabric:2,scrap:1},vest:{scrap:3,fabric:2},cargo:{fabric:3,scrap:1},trackers:{fabric:2,cell:1},
+  grips:{scrap:2,fabric:1,circuit:1},fieldpack:{scrap:3,fabric:3,circuit:1},helmet:{scrap:4,fabric:1,circuit:1},
+  chest:{scrap:6,fabric:3,circuit:1},pants:{scrap:3,fabric:3},boots:{scrap:3,fabric:2,cell:1},
+  gloves:{scrap:4,fabric:1},backpack:{scrap:5,fabric:4,circuit:2,cell:1},
+  echo_visor:{signalCrystal:2,phaseCoil:1,circuit:2,scrap:5},
+  neon_carapace:{holoChip:2,blackPass:1,neonDiamond:1,synthFiber:3},
+  bio_frame:{bioSample:2,moonPetal:1,heartwood:1,resin:3},
+  omega_grips:{servoMotor:2,reactorGlass:2,singularityCore:1,ceramicPlate:4},
+  medkit:{fabric:2,herb:2,scrap:1},bandage:{fabric:1,herb:1},
+  alloy:{scrap:5,circuit:1,staffUnlock:{id:"engineer",rank:1}},
+  circuit:{scrap:3,cell:1,staffUnlock:{id:"engineer",rank:3}}
+};
 const SERVER_SKILL_RULES = {
   power:{cost:1,requires:[]}, combat:{cost:2,requires:["power"]}, mastery:{cost:3,requires:["combat"]},
   precision:{cost:3,requires:["combat"]}, legend:{cost:8,requires:["mastery","precision"]},
@@ -378,6 +397,63 @@ async function handle(request, env) {
       await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(enemy), now).run();
     } catch { return response({ error: "expedition_already_active" }, 409); }
     return response({ ok: true, runId, regionId, taskIndex, enemy, status: "active", serverAuthoritative: true }, 201);
+  }
+  if (url.pathname === "/api/player/shelter/upgrade" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const facility = String(body.facility || ""), expectedRevision = Number(body.expectedRevision), costs = SERVER_SHELTER_COSTS[facility];
+    if (!costs || !Number.isInteger(expectedRevision) || expectedRevision < 1) return response({ error:"invalid_shelter_request" },400);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error:"player_save_unavailable" },409);
+    if (Number(saved.revision)!==expectedRevision) return response({ error:"stale_save",revision:Number(saved.revision) },409);
+    let snapshot; try { snapshot=JSON.parse(saved.snapshot_json); } catch { return response({ error:"save_corrupt" },409); }
+    snapshot.shelter=snapshot.shelter&&typeof snapshot.shelter==="object"&&!Array.isArray(snapshot.shelter)?snapshot.shelter:{};
+    const level=Math.max(0,Math.min(3,Math.floor(Number(snapshot.shelter[facility])||0))),cost=costs[level];
+    if (!cost) return response({ error:"shelter_max_level" },409);
+    snapshot.inventory=snapshot.inventory&&typeof snapshot.inventory==="object"&&!Array.isArray(snapshot.inventory)?snapshot.inventory:{};
+    for (const [key,amount] of Object.entries(cost)) {
+      const available=key==="credits"?(Number(snapshot.credits)||0):(Number(snapshot.inventory[key])||0);
+      if (available<amount) return response({ error:"insufficient_shelter_resources",resource:key,required:amount,available },409);
+    }
+    for (const [key,amount] of Object.entries(cost)) {
+      if (key==="credits") snapshot.credits-=amount;
+      else { snapshot.inventory[key]-=amount; if (!snapshot.inventory[key]) delete snapshot.inventory[key]; }
+    }
+    snapshot.shelter[facility]=level+1;
+    if (facility==="medbay") snapshot.health=Math.min(combatMaxHealth(snapshot,combatPlayerStats(snapshot)),(Number(snapshot.health)||0)+12);
+    const now=Math.floor(Date.now()/1000);
+    const write=await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if (Number(write.meta?.changes||0)!==1) return response({error:"stale_save"},409);
+    return response({ok:true,facility,level:level+1,snapshot,cloudSave:{schemaVersion:1,revision:expectedRevision+1,updatedAt:now}});
+  }
+  if (url.pathname === "/api/player/craft" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const itemId=String(body.itemId||""),expectedRevision=Number(body.expectedRevision),recipe=SERVER_CRAFT_RECIPES[itemId];
+    if (!recipe||!Number.isInteger(expectedRevision)||expectedRevision<1) return response({error:"invalid_craft_request"},400);
+    const saved=await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if(!saved)return response({error:"player_save_unavailable"},409);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"stale_save",revision:Number(saved.revision)},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json)}catch{return response({error:"save_corrupt"},409)}
+    snapshot.inventory=snapshot.inventory&&typeof snapshot.inventory==="object"&&!Array.isArray(snapshot.inventory)?snapshot.inventory:{};
+    const unlock=recipe.staffUnlock,rank=Math.max(0,Math.min(3,Math.floor(Number(snapshot.shelterStaffProgress?.[unlock?.id]?.rank)||0)));
+    if(unlock&&rank<unlock.rank)return response({error:"craft_locked_by_staff",requiredRank:unlock.rank},403);
+    for(const [key,amount] of Object.entries(recipe)){
+      if(key==="staffUnlock")continue;
+      const available=Number(snapshot.inventory[key])||0;
+      if(available<amount)return response({error:"insufficient_craft_materials",resource:key,required:amount,available},409);
+    }
+    for(const [key,amount] of Object.entries(recipe)){
+      if(key==="staffUnlock")continue;
+      snapshot.inventory[key]-=amount;if(!snapshot.inventory[key])delete snapshot.inventory[key];
+    }
+    snapshot.inventory[itemId]=(Number(snapshot.inventory[itemId])||0)+1;
+    const now=Math.floor(Date.now()/1000);
+    const write=await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if(Number(write.meta?.changes||0)!==1)return response({error:"stale_save"},409);
+    return response({ok:true,itemId,snapshot,cloudSave:{schemaVersion:1,revision:expectedRevision+1,updatedAt:now}});
   }
   if (url.pathname === "/api/player/class" && request.method === "POST") {
     const playerId = await requirePlayer(request, env);
