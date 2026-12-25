@@ -1769,7 +1769,10 @@ async function startMission(index){
   if(!expedition.enemy){
    await window.VEK_ONLINE.abandonExpedition(expedition.runId);
    window.VEK_ONLINE.disableCombat();
-   return startMissionLocal(index);
+   selectedTaskIndex=index;
+   activeRun={task:r.tasks[index],variant:index%3,event:rollEvent(regionId),combat:null};
+   renderRegionMissions();
+   return;
   }
   const names={station:['Туннельный мародёр','Бродячий дрон','Сборщик металлолома'],market:['Неоновый рейдер','Охотник за головами','Боевой дрон'],park:['Одичавший мутант','Заражённый охотник','Панцирный зверь'],factory:['Заводской ликвидатор','Тяжёлый охранный робот','Экспериментальный мутант']};
   const artBase={station:0,market:4,park:8,factory:12}[regionId]||0;
