@@ -205,3 +205,37 @@ test('Telegram non-combat expedition event is resolved by the server', async ({ 
   const result=await page.evaluate(()=>({credits:window.VEK_ONLINE.snapshot.credits,revision:window.VEK_ONLINE.cloudSave.revision}));
   expect(result).toEqual({credits:112,revision:2});
 });
+
+
+test('Telegram campaign choice is sent to the server and cloud story snapshot is applied', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-story-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'story-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'story-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{medbay:0,generator:0,radio:0,workshop:0},
+    shelterStaff:{},shelterStaffProgress:{},shelterStaffStories:{},shelterStaffBonds:{},artifacts:[],runs:0,log:[],
+    story:{chapter:1,step:4,clues:['Улика 1','Улика 2','Улика 3'],choice:null,decisions:{},decisionIds:{},rewardsClaimed:[1],completed:false,rewardClaimed:true}};
+  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:7,updatedAt:1},snapshot:starter}}));
+  await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
+  let payload=null;
+  await page.route('**/api/story/action', async route => {
+    payload=route.request().postDataJSON();
+    const updated={...starter,story:{...starter.story,chapter:2,step:0,decisions:{1:'Передать командиру'},decisionIds:{1:'shared'},choice:null},log:['Сюжетное решение · Глава 1: Передать командиру']};
+    await route.fulfill({json:{ok:true,story:updated.story,snapshot:updated,cloudSave:{schemaVersion:1,revision:8,updatedAt:2}}});
+  });
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
+  await page.getByRole('button',{name:'Пропустить'}).click();
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="story"]').click();
+  await page.getByRole('button',{name:/Передать командиру/}).click();
+  await expect(page.locator('#storyContent')).toContainText('Глава II');
+  expect(payload).toMatchObject({action:'choice',choiceId:'shared',expectedRevision:7});
+  const result=await page.evaluate(()=>({chapter:window.VEK_ONLINE.snapshot.story.chapter,revision:window.VEK_ONLINE.cloudSave.revision}));
+  expect(result).toEqual({chapter:2,revision:8});
+});

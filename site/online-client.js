@@ -45,6 +45,12 @@
       this.snapshot=result.snapshot;
       return result.snapshot;
     },
+    async storyAction(action,choiceId) {
+      if(!session?.token||!this.cloudSave)throw new Error('session_missing');
+      const result=await request('/api/story/action',session.token,{action,choiceId:choiceId||'',expectedRevision:this.cloudSave.revision});
+      this.snapshot=result.snapshot;this.cloudSave=result.cloudSave;
+      return result;
+    },
     async startExpedition(regionId,taskIndex) {
       if(!this.combatReady) throw new Error('server_combat_not_ready');
       const result=await request('/api/expeditions/start',session.token,{regionId,taskIndex});

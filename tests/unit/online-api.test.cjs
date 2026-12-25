@@ -682,3 +682,40 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
   assert.equal((await replay.json()).replayed,true);
   assert.equal(batches,1);
 });
+
+
+test('campaign briefing and chapter choices are validated and saved by the server', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let snapshot={credits:100,xp:0,level:1,health:100,story:{chapter:1,step:4,clues:['clue-a','clue-b','clue-c'],decisions:{},decisionIds:{},rewardsClaimed:[1],completed:false,rewardClaimed:true},log:[]};
+  let revision=7;
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT snapshot_json,revision,schema_version'))return {snapshot_json:JSON.stringify(snapshot),revision,schema_version:1};
+      return null;
+    },
+    async run(){snapshot=JSON.parse(this.values[0]);revision++;return {meta:{changes:1}};}
+  };}};
+  const env={DB},token='test-session-token';
+  const send=(action,choiceId='')=>worker.fetch(new Request('https://api.example/api/story/action',{
+    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({action,choiceId,expectedRevision:revision})
+  }),env);
+  const invalid=await send('choice','grant_everything');
+  assert.equal(invalid.status,400);
+  assert.equal(revision,7);
+  const chosen=await send('choice','shared');
+  assert.equal(chosen.status,200);
+  const payload=await chosen.json();
+  assert.equal(payload.story.chapter,2);
+  assert.equal(payload.story.step,0);
+  assert.equal(payload.story.decisionIds[1],'shared');
+  assert.equal(payload.cloudSave.revision,8);
+  const briefing=await send('briefing');
+  assert.equal(briefing.status,200);
+  const started=await briefing.json();
+  assert.equal(started.story.chapter,2);
+  assert.equal(started.story.step,1);
+  assert.equal(started.cloudSave.revision,9);
+  assert.equal(revision,9);
+});
