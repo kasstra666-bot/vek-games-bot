@@ -62,6 +62,16 @@ WHEN OLD.status='active' AND NEW.status<>'active'
 BEGIN
   DELETE FROM player_activity_locks
   WHERE player_id=OLD.player_id AND activity_type='solo' AND activity_id=OLD.id;
+  -- Preserve protection for legacy overlapping active runs.
+  INSERT OR IGNORE INTO player_activity_locks(player_id,activity_type,activity_id,locked_at)
+  SELECT player_id,'solo',id,created_at FROM expedition_runs
+  WHERE player_id=OLD.player_id AND status='active'
+  ORDER BY created_at ASC,id ASC LIMIT 1;
+  INSERT OR IGNORE INTO player_activity_locks(player_id,activity_type,activity_id,locked_at)
+  SELECT sm.player_id,'squad',se.id,se.created_at
+  FROM squad_expedition_members sm JOIN squad_expeditions se ON se.id=sm.run_id
+  WHERE sm.player_id=OLD.player_id AND se.status='active'
+  ORDER BY se.created_at ASC,se.id ASC LIMIT 1;
 END;
 
 CREATE TRIGGER IF NOT EXISTS player_activity_delete_solo
@@ -69,6 +79,15 @@ AFTER DELETE ON expedition_runs
 BEGIN
   DELETE FROM player_activity_locks
   WHERE player_id=OLD.player_id AND activity_type='solo' AND activity_id=OLD.id;
+  INSERT OR IGNORE INTO player_activity_locks(player_id,activity_type,activity_id,locked_at)
+  SELECT player_id,'solo',id,created_at FROM expedition_runs
+  WHERE player_id=OLD.player_id AND status='active'
+  ORDER BY created_at ASC,id ASC LIMIT 1;
+  INSERT OR IGNORE INTO player_activity_locks(player_id,activity_type,activity_id,locked_at)
+  SELECT sm.player_id,'squad',se.id,se.created_at
+  FROM squad_expedition_members sm JOIN squad_expeditions se ON se.id=sm.run_id
+  WHERE sm.player_id=OLD.player_id AND se.status='active'
+  ORDER BY se.created_at ASC,se.id ASC LIMIT 1;
 END;
 
 -- A squad run reserves every member. This database-level guard closes the
@@ -123,6 +142,20 @@ WHEN OLD.status='active' AND NEW.status<>'active'
 BEGIN
   DELETE FROM player_activity_locks
   WHERE activity_type='squad' AND activity_id=OLD.id;
+  -- Re-reserve each participant if legacy data contains another active run.
+  INSERT OR IGNORE INTO player_activity_locks(player_id,activity_type,activity_id,locked_at)
+  SELECT er.player_id,'solo',er.id,er.created_at
+  FROM expedition_runs er
+  JOIN squad_expedition_members sm ON sm.player_id=er.player_id
+  WHERE sm.run_id=OLD.id AND er.status='active'
+  ORDER BY er.created_at ASC,er.id ASC;
+  INSERT OR IGNORE INTO player_activity_locks(player_id,activity_type,activity_id,locked_at)
+  SELECT sm.player_id,'squad',se.id,se.created_at
+  FROM squad_expedition_members sm
+  JOIN squad_expedition_members other_sm ON other_sm.player_id=sm.player_id AND other_sm.run_id<>OLD.id
+  JOIN squad_expeditions se ON se.id=other_sm.run_id AND se.status='active'
+  WHERE sm.run_id=OLD.id
+  ORDER BY se.created_at ASC,se.id ASC,sm.player_id ASC;
 END;
 
 CREATE TRIGGER IF NOT EXISTS player_activity_delete_squad
@@ -130,4 +163,17 @@ AFTER DELETE ON squad_expeditions
 BEGIN
   DELETE FROM player_activity_locks
   WHERE activity_type='squad' AND activity_id=OLD.id;
+  INSERT OR IGNORE INTO player_activity_locks(player_id,activity_type,activity_id,locked_at)
+  SELECT er.player_id,'solo',er.id,er.created_at
+  FROM expedition_runs er
+  JOIN squad_expedition_members sm ON sm.player_id=er.player_id
+  WHERE sm.run_id=OLD.id AND er.status='active'
+  ORDER BY er.created_at ASC,er.id ASC;
+  INSERT OR IGNORE INTO player_activity_locks(player_id,activity_type,activity_id,locked_at)
+  SELECT sm.player_id,'squad',se.id,se.created_at
+  FROM squad_expedition_members sm
+  JOIN squad_expedition_members other_sm ON other_sm.player_id=sm.player_id AND other_sm.run_id<>OLD.id
+  JOIN squad_expeditions se ON se.id=other_sm.run_id AND se.status='active'
+  WHERE sm.run_id=OLD.id
+  ORDER BY se.created_at ASC,se.id ASC,sm.player_id ASC;
 END;
