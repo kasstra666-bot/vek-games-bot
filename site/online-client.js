@@ -28,7 +28,7 @@
           const migration = await request('/api/player/migrate', session.token, { schemaVersion: 1, snapshot: legacy });
           setStatus(migration.migrated ? 'СЕТЬ: ПРОГРЕСС СКОПИРОВАН' : 'СЕТЬ: ОБЛАЧНАЯ КОПИЯ УЖЕ ЕСТЬ', 'online');
         } else setStatus('СЕТЬ: АККАУНТ СОЗДАН', 'online');
-      } else setStatus('СЕТЬ: АККАУНТ СИНХРОНИЗИРОВАН', 'online');
+      } else setStatus('СЕТЬ: ОБЛАЧНАЯ КОПИЯ НАЙДЕНА', 'online');
       window.VEK_ONLINE = { connected: true, player: session.player, cloudSave: me.cloudSave || null };
       window.dispatchEvent(new CustomEvent('vek-online-ready', { detail: window.VEK_ONLINE }));
     } catch (error) {
