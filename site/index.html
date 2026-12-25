@@ -1824,9 +1824,9 @@ function renderPvpOverview(data){
  }
  if(matchRoot){
   matchRoot.replaceChildren();
-  const match=data?.activeMatch;
+  const match=data?.activeMatch||(data?.recentMatches||[])[0];
   if(!match){const empty=document.createElement('div');empty.className='social-empty';empty.textContent='НЕТ АКТИВНОЙ ДУЭЛИ';matchRoot.append(empty);return;}
-  const head=document.createElement('h4');head.textContent='ДУЭЛЬ · '+(match.status==='completed'?'ЗАВЕРШЕНА':'БОЙ ПРОДОЛЖАЕТСЯ');matchRoot.append(head);
+  const head=document.createElement('h4');head.textContent=(match.status==='completed'?'ПОСЛЕДНЯЯ ДУЭЛЬ · ЗАВЕРШЕНА':'ДУЭЛЬ · БОЙ ПРОДОЛЖАЕТСЯ');matchRoot.append(head);
   const you=match.you,opponent=match.opponent;
   for(const fighter of [you,opponent]){
    if(!fighter)continue;
