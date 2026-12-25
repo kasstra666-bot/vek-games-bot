@@ -331,6 +331,22 @@ async function handle(request, env) {
     const row = await env.DB.prepare("SELECT schema_version, revision, updated_at FROM player_saves WHERE player_id = ?").bind(playerId).first();
     return response({ ok: true, playerId, cloudSave: row ? { schemaVersion: row.schema_version, revision: row.revision, updatedAt: row.updated_at } : null });
   }
+  if (url.pathname === "/api/player/import-local" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_SAVE_BYTES) return response({ error: "save_too_large" }, 413);
+    let body; try { body = JSON.parse(raw); } catch { return response({ error: "invalid_json" }, 400); }
+    if (!body || body.schemaVersion !== 1 || !body.snapshot || typeof body.snapshot !== "object" || Array.isArray(body.snapshot)) return response({ error: "invalid_save_payload" }, 400);
+    const row = await env.DB.prepare("SELECT revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!row) return response({ error: "save_not_migrated" }, 404);
+    if (Number(row.revision) !== 1) return response({ error: "cloud_save_advanced", revision:Number(row.revision) }, 409);
+    const priorRun = await env.DB.prepare("SELECT id FROM expedition_runs WHERE player_id = ? LIMIT 1").bind(playerId).first();
+    if (priorRun) return response({ error: "server_progress_exists" }, 409);
+    const now = Math.floor(Date.now() / 1000);
+    const result = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = 1 AND NOT EXISTS (SELECT 1 FROM expedition_runs WHERE player_id = ?)").bind(JSON.stringify(body.snapshot),now,playerId,playerId).run();
+    if (Number(result.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
+    return response({ ok:true, imported:true, cloudSave:{ schemaVersion:1, revision:2, updatedAt:now } });
+  }
   if (url.pathname === "/api/player/migrate" && request.method === "POST") {
     const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
     const raw = await request.text(); if (new TextEncoder().encode(raw).byteLength > MAX_SAVE_BYTES) return response({ error: "save_too_large" }, 413);
