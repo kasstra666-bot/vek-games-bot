@@ -1764,6 +1764,7 @@ test('squad chat persists messages, returns them to members and replays action I
   const historyBody=await history.json();
   assert.equal(historyBody.messages.length,1);
   assert.equal(historyBody.messages[0].self,true);
+  assert.ok(!fixture.calls.find(call=>call.kind==='all')?.sql.includes('JOIN player_squad_members'),'history must not multiply each message by squad size');
   const conflict=await squadRequest(fixture,'/api/social/squad/chat',{...payload,message:'Подмена текста'});
   assert.equal(conflict.status,409);
 });
