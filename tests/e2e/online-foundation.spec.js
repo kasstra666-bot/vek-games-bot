@@ -269,3 +269,50 @@ test('Telegram campaign choice is sent to the server and cloud story snapshot is
   const result=await page.evaluate(()=>({chapter:window.VEK_ONLINE.snapshot.story.chapter,revision:window.VEK_ONLINE.cloudSave.revision}));
   expect(result).toEqual({chapter:2,revision:8});
 });
+
+
+test('Telegram story boss is started and defeated only through the server combat API', async ({ page }) => {
+  const pageErrors=[];
+  page.on('pageerror',error=>pageErrors.push(error.message));
+  await page.route('https://telegram.org/js/telegram-web-app.js',route=>route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-boss-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram',route=>route.fulfill({
+    json:{ok:true,token:'boss-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'boss-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'soldier',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{medbay:0},shelterStaffProgress:{scout:{rank:0}},
+    shelterStaff:{},shelterStaffStories:{},shelterStaffBonds:{},artifacts:[],runs:0,bossesDefeated:0,log:[],
+    story:{chapter:1,step:3,clues:['a','b'],choice:null,decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
+  await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:3,updatedAt:1},snapshot:starter}}));
+  await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
+  let startPayload=null,actionPayload=null;
+  await page.route('**/api/expeditions/start',async route=>{
+    startPayload=route.request().postDataJSON();
+    await route.fulfill({json:{ok:true,runId:'story-boss-run-01',regionId:'station',taskIndex:2,event:null,
+      enemy:{name:'Смотритель Нулевой платформы',boss:true,bossRegion:'station',hp:100,maxHp:100,attack:8,baseAttack:8,
+        agility:5,skill:'boss_signal',rarity:'divine',phase:1,statusResistances:{stun:.35,bleed:.15}}}});
+  });
+  const reward={xp:125,coins:115,artifact:{uid:'boss-artifact-1',region:'station',name:'Сердце последнего сигнала',rarity:'rare'},regen:0};
+  const completed={...starter,credits:215,xp:25,health:100,runs:1,bossesDefeated:1,
+    artifacts:[reward.artifact],story:{...starter.story,step:4},log:['Победа над боссом Смотритель Нулевой платформы']};
+  await page.route('**/api/expeditions/action',async route=>{
+    actionPayload=route.request().postDataJSON();
+    await route.fulfill({json:{ok:true,action:'attack',actionSeq:1,status:'completed',notice:'Босс повержен.',effect:'win',reward,
+      combat:{name:'Смотритель Нулевой платформы',boss:true,hp:0,maxHp:100,attack:8,baseAttack:8,agility:5,skill:'boss_signal',
+        phase:1,energy:5,maxEnergy:6,turns:1,defeated:true,reward},player:{health:100,maxHealth:100,xp:25,level:1,credits:215,inventory:starter.inventory}}});
+  });
+  await page.route('**/api/player/save',route=>route.fulfill({json:{ok:true,schemaVersion:1,revision:5,updatedAt:2,snapshot:completed}}));
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
+  await page.evaluate(async()=>{chosen='station';await startMission(2);await combatAction('engage');await combatAction('attack');});
+  expect(startPayload).toMatchObject({regionId:'station',taskIndex:2});
+  expect(actionPayload).toMatchObject({runId:'story-boss-run-01',action:'attack',expectedSeq:0});
+  const result=await page.evaluate(()=>({bosses:window.VEK_ONLINE.snapshot.bossesDefeated,
+    artifact:window.VEK_ONLINE.snapshot.artifacts[0]?.name,storyStep:window.VEK_ONLINE.snapshot.story.step,
+    revision:window.VEK_ONLINE.cloudSave.revision}));
+  expect(result).toEqual({bosses:1,artifact:'Сердце последнего сигнала',storyStep:4,revision:5});
+  expect(pageErrors).toEqual([]);
+});
