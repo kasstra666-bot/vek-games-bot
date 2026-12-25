@@ -229,3 +229,4 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - PvP currently has no rating, currency/XP rewards, healing, retreat, realtime push, or Mini App controls. Those remain disabled until separately designed and tested.
 - Run the focused unit suite with `npm run test:pvp`; the complete server suite includes `npm run test:online` and `npm run test:combat`.
 
+CI validation branch for the PvP test suite; no runtime configuration changes.
