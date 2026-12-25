@@ -489,9 +489,11 @@ test('Telegram profile exposes a private contact code and supports sending frien
   const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
   await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
   await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
-  let sent=null,pvpSent=null;
+  let sent=null,pvpSent=null,queueActive=false;
   await page.route('**/api/social/overview',route=>route.fulfill({json:{ok:true,profile:{publicId:'a1b2c3d4e5f6'},friends:[],incoming:[],outgoing:sent?[{publicId:'0f1e2d3c4b5a',firstName:'Сана'}]:[]}}));
-  await page.route('**/api/pvp/overview',route=>route.fulfill({json:{ok:true,profile:{rating:1000,wins:0,losses:0,draws:0},challenges:pvpSent?[{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',direction:'outgoing',target_name:'Сана',expires_at:Math.floor(Date.now()/1000)+240}]:[],activeMatch:null}}));
+  await page.route('**/api/pvp/overview',route=>route.fulfill({json:{ok:true,profile:{rating:1000,wins:0,losses:0,draws:0},queue:queueActive?{status:'queued',rating:1000,position:1}:null,challenges:pvpSent?[{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',direction:'outgoing',target_name:'Сана',expires_at:Math.floor(Date.now()/1000)+240}]:[],activeMatch:null}}));
+  await page.route('**/api/pvp/queue/join',async route=>{queueActive=true;await route.fulfill({json:{ok:true,status:'queued',rating:1000,waitedSeconds:0,ratingWindow:100,position:1}});});
+  await page.route('**/api/pvp/queue/cancel',async route=>{queueActive=false;await route.fulfill({json:{ok:true,status:'cancelled'}});});
   await page.route('**/api/pvp/challenge',async route=>{pvpSent=route.request().postDataJSON();await route.fulfill({status:201,json:{ok:true,challengeId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'}});});
   await page.route('**/api/social/friends/request',async route=>{sent=route.request().postDataJSON();await route.fulfill({status:201,json:{ok:true,status:'pending',publicId:sent.publicId}});});
   await page.goto('/');
@@ -511,6 +513,12 @@ test('Telegram profile exposes a private contact code and supports sending frien
   await expect(page.locator('#pvpStatus')).toContainText('ВЫЗОВ ОТПРАВЛЕН');
   expect(pvpSent).toEqual({targetPublicId:'0f1e2d3c4b5a'});
   await expect(page.locator('#pvpChallenges')).toContainText('Сана');
+  await page.locator('#pvpQueueJoin').click();
+  await expect(page.locator('#pvpQueueStatus')).toContainText('ПОИСК СОПЕРНИКА · ПОЗИЦИЯ 1');
+  await expect(page.locator('#pvpQueueCancel')).toBeVisible();
+  await page.locator('#pvpQueueCancel').click();
+  await expect(page.locator('#pvpQueueStatus')).toContainText('ПОИСК НЕ ЗАПУЩЕН');
+  await expect(page.locator('#pvpQueueJoin')).toBeVisible();
 });
 
 
