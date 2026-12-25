@@ -1840,7 +1840,7 @@ function renderSocialSquad(data){
 }
 async function loadSocialSquad(){
  const root=document.getElementById('squadContent');if(!root||!window.Telegram?.WebApp?.initData)return;
- try{const data=await window.VEK_ONLINE.request('/api/social/squad');window.VEK_ONLINE.squad=data;renderSocialSquad(data);await loadSquadAssault();if(data?.squad){await loadSquadChat();startSquadChatPolling();}else stopSquadChatPolling();}
+ try{const data=await window.VEK_ONLINE.request('/api/social/squad');if(data?.squad?.id!==squadChatSquadId){squadChatCursor=0;squadChatSquadId=data?.squad?.id??null;}window.VEK_ONLINE.squad=data;renderSocialSquad(data);await loadSquadAssault();if(data?.squad){await loadSquadChat();startSquadChatPolling();}else stopSquadChatPolling();}
  catch(error){root.textContent='НЕ УДАЛОСЬ ЗАГРУЗИТЬ ОТРЯД: '+error.message;}
 }
 function renderSquadAssaultStart(root){
@@ -1932,7 +1932,7 @@ async function performSquadAssaultAction(action){
   await loadSquadAssault();
  }catch(error){if(status)status.textContent='ХОД НЕ ПРИНЯТ: '+error.message;await loadSquadAssault();}
 }
-let squadChatCursor=0;
+let squadChatCursor=0,squadChatSquadId=null;
 async function loadSquadChat(){
  const root=document.getElementById('squadChatMessages');if(!root||!window.VEK_ONLINE?.squad?.squad)return;
  try{
@@ -1957,7 +1957,7 @@ function startSquadChatPolling(){
 }
 function stopSquadChatPolling(){
  if(window.__vekSquadChatTimer){clearInterval(window.__vekSquadChatTimer);window.__vekSquadChatTimer=null;}
- squadChatCursor=0;
+ squadChatCursor=0;squadChatSquadId=null;
 }
 async function sendSquadChat(){
  const input=document.getElementById('squadChatInput'),message=input?.value?.trim()||'',status=document.getElementById('squadStatus');
