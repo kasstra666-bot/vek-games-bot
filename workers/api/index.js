@@ -348,6 +348,6 @@ export default {
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
     try { const result = await handle(request, env); const headers = new Headers(result.headers); for (const [key, value] of Object.entries(cors)) headers.set(key, value); return new Response(result.body, { status: result.status, headers }); }
-    catch { return response({ error: "internal_error" }, 500, cors); }
+    catch (error) { return env?.DEBUG_ERRORS === "true" ? response({ error: "internal_error", detail: String(error?.stack || error) }, 500, cors) : response({ error: "internal_error" }, 500, cors); }
   }
 };
