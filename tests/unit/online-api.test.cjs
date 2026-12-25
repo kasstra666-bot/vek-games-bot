@@ -1417,7 +1417,7 @@ test('players cannot leave or disband a squad during an active shared expedition
   const leaderBatches=[];
   const leaderDB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
     async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT squad_id,role FROM player_squad_members'))return {squad_id:9,role:'leader'};return null;}
-  };},async batch(statements){leaderBatches.push(statements);return statements.map(()=>({meta:{changes:0}));}};
+  };},async batch(statements){leaderBatches.push(statements);return statements.map(()=>({meta:{changes:0}}));}};
   const leaderResponse=await squadRequest({env:{DB:leaderDB}},'/api/social/squad/leave',{});
   assert.equal(leaderResponse.status,409);
   assert.equal((await leaderResponse.json()).error,'squad_assault_active');
