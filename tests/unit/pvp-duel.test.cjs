@@ -175,7 +175,7 @@ test('PvP history is authenticated and returns no private Telegram identifiers',
 });
 
 
-function queueFixture({candidate=null,busy=false,lockConflict=false}={}){
+function queueFixture({candidate=null,busy=false,lockConflict=false,rating=1030}={}){
   const calls=[],playerId=challenger,now=Math.floor(Date.now()/1000),duelId='33333333-3333-4333-8333-333333333333';
   let queued={rating:1030,joined_at:now,expires_at:now+1800};
   const DB={prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
@@ -184,7 +184,7 @@ function queueFixture({candidate=null,busy=false,lockConflict=false}={}){
       if(sql.includes('SELECT player_id FROM sessions'))return {player_id:playerId};
       if(sql.includes('SELECT 1 AS busy WHERE EXISTS'))return busy?{busy:1}:null;
       if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:'{"health":100,"level":5}'};
-      if(sql.includes('SELECT rating FROM pvp_ratings'))return {rating:1030};
+      if(sql.includes('SELECT rating FROM pvp_ratings'))return {rating};
       if(sql.includes('SELECT joined_at FROM pvp_duel_queue'))return {joined_at:now};
       if(sql.includes('SELECT q.player_id,q.rating,p.first_name,s.snapshot_json FROM pvp_duel_queue'))return candidate;
       if(lockConflict&&sql.includes('INSERT OR IGNORE INTO pvp_duels'))throw new Error('pvp_player_engaged');
@@ -283,4 +283,14 @@ test('PvP matchmaking handles a concurrent player-lock conflict without creating
   assert.equal(result.status,'queued');
   assert.equal(result.matchmakingRetry,true);
   assert.equal(f.calls.some(call=>call.kind==='run'&&call.sql.includes('DELETE FROM pvp_duel_queue WHERE player_id IN (?,?)')),false);
+});
+
+
+test('PvP matchmaking preserves a legitimate zero Elo rating',async()=>{
+  const f=queueFixture({rating:0});
+  const r=await queueCall(f,'/api/pvp/queue/join',{regionId:'metro'});
+  assert.equal(r.status,200);
+  const result=await r.json();
+  assert.equal(result.status,'queued');
+  assert.equal(result.rating,0);
 });
