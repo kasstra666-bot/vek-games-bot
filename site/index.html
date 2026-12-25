@@ -1592,8 +1592,22 @@ function renderShelter(){
  root.innerHTML=shelterFacilities.map(f=>{const lv=state.shelter[f.id]||0,next=f.cost[lv],cost=next?Object.entries(next).map(([k,v])=>k==='credits'?'₡ '+v:v+' '+(shelterResourceLabels[k]||k)).join(' · '):'МАКСИМАЛЬНЫЙ УРОВЕНЬ';const enough=next&&Object.entries(next).every(([k,v])=>k==='credits'?state.credits>=v:(state.inventory[k]||0)>=v);
  return '<article class="shelter-facility"><div class="shelter-facility-top"><span class="shelter-icon">'+f.icon+'</span><div><b>'+f.name+'</b><small>УРОВЕНЬ '+lv+' / 3</small></div><span class="shelter-lv">'+(lv===3?'MAX':'0'+lv+'/03')+'</span></div><p>'+f.desc+'</p><div class="shelter-effect">АКТИВНЫЙ ЭФФЕКТ · '+f.effect(lv)+'</div><div class="shelter-progress">'+[1,2,3].map(n=>'<i class="'+(n<=lv?'on':'')+'"></i>').join('')+'</div><div class="shelter-cost">'+cost+'</div><button class="shelter-upgrade" '+(!next||!enough?'disabled':'')+' onclick="upgradeShelter(\''+f.id+'\')">'+(!next?'ОБЪЕКТ ВОССТАНОВЛЕН':enough?'УЛУЧШИТЬ ОБЪЕКТ':'НЕ ХВАТАЕТ РЕСУРСОВ')+'</button></article>';}).join('');
 }
-function upgradeShelter(id){
+async function upgradeShelter(id){
  const f=shelterFacilities.find(x=>x.id===id);if(!f)return;const lv=state.shelter[id]||0,cost=f.cost[lv],out=document.getElementById('shelterResult');if(!cost)return;
+ if(window.Telegram?.WebApp?.initData){
+  const online=window.VEK_ONLINE;
+  if(!online?.ready||typeof online.request!=='function'){if(out)out.textContent='Серверный персонаж ещё не загружен. Модернизация временно недоступна.';return}
+  try{
+   const result=await online.request('/api/player/shelter/upgrade',{facilityId:id,expectedRevision:online.cloudSave.revision});
+   online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;
+   applyOnlineSnapshot(result.snapshot);
+   if(out)out.textContent='Модернизация завершена: '+f.name+' · уровень '+result.level+'. Эффект уже действует.';
+   refresh();
+  }catch(error){
+   if(out)out.textContent=error.message==='shelter_facility_max_level'?'Объект уже достиг максимального уровня.':error.message==='insufficient_shelter_resources'?'Недостаточно ресурсов. Продолжай экспедиции и возвращайся к модернизации.':'Сервер отклонил модернизацию: '+error.message;
+  }
+  return;
+ }
  if(!Object.entries(cost).every(([k,v])=>k==='credits'?state.credits>=v:(state.inventory[k]||0)>=v)){if(out)out.textContent='Недостаточно ресурсов. Продолжай экспедиции и возвращайся к модернизации.';return}
  Object.entries(cost).forEach(([k,v])=>{if(k==='credits')state.credits-=v;else state.inventory[k]-=v});state.shelter[id]=lv+1;if(id==='medbay')state.health=Math.min(maxHealth(),state.health+12);
  state.log.unshift('Убежище: улучшен объект «'+f.name+'» до уровня '+(lv+1)+'.');state.log=state.log.slice(0,6);if(out)out.textContent='Модернизация завершена: '+f.name+' · уровень '+(lv+1)+'. Эффект уже действует.';refresh();
