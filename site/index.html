@@ -1882,7 +1882,7 @@ async function loadSquadAssault(){
  if(!panel||!root||!online?.ready)return;
  if(!online.squad?.squad){panel.style.display='none';return;}
  panel.style.display='block';
- try{const data=await online.request('/api/social/squad/assault');online.squadAssault=data.assault||null;renderSquadAssault(online.squadAssault);}
+ try{const snapshot=await online.refreshCloudSnapshot();applyOnlineSnapshot(snapshot);const data=await online.request('/api/social/squad/assault');online.squadAssault=data.assault||null;renderSquadAssault(online.squadAssault);}
  catch(error){root.textContent='НЕ УДАЛОСЬ СИНХРОНИЗИРОВАТЬ ВЫЛАЗКУ: '+error.message;}
 }
 async function startSquadAssault(){
