@@ -7,9 +7,10 @@ binding = "DB"
 database_name = "vek-games-online"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 migrations_dir = "migrations"
-[vars]
-ALLOWED_ORIGINS = "https://vek-games-bot.kasstra666.workers.dev"
 
 # Worker Previews are isolated from production resources. Keep this block
 # explicit until a dedicated staging D1 database is created and configured.
 previews = {}
+
+[vars]
+ALLOWED_ORIGINS = "https://vek-games-bot.kasstra666.workers.dev"
