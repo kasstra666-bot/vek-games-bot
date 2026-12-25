@@ -5,7 +5,7 @@ workers_dev = true
 [[d1_databases]]
 binding = "DB"
 database_name = "vek-games-online"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "171f7e18-e575-439b-8ac6-e190680a233e"
 migrations_dir = "migrations"
 
 [previews.vars]
