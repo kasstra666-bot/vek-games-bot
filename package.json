@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "scripts": {
     "test:e2e": "playwright test",
-    "test:e2e:headed": "playwright test --headed"
+    "test:e2e:headed": "playwright test --headed",
+    "check:online": "node --check workers/api/index.js && node --check site/online-client.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0"
