@@ -827,6 +827,33 @@ async function handle(request, env) {
   }
 
 
+  if (url.pathname === "/api/social/squad/chat/ticket" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);
+    if(!playerId)return response({error:"unauthorized"},401);
+    const membership=await env.DB.prepare("SELECT sm.squad_id FROM player_squad_members sm WHERE sm.player_id=?").bind(playerId).first();
+    if(!membership)return response({error:"squad_required"},403);
+    const ticket=crypto.randomUUID()+"."+crypto.randomUUID(),ticketHash=await sha256(ticket),now=Math.floor(Date.now()/1000);
+    await env.DB.prepare("DELETE FROM squad_chat_tickets WHERE expires_at<=?").bind(now).run();
+    await env.DB.prepare("INSERT INTO squad_chat_tickets (ticket_hash,player_id,squad_id,expires_at,created_at) VALUES (?,?,?,?,?)").bind(ticketHash,playerId,membership.squad_id,now+30,now).run();
+    return response({ok:true,ticket,expiresAt:now+30});
+  }
+
+  if (url.pathname === "/api/social/squad/chat/socket" && request.method === "GET") {
+    if(!env.SQUAD_ROOMS)return response({error:"realtime_unavailable"},503);
+    const origin=request.headers.get("Origin")||"";
+    const allowed=(env.ALLOWED_ORIGINS||"").split(",").map(value=>value.trim()).filter(Boolean);
+    if(origin&&!allowed.includes(origin))return response({error:"origin_forbidden"},403);
+    const ticket=new URL(request.url).searchParams.get("ticket")||"";
+    if(ticket.length<32||ticket.length>128)return response({error:"invalid_chat_ticket"},401);
+    const ticketHash=await sha256(ticket),now=Math.floor(Date.now()/1000);
+    const row=await env.DB.prepare("DELETE FROM squad_chat_tickets WHERE ticket_hash=? AND expires_at>? RETURNING player_id,squad_id").bind(ticketHash,now).first();
+    if(!row)return response({error:"chat_ticket_expired"},401);
+    const roomId=env.SQUAD_ROOMS.idFromName(String(row.squad_id));
+    return env.SQUAD_ROOMS.get(roomId).fetch(new Request("https://squad-room.internal/connect",{
+      headers:{Upgrade:"websocket","x-vek-player-id":String(row.player_id),"x-vek-squad-id":String(row.squad_id)}
+    }));
+  }
+
   if (url.pathname === "/api/social/squad/chat" && request.method === "GET") {
     const playerId=await requirePlayer(request,env);
     if(!playerId)return response({error:"unauthorized"},401);
@@ -868,6 +895,15 @@ async function handle(request, env) {
         return response({ok:true,replayed:true,message:{id:Number(replay.id),displayName,message:replay.message,createdAt:Number(replay.created_at),self:true}});
       }
       return response({error:"chat_rate_limited_or_membership_changed"},429);
+    }
+    if(env.SQUAD_ROOMS){
+      try{
+        const roomId=env.SQUAD_ROOMS.idFromName(String(membership.squad_id));
+        await env.SQUAD_ROOMS.get(roomId).fetch(new Request("https://squad-room.internal/broadcast",{
+          method:"POST",headers:{"content-type":"application/json"},
+          body:JSON.stringify({message:{id:Number(inserted.id),displayName,message,createdAt:now,self:false}})
+        }));
+      }catch{}
     }
     return response({ok:true,message:{id:Number(inserted.id),displayName,message,createdAt:now,self:true}},201);
   }
@@ -1752,10 +1788,50 @@ async function handle(request, env) {
   }
   return response({ error: "not_found" }, 404);
 }
+export class SquadRoom {
+  constructor(ctx, env) { this.ctx=ctx; this.env=env; }
+  async fetch(request) {
+    const url=new URL(request.url);
+    if(url.pathname==="/connect"){
+      if((request.headers.get("Upgrade")||"").toLowerCase()!=="websocket")return new Response("WebSocket upgrade required",{status:426});
+      const playerId=request.headers.get("x-vek-player-id")||"",squadId=request.headers.get("x-vek-squad-id")||"";
+      if(!playerId||!/^\\d+$/.test(squadId)||!this.env.DB)return new Response("Invalid room authorization",{status:403});
+      const member=await this.env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(playerId).first();
+      if(!member||String(member.squad_id)!==squadId)return new Response("Squad membership required",{status:403});
+      const pair=new WebSocketPair(),client=pair[0],server=pair[1];
+      this.ctx.acceptWebSocket(server);
+      server.serializeAttachment({playerId,squadId});
+      server.send(JSON.stringify({type:"ready"}));
+      return new Response(null,{status:101,webSocket:client});
+    }
+    if(url.pathname==="/broadcast"&&request.method==="POST"){
+      let body;try{body=await request.json();}catch{return new Response("Invalid payload",{status:400});}
+      if(!body?.message||!Number.isSafeInteger(Number(body.message.id)))return new Response("Invalid message",{status:400});
+      const payload=JSON.stringify({type:"message",message:body.message});
+      for(const socket of this.ctx.getWebSockets()){
+        const attachment=socket.deserializeAttachment()||{};
+        const member=await this.env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(String(attachment.playerId||"")).first();
+        if(!member||String(member.squad_id)!==String(attachment.squadId)){
+          try{socket.close(1008,"Squad membership changed");}catch{}
+          continue;
+        }
+        try{socket.send(payload);}catch{try{socket.close(1011,"Delivery failed");}catch{}}
+      }
+      return new Response(null,{status:204});
+    }
+    return new Response("Not found",{status:404});
+  }
+  async webSocketMessage(socket) {
+    try{socket.close(1008,"Server-push channel only");}catch{}
+  }
+  async webSocketClose() {}
+  async webSocketError() {}
+}
+
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
-    try { const result = await handle(request, env); const headers = new Headers(result.headers); for (const [key, value] of Object.entries(cors)) headers.set(key, value); return new Response(result.body, { status: result.status, headers }); }
+    try { const result = await handle(request, env); if(result.status===101)return result; const headers = new Headers(result.headers); for (const [key, value] of Object.entries(cors)) headers.set(key, value); return new Response(result.body, { status: result.status, headers }); }
     catch { return response({ error: "internal_error" }, 500, cors); }
   }
 };
