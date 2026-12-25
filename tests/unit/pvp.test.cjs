@@ -87,5 +87,5 @@ test('PvP rejects stale and replayed concurrent sequences',async()=>{
   const f=fixture({actionSeq:1});
   const stale=await request(f,'/api/pvp/match/action',{matchId:f.match.id,actionId:'pvp-action-0004',expectedSeq:0,action:'attack'});
   assert.equal(stale.status,409);
-  assert.equal((await stale.json()).error,'not_your_turn');
+  assert.equal((await stale.json()).error,'stale_action');
 });
