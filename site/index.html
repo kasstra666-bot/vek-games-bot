@@ -1412,7 +1412,29 @@ function levelPointReward(level){if(level===100)return 10;if(level%10===0)return
 function awardLevelPoints(newLevel){const amount=levelPointReward(newLevel);state.skillPoints=(state.skillPoints||0)+amount;state.log.unshift('Уровень '+newLevel+': получено '+amount+' очк. навыков');}
 const skillBranches=[{id:'assault',name:'АТАКА',icon:'⚔️',desc:'Урон и двойные удары'},{id:'defense',name:'ЗАЩИТА',icon:'🛡️',desc:'Броня и выживаемость'},{id:'survival',name:'ВЫЖИВАНИЕ',icon:'🧭',desc:'Уклонение и добыча'}];
 function renderSkillTree(){const points=document.getElementById('skillPoints'),tree=document.getElementById('skillTree');if(!points||!tree)return;const opened=new Set(Array.from(tree.querySelectorAll('details.talent-branch[open]')).map(node=>node.dataset.branch));points.textContent=state.skillPoints||0;tree.innerHTML='<div class="talent-tree-map">'+skillBranches.map(branch=>{const defs=skillDefs.filter(x=>x.branch===branch.id),isOpen=opened.has(branch.id);return '<details class="talent-branch" data-branch="'+branch.id+'"'+(isOpen?' open':'')+'><summary class="talent-branch-head"><span>'+branch.icon+'</span><div><b>'+branch.name+'</b><small>'+branch.desc+' · '+defs.reduce((n,x)=>n+(state.skills[x.id]||0),0)+' / '+(defs.length*5)+' ур.</small></div><span class="branch-chevron">⌄</span></summary><div class="talent-path"><div class="talent-start">✦ НАЧАЛО ВЕТКИ</div>'+defs.map((sk,index)=>{const lv=state.skills[sk.id]||0,cost=skillCosts[sk.rarity],max=lv>=5,unlocked=sk.requires.every(req=>(state.skills[req]||0)>0),can=(state.skillPoints||0)>=cost&&!max&&unlocked,needs=sk.requires.length?'Нужно: '+sk.requires.map(req=>skillDefs.find(x=>x.id===req)?.name||req).join(' + '):'Стартовый талант';return (index?'<div class="talent-connector"><i></i></div>':'')+'<div class="talent-node '+(unlocked?'unlocked':'locked')+'"><div class="skill-card"><span class="skill-icon">'+sk.icon+'</span><div class="skill-info"><b>'+sk.name+'</b><span class="skill-rarity r-'+sk.rarity+'">'+skillRarityNames[sk.rarity]+'</span><small>'+sk.desc+'</small><small>Ур. '+lv+'/5 · '+cost+' очк.</small><small class="talent-requirement">'+(unlocked?'Доступен':needs)+'</small></div><button '+(can?'':'disabled')+' onclick="upgradeSkill(&quot;'+sk.id+'&quot;)">'+(max?'МАКС.':unlocked?'УЛУЧШИТЬ':'ЗАКРЫТО')+'</button></div></div>'}).join('')+'</div></details>'}).join('')+'</div>'}
-function upgradeSkill(id){const sk=skillDefs.find(x=>x.id===id);if(!sk)return;const lv=state.skills[id]||0,cost=skillCosts[sk.rarity],unlocked=sk.requires.every(req=>(state.skills[req]||0)>0);if(lv>=5||state.skillPoints<cost||!unlocked)return;state.skillPoints-=cost;state.skills[id]=lv+1;refresh();renderSkillTree()}
+async function upgradeSkill(id){
+ const sk=skillDefs.find(x=>x.id===id);if(!sk)return;
+ const online=window.VEK_ONLINE;
+ if(window.Telegram?.WebApp?.initData){
+  if(!online?.ready||typeof online.request!=='function'){alert('Нет подтверждённого соединения с сервером. Прокачка временно недоступна.');return}
+  try{
+   const result=await online.request('/api/player/skills/upgrade',{skillId:id,expectedRevision:Number(online.cloudSave?.revision)||1});
+   state.skills={...state.skills,...result.snapshot.skills};state.skillPoints=result.snapshot.skillPoints;
+   online.snapshot=result.snapshot;online.cloudSave={...online.cloudSave,revision:result.revision};
+   refresh();renderSkillTree();
+  }catch(error){alert(error.message==='cloud_save_conflict'?'Сохранение изменилось на сервере. Обнови игру и повтори попытку.':'Сервер отклонил прокачку: '+error.message)}
+  return;
+ }
+ const lv=state.skills[id]||0,cost=skillCosts[sk.rarity],unlocked=sk.requires.every(req=>(state.skills[req]||0)>0);
+ if(lv>=5||state.skillPoints<cost||!unlocked)return;
+ state.skillPoints-=cost;state.skills[id]=lv+1;refresh();renderSkillTree();
+}
+window.addEventListener('vek-online-ready',event=>{
+ const snapshot=event.detail?.snapshot;if(!snapshot)return;
+ state.skills={...defaults.skills,...(snapshot.skills||{})};
+ state.skillPoints=Math.max(0,Math.floor(Number(snapshot.skillPoints)||0));
+ refresh();renderSkillTree();
+});
 function save(){try{const snapshot={...state,chosenRegion:chosen||null,activeRun:activeRun||null,selectedTaskIndex:selectedTaskIndex??null};localStorage.setItem('vek-demo-save',JSON.stringify(snapshot))}catch(e){}}
 let currentPage='home';const pageScroll={home:0,shelter:0,worldmap:0,adventure:0,inventory:0,shop:0,craft:0,profile:0,story:0,guide:0};function show(id){if(!document.getElementById(id))return;pageScroll[currentPage]=window.scrollY;currentPage=id;document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav button').forEach(b=>{const active=b.dataset.page===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const extra=['shop','craft','profile','story','guide'].includes(id),moreTrigger=document.querySelector('.more-nav-trigger');if(moreTrigger)moreTrigger.classList.toggle('active',extra);document.querySelectorAll('#moreNav button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===id));toggleMoreNav(false);const target=Math.max(0,pageScroll[id]||0);requestAnimationFrame(()=>window.scrollTo({top:target,left:0,behavior:'instant'}))}
 
