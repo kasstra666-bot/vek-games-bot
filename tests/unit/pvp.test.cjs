@@ -89,3 +89,48 @@ test('PvP rejects stale and replayed concurrent sequences',async()=>{
   assert.equal(stale.status,409);
   assert.equal((await stale.json()).error,'stale_action');
 });
+
+test('accepting a PvP challenge creates a frozen-stat match and reserves both players',async()=>{
+  const challengeId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const challenge={id:challengeId,challenger_id:'989898',target_id:playerId,status:'pending',expires_at:Math.floor(Date.now()/1000)+300};
+  let match=null,accepted=false,lockSql='';
+  const snapshot={playerClass:'scout',health:100,skills:{},equipment:{},artifacts:[],shelter:{}};
+  const DB={
+    prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+      async first(){
+        if(sql.includes('SELECT player_id FROM sessions'))return {player_id:playerId};
+        if(sql.includes('SELECT id,challenger_id,target_id,status,expires_at FROM pvp_challenges'))return {...challenge};
+        if(sql.includes('SELECT id FROM pvp_matches WHERE status=') )return null;
+        if(sql.includes('SELECT * FROM pvp_matches WHERE challenge_id=?'))return match;
+        return null;
+      },
+      async all(){
+        if(sql.includes('SELECT p.telegram_id,p.first_name,s.snapshot_json'))return {results:[
+          {telegram_id:'989898',first_name:'Смотритель',snapshot_json:JSON.stringify(snapshot)},
+          {telegram_id:playerId,first_name:'Путник',snapshot_json:JSON.stringify(snapshot)}
+        ]};
+        return {results:[]};
+      },
+      async run(){return {meta:{changes:1}};}
+    };},
+    async batch(statements){
+      lockSql=statements[0].sql;
+      accepted=true;challenge.status='accepted';
+      const values=statements[2].values;
+      match={id:values[0],challenge_id:values[1],challenger_id:values[2],opponent_id:values[3],state_json:values[4],turn_player_id:values[5],action_seq:0,status:'active',winner_id:null};
+      return statements.map(()=>({meta:{changes:1}}));
+    }
+  };
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/challenge/respond',{
+    method:'POST',headers:{authorization:'Bearer '+ 'pvp-session-token','content-type':'application/json'},
+    body:JSON.stringify({challengeId,accept:true})
+  }),{DB});
+  assert.equal(response.status,201);
+  const body=await response.json();
+  assert.equal(body.match.status,'active');
+  assert.equal(body.match.turnPlayerId,'opponent');
+  assert.equal(accepted,true);
+  assert.ok(lockSql.includes('pvp_active_players'));
+  assert.equal(JSON.stringify(body).includes(playerId),false);
+});
