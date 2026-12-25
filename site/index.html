@@ -2054,7 +2054,7 @@ function normalizeSavedState(){
 applyShelterScoutRoutes();
 normalizeSavedState();
 refresh();
-function applyCloudSnapshot(snapshot){
+function applyCloudSnapshot(snapshot,resetExpedition=false){
  if(!snapshot||typeof snapshot!=='object'||Array.isArray(snapshot))return;
  state={...defaults,...state,...snapshot,
   shelter:{...defaults.shelter,...(snapshot.shelter||{})},
@@ -2064,10 +2064,10 @@ function applyCloudSnapshot(snapshot){
   inventory:{...defaults.inventory,...(snapshot.inventory||{})},
   equipment:{...defaults.equipment,...(snapshot.equipment||{})},
   skills:{...defaults.skills,...(snapshot.skills||{})}};
- chosen=null;activeRun=null;selectedTaskIndex=null;
+ if(resetExpedition){chosen=null;activeRun=null;selectedTaskIndex=null}
  applyShelterScoutRoutes();normalizeSavedState();refresh();
 }
-window.addEventListener('vek-online-ready',event=>applyCloudSnapshot(event.detail?.snapshot));
+window.addEventListener('vek-online-ready',event=>applyCloudSnapshot(event.detail?.snapshot,true));
 window.addEventListener('vek-online-state',event=>{if(event.detail?.snapshot)applyCloudSnapshot(event.detail.snapshot)});
 if(!state.tutorialCompleted){const tutorialRoot=document.createElement('div');tutorialRoot.id='tutorialOverlay';tutorialRoot.className='tutorial-overlay';document.body.appendChild(tutorialRoot);renderTutorialOverlay()}
 if(chosen)renderRegionMissions();
