@@ -188,4 +188,41 @@ test('PvP matchmaking reserves both players before removing queue entries',async
   assert.equal(result.status,'matched');
   assert.equal(result.match.opponent.name,'Смотритель');
   assert.equal(calls.some(x=>x.kind==='batch'),true);
+  const candidateQuery=calls.find(x=>x.kind==='first'&&x.sql.includes('SELECT q.player_id,q.rating'));
+  assert.match(candidateQuery.sql,/MAX\(\?,MIN\(600,100\+CAST\(MAX\(0,\?-q\.joined_at\)\/15 AS INTEGER\)\*50\)\)/);
+  assert.equal(candidateQuery.values[4],now);
+});
+
+test('PvP matchmaking widens the rating window while queued and counts earlier arrivals',async()=>{
+  const now=Math.floor(Date.now()/1000),calls=[],token='queue-wait-token';
+  const snapshot={playerClass:'scout',health:100,skills:{},equipment:{},artifacts:[],shelter:{}};
+  const DB={
+    prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+      async first(){
+        calls.push({kind:'first',sql,values:this.values});
+        if(sql.includes('SELECT player_id FROM sessions'))return {player_id:playerId};
+        if(sql.includes("SELECT id FROM pvp_matches WHERE status='active'"))return null;
+        if(sql.includes('SELECT rating FROM pvp_ratings'))return {rating:1000};
+        if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot)};
+        if(sql.includes('SELECT joined_at FROM pvp_matchmaking_queue'))return {joined_at:now-100};
+        if(sql.includes('SELECT q.player_id,q.rating'))return null;
+        if(sql.includes('SELECT COUNT(*) AS ahead'))return {ahead:2};
+        return null;
+      },
+      async run(){calls.push({kind:'run',sql,values:this.values});return {meta:{changes:1}};}
+    };},
+    async batch(){throw new Error('A match must not be created without a candidate');}
+  };
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/queue/join',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),{DB});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.status,'queued');
+  assert.equal(result.waitedSeconds,100);
+  assert.equal(result.ratingWindow,400);
+  assert.equal(result.position,3);
+  const candidateQuery=calls.find(x=>x.kind==='first'&&x.sql.includes('SELECT q.player_id,q.rating'));
+  assert.equal(candidateQuery.values[3],400);
+  const positionQuery=calls.find(x=>x.kind==='first'&&x.sql.includes('SELECT COUNT(*) AS ahead'));
+  assert.match(positionQuery.sql,/joined_at<\?/);
 });
