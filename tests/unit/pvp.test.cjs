@@ -134,3 +134,15 @@ test('accepting a PvP challenge creates a frozen-stat match and reserves both pl
   assert.ok(lockSql.includes('pvp_active_players'));
   assert.equal(JSON.stringify(body).includes(playerId),false);
 });
+
+test('PvP surrender ends the duel and assigns the opponent as winner',async()=>{
+  const f=fixture();
+  const result=await request(f,'/api/pvp/match/action',{matchId:f.match.id,actionId:'pvp-surrender-01',expectedSeq:0,action:'surrender'});
+  assert.equal(result.status,200);
+  const body=await result.json();
+  assert.equal(body.status,'completed');
+  assert.equal(body.winner,'opponent');
+  assert.match(body.notice,/сдался/i);
+  assert.equal(f.match.winner_id,'989898');
+  assert.equal(f.match.turn_player_id,playerId);
+});
