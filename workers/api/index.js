@@ -748,7 +748,7 @@ async function handle(request, env) {
     const requested=Number(url.searchParams.get("limit")||10),limit=Math.max(1,Math.min(50,Number.isFinite(requested)?Math.floor(requested):10));
     const rows=(await env.DB.prepare("SELECT p.public_id,p.first_name,p.username,r.rating,r.wins,r.losses,r.played FROM pvp_ratings r JOIN players p ON p.telegram_id=r.player_id ORDER BY r.rating DESC,r.wins DESC,r.played ASC,r.updated_at ASC LIMIT ?").bind(limit).all()).results||[];
     const own=await env.DB.prepare("SELECT rating,wins,losses,played,(SELECT COUNT(*)+1 FROM pvp_ratings r2 WHERE r2.rating>r.rating OR (r2.rating=r.rating AND r2.wins>r.wins) OR (r2.rating=r.rating AND r2.wins=r.wins AND r2.played<r.played)) AS rank FROM pvp_ratings r WHERE r.player_id=?").bind(playerId).first();
-    return response({ok:true,entries:rows.map((row,index)=>({rank:index+1,publicId:row.public_id,firstName:row.first_name||row.username||"Выживший",rating:Number(row.rating)||1000,wins:Number(row.wins)||0,losses:Number(row.losses)||0,played:Number(row.played)||0})),me:own?{rank:Number(own.rank)||null,rating:Number(own.rating)||1000,wins:Number(own.wins)||0,losses:Number(own.losses)||0,played:Number(own.played)||0}:{rank:null,rating:1000,wins:0,losses:0,played:0}});
+    return response({ok:true,entries:rows.map((row,index)=>({rank:index+1,publicId:row.public_id,firstName:row.first_name||row.username||"Выживший",rating:row.rating==null?1000:Number(row.rating),wins:Number(row.wins)||0,losses:Number(row.losses)||0,played:Number(row.played)||0})),me:own?{rank:Number(own.rank)||null,rating:own.rating==null?1000:Number(own.rating),wins:Number(own.wins)||0,losses:Number(own.losses)||0,played:Number(own.played)||0}:{rank:null,rating:1000,wins:0,losses:0,played:0}});
   }
 
   if (url.pathname === "/api/pvp/duel" && request.method === "GET") {
@@ -829,7 +829,7 @@ async function handle(request, env) {
       const winnerRow=await env.DB.prepare("SELECT rating FROM pvp_ratings WHERE player_id=?").bind(winner).first();
       const loserId=winner===duel.challenger_id?duel.challenged_id:duel.challenger_id;
       const loserRow=await env.DB.prepare("SELECT rating FROM pvp_ratings WHERE player_id=?").bind(loserId).first();
-      const winnerBefore=Math.max(0,Number(winnerRow?.rating)||1000),loserBefore=Math.max(0,Number(loserRow?.rating)||1000);
+      const winnerBefore=Math.max(0,winnerRow?.rating==null?1000:Number(winnerRow.rating)),loserBefore=Math.max(0,loserRow?.rating==null?1000:Number(loserRow.rating));
       const expected=1/(1+Math.pow(10,(loserBefore-winnerBefore)/400));
       const winnerDelta=Math.max(1,Math.round(32*(1-expected))),loserDelta=-Math.min(loserBefore,winnerDelta);
       const winnerAfter=winnerBefore+winnerDelta,loserAfter=loserBefore+loserDelta;
