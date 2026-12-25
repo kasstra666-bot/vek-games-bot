@@ -32,7 +32,7 @@ function fixture({turnPlayerId=playerId,actionSeq=0,lastActionId=null,lastResult
       const update=statements[0],v=update.values;
       if(match.status!=='active'||Number(match.action_seq)!==Number(v[9])||match.turn_player_id!==v[10])return [{meta:{changes:0}}];
       match.state_json=v[0];match.turn_player_id=v[1];match.action_seq++;match.last_action_id=v[2];match.last_result_json=v[3];match.status=v[4];match.winner_id=v[5];match.updated_at=v[6];match.finished_at=v[7];
-      return [{meta:{changes:1}},{meta:{changes:1}},{meta:{changes:1}},{meta:{changes:1}}];
+      return Array.from({length:5},()=>({meta:{changes:1}}));
     }
   };
   return {token,match,DB,calls};
