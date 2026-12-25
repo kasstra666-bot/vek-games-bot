@@ -788,7 +788,7 @@ async function handle(request, env) {
     let ownSnapshot;try{ownSnapshot=JSON.parse(ownSave.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
     if((Number(ownSnapshot.health)||0)<=0)return response({error:"player_down"},409);
     const ratingRow=await env.DB.prepare("SELECT rating FROM pvp_ratings WHERE player_id=?").bind(playerId).first();
-    const rating=Math.max(0,Number(ratingRow?.rating)||1000);
+    const rating=ratingRow?Math.max(0,Number(ratingRow.rating)||0):1000;
     await env.DB.prepare("INSERT INTO pvp_duel_queue (player_id,rating,joined_at,expires_at) VALUES (?,?,?,?) ON CONFLICT(player_id) DO UPDATE SET rating=excluded.rating,expires_at=excluded.expires_at").bind(playerId,rating,now,now+1800).run();
     const ownQueue=await env.DB.prepare("SELECT joined_at FROM pvp_duel_queue WHERE player_id=? AND expires_at>?").bind(playerId,now).first();
     const waited=Math.max(0,now-Number(ownQueue?.joined_at||now));
