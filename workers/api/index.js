@@ -751,6 +751,14 @@ async function handle(request, env) {
     return response({ok:true,entries:rows.map((row,index)=>({rank:index+1,publicId:row.public_id,firstName:row.first_name||row.username||"Выживший",rating:row.rating==null?1000:Number(row.rating),wins:Number(row.wins)||0,losses:Number(row.losses)||0,played:Number(row.played)||0})),me:own?{rank:Number(own.rank)||null,rating:own.rating==null?1000:Number(own.rating),wins:Number(own.wins)||0,losses:Number(own.losses)||0,played:Number(own.played)||0}:{rank:null,rating:1000,wins:0,losses:0,played:0}});
   }
 
+  if (url.pathname === "/api/pvp/history" && request.method === "GET") {
+    const playerId=await requirePlayer(request,env);
+    if(!playerId)return response({error:"unauthorized"},401);
+    const requested=Number(url.searchParams.get("limit")||20),limit=Math.max(1,Math.min(50,Number.isFinite(requested)?Math.floor(requested):20));
+    const rows=(await env.DB.prepare("SELECT r.duel_id,r.winner_id,r.loser_id,r.winner_rating_before,r.winner_rating_after,r.loser_rating_before,r.loser_rating_after,r.rating_applied,r.created_at,d.region_id,pw.first_name AS winner_name,pw.username AS winner_username,pl.first_name AS loser_name,pl.username AS loser_username FROM pvp_duel_results r JOIN pvp_duels d ON d.id=r.duel_id JOIN players pw ON pw.telegram_id=r.winner_id JOIN players pl ON pl.telegram_id=r.loser_id WHERE r.winner_id=? OR r.loser_id=? ORDER BY r.created_at DESC LIMIT ?").bind(playerId,playerId,limit).all()).results||[];
+    return response({ok:true,history:rows.map(row=>{const won=row.winner_id===playerId;return {duelId:row.duel_id,result:won?"win":"loss",opponent:won?(row.loser_name||row.loser_username||"Выживший"):(row.winner_name||row.winner_username||"Выживший"),regionId:row.region_id,createdAt:Number(row.created_at)||0,ratingApplied:!!row.rating_applied,ratingDelta:won?Number(row.winner_rating_after)-Number(row.winner_rating_before):Number(row.loser_rating_after)-Number(row.loser_rating_before)};})});
+  }
+
   if (url.pathname === "/api/pvp/duel" && request.method === "GET") {
     const playerId=await requirePlayer(request,env);
     if(!playerId)return response({error:"unauthorized"},401);
@@ -837,16 +845,18 @@ async function handle(request, env) {
       const loserId=winner===duel.challenger_id?duel.challenged_id:duel.challenger_id;
       const loserRow=await env.DB.prepare("SELECT rating FROM pvp_ratings WHERE player_id=?").bind(loserId).first();
       const winnerBefore=Math.max(0,winnerRow?.rating==null?1000:Number(winnerRow.rating)),loserBefore=Math.max(0,loserRow?.rating==null?1000:Number(loserRow.rating));
+      const recent=await env.DB.prepare("SELECT 1 AS recent FROM pvp_duel_results WHERE ((winner_id=? AND loser_id=?) OR (winner_id=? AND loser_id=?)) AND created_at>? LIMIT 1").bind(winner,loserId,loserId,winner,now-86400).first();
+      const rated=!recent;
       const expected=1/(1+Math.pow(10,(loserBefore-winnerBefore)/400));
-      const winnerDelta=Math.max(1,Math.round(32*(1-expected))),loserDelta=-Math.min(loserBefore,winnerDelta);
+      const winnerDelta=rated?Math.max(1,Math.round(32*(1-expected))):0,loserDelta=rated?-Math.min(loserBefore,winnerDelta):0;
       const winnerAfter=winnerBefore+winnerDelta,loserAfter=loserBefore+loserDelta;
-      ratingAward={winner:{before:winnerBefore,after:winnerAfter,delta:winnerDelta},loser:{before:loserBefore,after:loserAfter,delta:loserDelta}};
-      publicResult.rating=playerId===winner?{you:ratingAward.winner,opponent:ratingAward.loser}:{you:ratingAward.loser,opponent:ratingAward.winner};
+      ratingAward={winner:{before:winnerBefore,after:winnerAfter,delta:winnerDelta},loser:{before:loserBefore,after:loserAfter,delta:loserDelta},rated};
+      publicResult.rating=playerId===winner?{you:ratingAward.winner,opponent:ratingAward.loser,rated,cooldownHours:rated?0:24}:{you:ratingAward.loser,opponent:ratingAward.winner,rated,cooldownHours:rated?0:24};
     }
     statements.push(env.DB.prepare(actionInsert).bind(...actionBindings.slice(0,4),JSON.stringify(publicResult),...actionBindings.slice(5)));
     if(finished){
       const loserId=winner===duel.challenger_id?duel.challenged_id:duel.challenger_id;
-      statements.push(env.DB.prepare("INSERT INTO pvp_duel_results (duel_id,winner_id,loser_id,winner_rating_before,winner_rating_after,loser_rating_before,loser_rating_after,created_at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM pvp_duel_actions WHERE action_id=? AND duel_id=? AND action_seq=?)").bind(duelId,winner,loserId,ratingAward.winner.before,ratingAward.winner.after,ratingAward.loser.before,ratingAward.loser.after,now,actionId,duelId,nextSeq));
+      statements.push(env.DB.prepare("INSERT INTO pvp_duel_results (duel_id,winner_id,loser_id,winner_rating_before,winner_rating_after,loser_rating_before,loser_rating_after,rating_applied,created_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM pvp_duel_actions WHERE action_id=? AND duel_id=? AND action_seq=?)").bind(duelId,winner,loserId,ratingAward.winner.before,ratingAward.winner.after,ratingAward.loser.before,ratingAward.loser.after,ratingAward.rated?1:0,now,actionId,duelId,nextSeq));
       statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) SELECT ?,?,1,0,1,? WHERE EXISTS (SELECT 1 FROM pvp_duel_results WHERE duel_id=?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+(excluded.rating-1000)),wins=pvp_ratings.wins+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(winner,1000+ratingAward.winner.delta,now,duelId));
       statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) SELECT ?,?,0,1,1,? WHERE EXISTS (SELECT 1 FROM pvp_duel_results WHERE duel_id=?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+(excluded.rating-1000)),losses=pvp_ratings.losses+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(loserId,1000+ratingAward.loser.delta,now,duelId));
     }
