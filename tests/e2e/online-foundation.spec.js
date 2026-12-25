@@ -43,6 +43,9 @@ test('Telegram online bridge exposes authenticated combat methods and compares c
     const snapshot = await page.evaluate(() => window.VEK_GAME_BRIDGE.getCombatProfile());
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, schemaVersion: 1, revision: 1, updatedAt: 1, snapshot }) });
   });
+  await page.route('https://api.example/api/expeditions/active', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, expedition: null })
+  }));
   await page.goto('/');
   await expect.poll(() => page.evaluate(() => window.VEK_ONLINE?.connected)).toBe(true);
   await expect.poll(() => page.evaluate(() => window.VEK_ONLINE?.cloudSave?.revision)).toBe(1);
