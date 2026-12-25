@@ -45,8 +45,9 @@
         try{const payload=JSON.parse(event.data);if(typeof onMessage==='function')onMessage(payload);}catch{}
       });
       await new Promise((resolve,reject)=>{
-        socket.addEventListener('open',()=>resolve(),{once:true});
-        socket.addEventListener('error',()=>reject(new Error('realtime_connection_failed')),{once:true});
+        const timeout=setTimeout(()=>{try{socket.close();}catch{}reject(new Error('realtime_connection_timeout'));},8000);
+        socket.addEventListener('open',()=>{clearTimeout(timeout);resolve();},{once:true});
+        socket.addEventListener('error',()=>{clearTimeout(timeout);reject(new Error('realtime_connection_failed'));},{once:true});
       });
       return socket;
     },
