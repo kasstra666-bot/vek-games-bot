@@ -747,7 +747,7 @@ async function handle(request, env) {
     const now=Math.floor(Date.now()/1000);
     const created=await env.DB.prepare("INSERT INTO player_squads (name,leader_id,created_at,updated_at) VALUES (?,?,?,?) RETURNING id").bind(name,playerId,now,now).first();
     if (!created?.id) return response({ error:"squad_create_failed" },500);
-    await env.DB.prepare("INSERT INTO player_squad_members (squad_id,player_id,role,joined_at) VALUES (?,?,'leader',?)").bind(created.id,playerId,now).run();
+    // The migration's AFTER INSERT trigger creates the leader membership in the same SQLite statement.
     return response({ ok:true,squad:{id:created.id,name,leader:true,members:1} },201);
   }
 
