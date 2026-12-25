@@ -44,7 +44,7 @@ async function action(fixture, body) {
     method:'POST',
     headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
     body:JSON.stringify(body)
-  }),{DB:fixture.DB,DEBUG_ERRORS:'true'});
+  }),{DB:fixture.DB});
   if (response.status >= 500) throw new Error(await response.text());
   return response;
 }
