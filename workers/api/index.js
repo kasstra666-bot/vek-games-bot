@@ -1,5 +1,17 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const MAX_SAVE_BYTES = 512 * 1024;
+const STARTER_SNAPSHOT = Object.freeze({
+  shelter: { medbay: 0, generator: 0, radio: 0, workshop: 0 },
+  shelterStaff: { engineer: false, medic: false, quartermaster: false, scout: false },
+  shelterStaffProgress: { engineer: { progress: 0, rank: 0 }, medic: { progress: 0, rank: 0 }, quartermaster: { progress: 0, rank: 0 }, scout: { progress: 0, rank: 0 } },
+  shelterStaffStories: { engineer: { stage: 0, completed: false, choice: null }, medic: { stage: 0, completed: false, choice: null }, quartermaster: { stage: 0, completed: false, choice: null }, scout: { stage: 0, completed: false, choice: null } },
+  credits: 100, xp: 0, level: 1, health: 100, bossesDefeated: 0,
+  playerClass: "scout", classChangedAt: null, classSelectionConfirmed: false,
+  skillPoints: 0, skills: {}, inventory: { jacket: 1, medkit: 1, cell: 2, scrap: 4, fabric: 3 },
+  equipment: { head: null, body: null, legs: null, feet: null, hands: null, back: null },
+  runs: 0, log: [], artifacts: [], equippedArtifact: null,
+  claimedHomeObjectives: [], claimedMiniTasks: [], miniTaskBaselines: {}, tutorialCompleted: false, tutorialStep: 0
+});
 const SESSION_TTL = 60 * 60 * 24 * 30;
 const TELEGRAM_MAX_AGE = 60 * 60 * 24;
 function response(data, status = 200, headers = {}) { return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } }); }
@@ -328,35 +340,13 @@ async function handle(request, env) {
   }
   if (url.pathname === "/api/player/me" && request.method === "GET") {
     const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
-    const row = await env.DB.prepare("SELECT schema_version, revision, updated_at FROM player_saves WHERE player_id = ?").bind(playerId).first();
-    return response({ ok: true, playerId, cloudSave: row ? { schemaVersion: row.schema_version, revision: row.revision, updatedAt: row.updated_at } : null });
-  }
-  if (url.pathname === "/api/player/import-local" && request.method === "POST") {
-    const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > MAX_SAVE_BYTES) return response({ error: "save_too_large" }, 413);
-    let body; try { body = JSON.parse(raw); } catch { return response({ error: "invalid_json" }, 400); }
-    if (!body || body.schemaVersion !== 1 || !body.snapshot || typeof body.snapshot !== "object" || Array.isArray(body.snapshot)) return response({ error: "invalid_save_payload" }, 400);
-    const row = await env.DB.prepare("SELECT revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
-    if (!row) return response({ error: "save_not_migrated" }, 404);
-    if (Number(row.revision) !== 1) return response({ error: "cloud_save_advanced", revision:Number(row.revision) }, 409);
-    const priorRun = await env.DB.prepare("SELECT id FROM expedition_runs WHERE player_id = ? LIMIT 1").bind(playerId).first();
-    if (priorRun) return response({ error: "server_progress_exists" }, 409);
     const now = Math.floor(Date.now() / 1000);
-    const result = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = 1 AND NOT EXISTS (SELECT 1 FROM expedition_runs WHERE player_id = ?)").bind(JSON.stringify(body.snapshot),now,playerId,playerId).run();
-    if (Number(result.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
-    return response({ ok:true, imported:true, cloudSave:{ schemaVersion:1, revision:2, updatedAt:now } });
-  }
-  if (url.pathname === "/api/player/migrate" && request.method === "POST") {
-    const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
-    const raw = await request.text(); if (new TextEncoder().encode(raw).byteLength > MAX_SAVE_BYTES) return response({ error: "save_too_large" }, 413);
-    let body; try { body = JSON.parse(raw); } catch { return response({ error: "invalid_json" }, 400); }
-    if (!body || body.schemaVersion !== 1 || !body.snapshot || typeof body.snapshot !== "object" || Array.isArray(body.snapshot)) return response({ error: "invalid_save_payload" }, 400);
-    const now = Math.floor(Date.now() / 1000), snapshot = JSON.stringify(body.snapshot);
-    const result = await env.DB.prepare("INSERT OR IGNORE INTO player_saves (player_id, schema_version, revision, snapshot_json, updated_at) VALUES (?, 1, 1, ?, ?)").bind(playerId, snapshot, now).run();
-    const inserted = Number(result.meta?.changes || 0) > 0;
-    const row = await env.DB.prepare("SELECT schema_version, revision, updated_at FROM player_saves WHERE player_id = ?").bind(playerId).first();
-    return response({ ok: true, migrated: inserted, existingCloudSave: !inserted, cloudSave: row ? { schemaVersion: row.schema_version, revision: row.revision, updatedAt: row.updated_at } : null });
+    // New accounts receive a server-authored character; client snapshots are never accepted.
+    await env.DB.prepare("INSERT OR IGNORE INTO player_saves (player_id, schema_version, revision, snapshot_json, updated_at) VALUES (?, 1, 1, ?, ?)").bind(playerId, JSON.stringify(STARTER_SNAPSHOT), now).run();
+    const row = await env.DB.prepare("SELECT schema_version, revision, updated_at, snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!row) return response({ error: "player_save_unavailable" }, 503);
+    let snapshot; try { snapshot = JSON.parse(row.snapshot_json); } catch { return response({ error: "save_corrupt" }, 500); }
+    return response({ ok: true, playerId, cloudSave: { schemaVersion: row.schema_version, revision: row.revision, updatedAt: row.updated_at }, snapshot });
   }
   return response({ error: "not_found" }, 404);
 }
