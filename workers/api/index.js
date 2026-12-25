@@ -826,6 +826,123 @@ async function handle(request, env) {
     return response({ ok:true,status:"left" });
   }
 
+
+  if (url.pathname === "/api/social/squad/assault" && request.method === "GET") {
+    const playerId=await requirePlayer(request,env);
+    if(!playerId)return response({error:"unauthorized"},401);
+    const membership=await env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(playerId).first();
+    if(!membership)return response({error:"squad_required"},403);
+    const run=await env.DB.prepare("SELECT id,squad_id,region_id,task_index,combat_json,action_seq,status,created_at,updated_at,finished_at FROM squad_expeditions WHERE squad_id=? ORDER BY created_at DESC LIMIT 1").bind(membership.squad_id).first();
+    if(!run)return response({ok:true,assault:null});
+    let combat={};try{combat=JSON.parse(run.combat_json||"{}");}catch{return response({error:"squad_assault_state_corrupt"},409);}
+    const rows=(await env.DB.prepare("SELECT m.player_id,m.member_state_json,m.status,m.contribution,p.public_id,p.username,p.first_name,s.snapshot_json FROM squad_expedition_members m JOIN players p ON p.telegram_id=m.player_id LEFT JOIN player_saves s ON s.player_id=m.player_id WHERE m.run_id=? ORDER BY m.joined_at").bind(run.id).all()).results||[];
+    const members=rows.map(row=>{let state={},snapshot={};try{state=JSON.parse(row.member_state_json||"{}");snapshot=JSON.parse(row.snapshot_json||"{}");}catch{}return {publicId:row.public_id,username:row.username||null,firstName:row.first_name||"Выживший",status:row.status,contribution:Number(row.contribution)||0,health:Math.max(0,Number(snapshot.health)||0),level:Math.max(1,Number(snapshot.level)||1),playerClass:typeof snapshot.playerClass==="string"?snapshot.playerClass:"scout",energy:Math.max(0,Math.min(6,Number(state.energy)||0)),self:row.player_id===playerId};});
+    return response({ok:true,assault:{runId:run.id,regionId:run.region_id,taskIndex:Number(run.task_index)||0,combat,actionSeq:Number(run.action_seq)||0,status:run.status,createdAt:run.created_at,updatedAt:run.updated_at,finishedAt:run.finished_at,members}});
+  }
+
+  if (url.pathname === "/api/social/squad/assault/start" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);
+    if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const regionId=String(body.regionId||"station"),taskIndex=body.taskIndex===undefined?0:Number(body.taskIndex),region=REGION_ENCOUNTERS[regionId];
+    if(!region||!Number.isSafeInteger(taskIndex)||taskIndex<0||taskIndex>7)return response({error:"invalid_expedition"},400);
+    const membership=await env.DB.prepare("SELECT s.id,s.leader_id,m.role FROM player_squad_members m JOIN player_squads s ON s.id=m.squad_id WHERE m.player_id=?").bind(playerId).first();
+    if(!membership)return response({error:"squad_required"},403);
+    if(membership.role!=="leader"||membership.leader_id!==playerId)return response({error:"squad_leader_required"},403);
+    const memberRows=(await env.DB.prepare("SELECT sm.player_id,ps.snapshot_json FROM player_squad_members sm LEFT JOIN player_saves ps ON ps.player_id=sm.player_id WHERE sm.squad_id=? ORDER BY sm.joined_at").bind(membership.id).all()).results||[];
+    if(!memberRows.length||memberRows.length>4)return response({error:"squad_members_unavailable"},409);
+    const snapshots=[];
+    for(const row of memberRows){
+      if(!row.snapshot_json)return response({error:"squad_member_save_missing"},409);
+      try{const snapshot=JSON.parse(row.snapshot_json);if(!Number.isFinite(Number(snapshot.health))||Number(snapshot.health)<=0)return response({error:"squad_member_unready"},409);snapshots.push(snapshot);}
+      catch{return response({error:"squad_member_save_corrupt"},409);}
+    }
+    const activeSolo=await env.DB.prepare("SELECT er.id FROM player_squad_members sm JOIN expedition_runs er ON er.player_id=sm.player_id WHERE sm.squad_id=? AND er.status='active' LIMIT 1").bind(membership.id).first();
+    if(activeSolo)return response({error:"squad_member_on_solo_expedition"},409);
+    const averageLevel=snapshots.reduce((sum,snapshot)=>sum+Math.max(1,Number(snapshot.level)||1),0)/snapshots.length;
+    const scale=enemyScale(averageLevel),enemyIndex=randomInt(region.enemies.length),encounter=region.enemies[enemyIndex];
+    const hp=Math.round((encounter[1]+region.difficulty*3)*scale*(1+.32*(memberRows.length-1)));
+    const attack=Math.round((encounter[2]+region.difficulty)*scale*(1+.1*(memberRows.length-1)));
+    const enemy={name:encounter[0],maxHp:hp,hp,attack,baseAttack:attack,agility:encounter[3],skill:encounter[4],rarity:region.rarity[enemyIndex]};
+    const combat={...enemy,energy:6,maxEnergy:6,turns:0,enemyStatuses:{},defeated:false,lost:false};
+    const now=Math.floor(Date.now()/1000),runId=crypto.randomUUID();
+    let created;
+    try{
+      created=await env.DB.prepare("INSERT INTO squad_expeditions (id,squad_id,leader_id,region_id,task_index,encounter_json,combat_json,status,created_at,updated_at) SELECT ?,?,?,?,?,?,?,'active',?,? WHERE EXISTS (SELECT 1 FROM player_squad_members WHERE squad_id=? AND player_id=? AND role='leader') AND NOT EXISTS (SELECT 1 FROM squad_expeditions WHERE squad_id=? AND status='active') AND NOT EXISTS (SELECT 1 FROM player_squad_members sm JOIN expedition_runs er ON er.player_id=sm.player_id AND er.status='active' WHERE sm.squad_id=?) AND NOT EXISTS (SELECT 1 FROM player_squad_members sm LEFT JOIN player_saves ps ON ps.player_id=sm.player_id WHERE sm.squad_id=? AND (ps.player_id IS NULL OR COALESCE(json_extract(ps.snapshot_json,'$.health'),0)<=0)) RETURNING id").bind(runId,membership.id,playerId,regionId,taskIndex,JSON.stringify(enemy),JSON.stringify(combat),now,now,membership.id,playerId,membership.id,membership.id,membership.id).first();
+    }catch{return response({error:"squad_assault_already_active"},409);}
+    if(!created?.id)return response({error:"squad_assault_unavailable"},409);
+    return response({ok:true,assault:{runId,regionId,taskIndex,combat,actionSeq:0,status:"active",members:memberRows.length}},201);
+  }
+
+  if (url.pathname === "/api/social/squad/assault/action" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);
+    if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const runId=String(body.runId||""),actionId=String(body.actionId||""),action=String(body.action||""),expectedSeq=body.expectedSeq;
+    if(!runId||runId.length>64||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0||action==="flee")return response({error:"invalid_squad_action"},400);
+    const run=await env.DB.prepare("SELECT id,squad_id,region_id,combat_json,action_seq,last_action_id,last_action_player_id,last_result_json,status FROM squad_expeditions WHERE id=?").bind(runId).first();
+    const previousAction=await env.DB.prepare("SELECT run_id,player_id,result_json FROM squad_expedition_actions WHERE action_id=?").bind(actionId).first();
+    if(previousAction){if(previousAction.run_id!==runId||previousAction.player_id!==playerId)return response({error:"squad_action_id_conflict"},409);try{return response({...JSON.parse(previousAction.result_json),replayed:true});}catch{return response({error:"squad_assault_result_corrupt"},500);}}
+    if(!run)return response({error:"squad_assault_not_found"},404);
+    if(run.last_action_id===actionId&&run.last_result_json){if(run.last_action_player_id!==playerId)return response({error:"squad_action_id_conflict"},409);try{return response({...JSON.parse(run.last_result_json),replayed:true});}catch{return response({error:"squad_assault_result_corrupt"},500);}}
+    if(run.status!=="active")return response({error:"squad_assault_not_active"},409);
+    const currentSeq=Number(run.action_seq)||0;
+    if(expectedSeq!==currentSeq)return response({error:"stale_action",actionSeq:currentSeq},409);
+    const rows=(await env.DB.prepare("SELECT m.player_id,m.member_state_json,m.status,m.contribution,s.snapshot_json,s.revision,s.schema_version,p.public_id,p.first_name FROM squad_expedition_members m JOIN player_saves s ON s.player_id=m.player_id JOIN players p ON p.telegram_id=m.player_id WHERE m.run_id=? ORDER BY m.joined_at").bind(runId).all()).results||[];
+    const entries=[];
+    for(const row of rows){try{entries.push({...row,memberState:JSON.parse(row.member_state_json||"{}"),snapshot:JSON.parse(row.snapshot_json||"{}")});}catch{return response({error:"squad_assault_state_corrupt"},409);}}
+    const actor=entries.find(entry=>entry.player_id===playerId);
+    if(!actor)return response({error:"squad_assault_member_required"},403);
+    if(actor.status!=="active")return response({error:"squad_member_down"},409);
+    let sharedCombat;try{sharedCombat=JSON.parse(run.combat_json||"{}");}catch{return response({error:"squad_assault_state_corrupt"},409);}
+    const actorCombat={...sharedCombat,...actor.memberState,lost:false};
+    const result=resolveServerCombatAction(actor.snapshot,actorCombat,action,run.region_id);
+    if(result.error)return response({error:result.error,required:result.required,energy:result.energy},result.error==="invalid_combat_action"?400:409);
+    const nextCombat={...sharedCombat};
+    for(const key of ["hp","maxHp","attack","baseAttack","agility","skill","rarity","enemyStatuses","turns","defeated","phase","enemyGuard","statusResistances"])if(result.combat[key]!==undefined)nextCombat[key]=result.combat[key];
+    const actorDown=!!result.combat.lost,contribution=Math.max(0,(Number(sharedCombat.hp)||0)-(Number(nextCombat.hp)||0));
+    const allDown=actorDown&&entries.every(entry=>entry.player_id===playerId||entry.status==="down");
+    const status=nextCombat.defeated?"completed":allDown?"failed":"active";
+    nextCombat.lost=status==="failed";
+    const actorState={energy:Number(result.combat.energy)||0,playerStatuses:result.combat.playerStatuses||{},playerArmor:result.combat.playerArmor||null,artifactShield:!!result.combat.artifactShield,pendingPlayerStatus:result.combat.pendingPlayerStatus||null,guaranteedDodge:!!result.combat.guaranteedDodge,nextDamageBoost:Number(result.combat.nextDamageBoost)||0,defending:!!result.combat.defending};
+    const now=Math.floor(Date.now()/1000),nextSeq=currentSeq+1;
+    let reward=null;
+    const snapshotsToSave=[];
+    if(status==="completed"&&result.combat.reward){
+      const rewardData=result.combat.reward,count=entries.length,xpBase=Math.floor((Number(rewardData.xp)||0)/count),coinBase=Math.floor((Number(rewardData.coins)||0)/count);
+      for(const entry of entries){
+        let snapshot=entry.player_id===playerId?result.snapshot:entry.snapshot;
+        if(entry.player_id===playerId){
+          snapshot.xp=Number(entry.snapshot.xp)||0;snapshot.level=Math.max(1,Number(entry.snapshot.level)||1);snapshot.skillPoints=Number(entry.snapshot.skillPoints)||0;snapshot.credits=Number(entry.snapshot.credits)||0;
+        }
+        const xpShare=xpBase+(entry.player_id===playerId?(Number(rewardData.xp)||0)-xpBase*count:0);
+        const coinShare=coinBase+(entry.player_id===playerId?(Number(rewardData.coins)||0)-coinBase*count:0);
+        addServerXp(snapshot,xpShare);snapshot.credits=(Number(snapshot.credits)||0)+coinShare;
+        snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Отрядная вылазка: доля награды +"+xpShare+" XP, +"+coinShare+" ₡.");snapshot.log=snapshot.log.slice(0,6);
+        snapshotsToSave.push({playerId:entry.player_id,revision:Number(entry.revision),snapshot});
+      }
+      reward={xpPerMember:xpBase,creditsPerMember:coinBase,drop:rewardData.drop||null,quantity:Number(rewardData.qty)||0,extra:rewardData.extra||null};
+    }else{
+      snapshotsToSave.push({playerId,revision:Number(actor.revision),snapshot:result.snapshot});
+    }
+    const publicMembers=entries.map(entry=>({publicId:entry.public_id,firstName:entry.first_name||"Выживший",status:entry.player_id===playerId&&actorDown?"down":entry.status,contribution:Number(entry.contribution||0)+(entry.player_id===playerId?contribution:0)}));
+    const publicResult={ok:true,runId,action,combat:nextCombat,notice:result.notice||"",effect:result.effect||"",reward,actor:{publicId:actor.public_id,health:result.snapshot.health,maxHealth:combatMaxHealth(result.snapshot,combatPlayerStats(result.snapshot)),energy:actorState.energy,status:actorDown?"down":"active"},snapshot:result.snapshot,cloudSave:{schemaVersion:Number(actor.schema_version)||1,revision:Number(actor.revision)+1,updatedAt:now},members:publicMembers,status,actionSeq:nextSeq};
+    const revisionCase="CASE m.player_id "+entries.map(()=> "WHEN ? THEN ?").join(" ")+" ELSE -1 END";
+    const guardValues=entries.flatMap(entry=>[entry.player_id,Number(entry.revision)]);
+    const runSql="UPDATE squad_expeditions SET combat_json=?,action_seq=action_seq+1,last_action_id=?,last_action_player_id=?,last_result_json=?,status=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND (SELECT COUNT(*) FROM squad_expedition_members WHERE run_id=?)=? AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m LEFT JOIN player_saves ps ON ps.player_id=m.player_id WHERE m.run_id=? AND (ps.player_id IS NULL OR ps.revision!="+revisionCase+"))";
+    const runValues=[JSON.stringify(nextCombat),actionId,playerId,JSON.stringify(publicResult),status,now,status==="active"?null:now,runId,currentSeq,runId,entries.length,runId,...guardValues];
+    const runStatement=env.DB.prepare(runSql).bind(...runValues);
+    const statements=[runStatement];
+    for(const entry of snapshotsToSave){
+      statements.push(env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM squad_expeditions WHERE id=? AND action_seq=? AND last_action_id=?)").bind(JSON.stringify(entry.snapshot),now,entry.playerId,entry.revision,runId,nextSeq,actionId));
+    }
+    statements.push(env.DB.prepare("UPDATE squad_expedition_members SET member_state_json=?,status=?,contribution=contribution+?,last_action_seq=? WHERE run_id=? AND player_id=? AND status='active' AND EXISTS (SELECT 1 FROM squad_expeditions WHERE id=? AND action_seq=? AND last_action_id=?)").bind(JSON.stringify(actorState),actorDown?"down":"active",contribution,nextSeq,runId,playerId,runId,nextSeq,actionId));
+    statements.push(env.DB.prepare("INSERT INTO squad_expedition_actions (action_id,run_id,player_id,action_seq,result_json,created_at) VALUES (?,?,?,?,?,?)").bind(actionId,runId,playerId,nextSeq,JSON.stringify(publicResult),now));
+    const writes=await env.DB.batch(statements);
+    if(Number(writes?.[0]?.meta?.changes||0)!==1||writes.slice(1).some(item=>Number(item?.meta?.changes||0)!==1))return response({error:"squad_action_conflict"},409);
+    return response(publicResult);
+  }
+
   if (url.pathname === "/api/expeditions/active" && request.method === "GET") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);

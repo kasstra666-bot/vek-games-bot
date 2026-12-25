@@ -193,3 +193,13 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - Creating a listing removes the offered items from the seller's inventory into market escrow. Cancelling returns only the unsold remainder.
 - Buying transfers items to the buyer, credits to the seller, and updates both player snapshots plus the listing in one guarded D1 batch. A unique action ID and stored result prevent duplicate purchases.
 - The Telegram trading terminal exposes listing, buying and cancellation controls; seller Telegram IDs are never exposed in public listings.
+
+
+## Совместные вылазки отряда
+- Миграция `0010_squad_expeditions.sql` добавляет постоянные боевые операции отряда, персональное боевое состояние каждого участника и журнал idempotency-ключей.
+- Лидер запускает боевую вылазку в одном из четырёх районов. Все участники текущего состава автоматически включаются в операцию.
+- Запуск блокируется, если у кого-либо из участников активна одиночная экспедиция или здоровье равно нулю.
+- У каждого участника собственная энергия, защита, эффекты и здоровье; состояние противника и последовательность действий общие.
+- Ходы принимаются сервером с проверкой глобальной последовательности, ревизий всех сохранений и уникального action ID.
+- После победы опыт и кредиты делятся между всеми участниками; найденный предмет получает участник, нанёсший завершающий удар.
+- На первом этапе бой асинхронный: участники обновляют состояние операции вручную. Realtime-синхронизация и совместные события будут следующим этапом.
