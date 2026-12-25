@@ -291,14 +291,21 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
     const hitChance = Math.max(.6,hitBase-Math.max(0,(Number(combat.agility)||5)-5)*.008);
     if (randomFloat() < hitChance) {
       const heavy = action === "heavy", power = action === "power";
-      let damage = Math.max(2,Math.round(stats.strength*(power?2.1:heavy?2.25:1)*moveBoost*(1+combatSkillBonus(snapshot,"damage")/100)*(combat.enemyGuard?.72:1)+randomFloat()*4));
+      const equippedArtifact=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact),artifactDamage=equippedArtifact?.passive==="combat"?1+Math.max(0,Number(equippedArtifact.passiveValue)||0)/100:1;
+      let damage = Math.max(2,Math.round(stats.strength*(power?2.1:heavy?2.25:1)*moveBoost*artifactDamage*(1+combatSkillBonus(snapshot,"damage")/100)*(combat.enemyGuard?.72:1)+randomFloat()*4));
       combat.enemyGuard = 0;
       const critical = randomFloat() < Math.min(.6,combatSkillBonus(snapshot,"crit")/100);
       if (critical) damage = Math.round(damage*(1.5+combatSkillBonus(snapshot,"critDamage")/100));
       combat.hp = Math.max(0,combat.hp-damage);
       let extra = "";
-      if (power && randomFloat()<.18) { combat.enemyStatuses = combat.enemyStatuses||{}; combat.enemyStatuses.stun={turns:1,damage:0}; extra=" · ОГЛУШЕНИЕ"; }
-      else if ((heavy||critical) && randomFloat()<(critical?.55:.45)) { combat.enemyStatuses=combat.enemyStatuses||{}; combat.enemyStatuses.bleed={turns:2,damage:Math.max(2,Math.round(damage*.08))}; extra=" · КРОВОТЕЧЕНИЕ"; }
+      if (power && randomFloat()<.18) {
+        if(randomFloat()>=(Number(combat.statusResistances?.stun)||0)){combat.enemyStatuses=combat.enemyStatuses||{};combat.enemyStatuses.stun={turns:1,damage:0};extra=" · ОГЛУШЕНИЕ";}
+        else extra=" · ПРОТИВНИК СОПРОТИВЛЯЕТСЯ ОГЛУШЕНИЮ";
+      }
+      else if ((heavy||critical) && randomFloat()<(critical?.55:.45)) {
+        if(randomFloat()>=(Number(combat.statusResistances?.bleed)||0)){combat.enemyStatuses=combat.enemyStatuses||{};combat.enemyStatuses.bleed={turns:2,damage:Math.max(2,Math.round(damage*.08))};extra=" · КРОВОТЕЧЕНИЕ";}
+        else extra=" · ПРОТИВНИК СОПРОТИВЛЯЕТСЯ КРОВОТЕЧЕНИЮ";
+      }
       if (randomFloat()<Math.min(.5,combatSkillBonus(snapshot,"double")/100)) { const second=Math.max(1,Math.round(damage*.65)); combat.hp=Math.max(0,combat.hp-second); damage+=second; extra+=" · ДВОЙНОЙ УДАР"; }
       notice = (power?"Разрывной выпад":heavy?"Сильный удар":"Обычная атака")+": "+damage+" урона"+(critical?" · КРИТ!":"")+extra+".";
       effect = critical?"critical":extra?"double":"hit";
