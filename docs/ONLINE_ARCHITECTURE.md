@@ -140,3 +140,8 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - Boss HP/attack scaling, phase thresholds (65% and 30%), phase skills, status resistances, and rewards are calculated in the Worker.
 - Victory awards the chapter's region-specific artifact with the existing rarity odds and passive values, XP/credits, regeneration, boss counter, run counter, and story clue/progression in the same cloud-save revision.
 - Boss encounters are persisted in the existing expedition encounter/combat JSON and recover after Mini App reload.
+
+### Server-authoritative artifact abilities
+- Rare, epic and legendary active artifact abilities are resolved by the Worker; the client cannot supply artifact tier, damage, healing or shield state.
+- The server verifies that an eligible artifact is owned and equipped, charges 3 energy, and applies the existing Impulse Strike (230%), Phase Shield (one fully absorbed attack including status effects), or Singularity Rift (290% damage and up to 17% max-health restoration).
+- Artifact effects are persisted in the active expedition combat JSON and participate in the same phase, victory, reward, revision and replay-protection pipeline as ordinary actions.

@@ -713,6 +713,72 @@ test('campaign final mission starts the matching boss from server story state on
 });
 
 
+
+async function executeServerArtifactAbility(rarity,{health=100,enemyHp=100,guaranteedDodge=false,pendingPlayerStatus=null}={}){
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let snapshot={credits:100,xp:0,level:1,health,playerClass:'soldier',skills:{},inventory:{},equipment:{},shelter:{medbay:0},
+    artifacts:[{uid:'equipped-artifact-1',rarity,passive:'xp',passiveValue:0,bonus:{}}],equippedArtifact:'equipped-artifact-1',log:[]};
+  let revision=3,batches=0;
+  const run={id:'artifact-run-0001',region_id:'station',task_index:0,
+    encounter_json:JSON.stringify({name:'Туннельный мародёр',hp:enemyHp,maxHp:100,attack:1,agility:1,skill:'ambush',rarity:'common'}),
+    combat_json:JSON.stringify({name:'Туннельный мародёр',hp:enemyHp,maxHp:100,attack:1,agility:1,skill:'ambush',rarity:'common',
+      energy:6,maxEnergy:6,turns:0,enemyStatuses:{},playerStatuses:{},guaranteedDodge, pendingPlayerStatus}),
+    action_seq:0,last_action_id:null,status:'active'};
+  const DB={
+    prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+      async first(){
+        if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+        if(sql.includes('SELECT id, region_id, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
+        if(sql.includes('SELECT snapshot_json, revision FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision};
+        return null;
+      }};},
+    async batch(statements){
+      batches++;snapshot=JSON.parse(statements[0].values[0]);revision++;
+      Object.assign(run,{combat_json:statements[1].values[0],action_seq:1,last_action_id:statements[1].values[1]});
+      return [{meta:{changes:1}},{meta:{changes:1}}];
+    }
+  };
+  const response=await worker.fetch(new Request('https://api.example/api/expeditions/action',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({runId:run.id,actionId:'artifact-action-0001',expectedSeq:0,action:'artifact'})
+  }),{DB});
+  return {response,payload:response.status===200?await response.json():null,snapshot,run,batches,revision};
+}
+
+test('server validates and executes rare artifact impulse strike', async () => {
+  const result=await executeServerArtifactAbility('rare',{guaranteedDodge:true});
+  assert.equal(result.response.status,200);
+  assert.equal(result.payload.action,'artifact');
+  assert.match(result.payload.notice,/Импульсный удар/);
+  assert.ok(result.payload.combat.hp<100&&result.payload.combat.hp>=78);
+  assert.equal(result.payload.combat.energy,5);
+  assert.equal(result.batches,1);
+});
+
+test('server epic artifact shield absorbs enemy damage and pending effects', async () => {
+  const result=await executeServerArtifactAbility('epic',{pendingPlayerStatus:{type:'bleed',turns:2,damage:4}});
+  assert.equal(result.response.status,200);
+  assert.equal(result.snapshot.health,100);
+  assert.ok(result.payload.combat.artifactShield===true||result.payload.notice.includes('полностью поглощает'));
+  assert.equal(result.payload.combat.pendingPlayerStatus,null);
+  assert.match(result.payload.notice,/Фазовый щит/);
+});
+
+test('server legendary artifact deals damage and restores seventeen percent health', async () => {
+  const result=await executeServerArtifactAbility('legendary',{health:60,guaranteedDodge:true});
+  assert.equal(result.response.status,200);
+  assert.equal(result.snapshot.health,81);
+  assert.ok(result.payload.combat.hp<100&&result.payload.combat.hp>=71);
+  assert.match(result.payload.notice,/Сингулярный разлом/);
+});
+
+test('server rejects artifact ability when no eligible owned artifact is equipped', async () => {
+  const result=await executeServerArtifactAbility('common');
+  assert.equal(result.response.status,409);
+  assert.equal(result.payload,null);
+  assert.equal(result.batches,0);
+});
+
 test('server boss crosses the first phase threshold using authoritative HP state', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   let snapshot={credits:100,xp:0,level:1,health:100,playerClass:'soldier',skills:{},inventory:{},artifacts:[],story:{chapter:1,step:3}};
