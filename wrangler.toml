@@ -5,7 +5,25 @@ workers_dev = true
 [[d1_databases]]
 binding = "DB"
 database_name = "vek-games-online"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "171f7e18-e575-439b-8ac6-e190680a233e"
 migrations_dir = "migrations"
+
+[previews.vars]
+ALLOWED_ORIGINS = "https://vek-games-bot.kasstra666.workers.dev"
+
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "vek-games-online-preview"
+database_id = "d76fa083-45a0-4379-8cc4-74b64873bc61"
+migrations_dir = "migrations"
+
 [vars]
 ALLOWED_ORIGINS = "https://vek-games-bot.kasstra666.workers.dev"
+
+[[durable_objects.bindings]]
+name = "SQUAD_ROOMS"
+class_name = "SquadRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SquadRoom"]

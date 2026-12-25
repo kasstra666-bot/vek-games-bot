@@ -5,9 +5,12 @@
   "scripts": {
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
-    "check:online": "node --check workers/api/index.js && node --check site/online-client.js",
+    "check:online": "node --check workers/api/index.js && node --check site/online-client.js && node --check site/worker.mjs",
     "test:online": "node --test tests/unit/online-api.test.cjs",
-    "test:combat": "node --test tests/unit/server-combat.test.cjs"
+    "test:combat": "node --test tests/unit/server-combat.test.cjs",
+    "test:pvp": "node --test tests/unit/pvp-duel.test.cjs",
+    "deploy:api": "npx wrangler deploy --config wrangler.toml",
+    "deploy:site": "npx wrangler deploy --config site/wrangler.jsonc"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0"

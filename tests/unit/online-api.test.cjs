@@ -1402,6 +1402,29 @@ test('players without a squad can still load and accept incoming invitations', a
 });
 
 
+test('players cannot leave or disband a squad during an active shared expedition',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const memberCalls=[];
+  const memberDB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'222222'};if(sql.includes('SELECT squad_id,role FROM player_squad_members'))return {squad_id:9,role:'member'};return null;},
+    async run(){memberCalls.push({sql,values:this.values});return {meta:{changes:0}};}
+  };}};
+  const memberResponse=await squadRequest({env:{DB:memberDB}},'/api/social/squad/leave',{});
+  assert.equal(memberResponse.status,409);
+  assert.equal((await memberResponse.json()).error,'squad_assault_active');
+  assert.match(memberCalls[0].sql,/NOT EXISTS \(SELECT 1 FROM squad_expeditions WHERE squad_id=\? AND status='active'\)/);
+
+  const leaderBatches=[];
+  const leaderDB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT squad_id,role FROM player_squad_members'))return {squad_id:9,role:'leader'};return null;}
+  };},async batch(statements){leaderBatches.push(statements);return statements.map(()=>({meta:{changes:0}}));}};
+  const leaderResponse=await squadRequest({env:{DB:leaderDB}},'/api/social/squad/leave',{});
+  assert.equal(leaderResponse.status,409);
+  assert.equal((await leaderResponse.json()).error,'squad_assault_active');
+  assert.equal(leaderBatches[0].length,3);
+  assert.ok(leaderBatches[0].every(statement=>statement.sql.includes("status='active'")));
+});
+
 test('accepting a squad invitation inserts membership and closes the invite in one batch', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const calls=[];
@@ -1422,7 +1445,21 @@ test('accepting a squad invitation inserts membership and closes the invite in o
   const batch=calls.find(call=>call.kind==='batch');
   assert.equal(batch.statements.length,2);
   assert.ok(batch.statements[0].sql.includes('INSERT INTO player_squad_members'));
+  assert.match(batch.statements[0].sql,/NOT EXISTS \(SELECT 1 FROM squad_expeditions WHERE squad_id=\? AND status='active'\)/);
   assert.ok(batch.statements[1].sql.includes("status='accepted'"));
+  assert.match(batch.statements[1].sql,/NOT EXISTS \(SELECT 1 FROM squad_expeditions WHERE squad_id=\? AND status='active'\)/);
+});
+
+test('squad invitation acceptance is rejected while a shared expedition is active',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const calls=[];
+  const DB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('FROM player_squad_invites i JOIN player_squads'))return {squad_id:12,name:'Пепел'};if(sql.includes('SELECT COUNT(*) AS total FROM player_squad_members'))return {total:1};return null;}
+  };},async batch(statements){calls.push(statements);return [{meta:{changes:0}},{meta:{changes:0}}];}};
+  const response=await squadRequest({env:{DB}},'/api/social/squad/respond',{squadId:12,accept:true});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'squad_join_conflict');
+  assert.match(calls[0][0].sql,/squad_expeditions WHERE squad_id=\? AND status='active'/);
 });
 
 
@@ -1475,6 +1512,7 @@ test('squad assault start is leader-only and enrolls the whole squad through one
   assert.ok(insert);
   assert.match(insert.sql,/JOIN expedition_runs er ON er.player_id=sm.player_id/);
   assert.match(insert.sql,/json_extract\(ps.snapshot_json/);
+  assert.match(insert.sql,/SELECT COUNT\(\*\) FROM player_squad_members WHERE squad_id=\?\)\=\?/);
   const notLeader=makeSquadAssaultFixture({membership:{id:9,leader_id:'111111',role:'member'}});
   const denied=await squadRequest(notLeader,'/api/social/squad/assault/start',{regionId:'station'});
   assert.equal(denied.status,403);
@@ -1587,4 +1625,270 @@ test('shared squad event resolves once and splits experience and credits across 
   assert.equal(batch.statements.length,7);
   assert.ok(batch.statements.some(statement=>statement.sql.includes('INSERT INTO world_region_history')));
   assert.ok(batch.statements.at(-1).sql.includes('INSERT INTO squad_expedition_actions'));
+});
+
+test('artifact equip endpoint is registered only once', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../workers/api/index.js'), 'utf8');
+  assert.equal((source.match(/url\.pathname\s*===?\s*["']\/api\/player\/artifact\/equip["']/g) || []).length, 1);
+});
+
+test('player save read requires authentication and returns the cloud snapshot contract', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const unauthorized = await worker.fetch(new Request('https://api.example/api/player/save'), { DB: {} });
+  assert.equal(unauthorized.status, 401);
+  assert.equal((await unauthorized.json()).error, 'unauthorized');
+
+  const fixture = makePlayerEnv({
+    schema_version: 1,
+    revision: 7,
+    updated_at: 1234,
+    snapshot_json: JSON.stringify({ level: 9, credits: 321, inventory: { scrap: 8 } })
+  });
+  const response = await worker.fetch(new Request('https://api.example/api/player/save', {
+    headers: { authorization: 'Bearer ' + fixture.token }
+  }), fixture.env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.schemaVersion, 1);
+  assert.equal(result.revision, 7);
+  assert.equal(result.updatedAt, 1234);
+  assert.deepEqual(result.snapshot, { level: 9, credits: 321, inventory: { scrap: 8 } });
+  assert.equal(fixture.calls.some(call => call.kind === 'run'), false, 'read endpoint must not mutate the cloud save');
+});
+
+test('site Worker proxies API paths to the online API service binding', async () => {
+  const siteWorker = (await import('../../site/worker.mjs')).default;
+  let apiCalls = 0, assetCalls = 0;
+  const response = await siteWorker.fetch(new Request('https://vek-games-bot.kasstra666.workers.dev/api/health'), {
+    API: { async fetch(request) { apiCalls++; assert.equal(new URL(request.url).pathname, '/api/health'); return Response.json({ ok: true, service: 'api' }); } },
+    ASSETS: { async fetch() { assetCalls++; return new Response('asset'); } }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, service: 'api' });
+  assert.equal(apiCalls, 1);
+  assert.equal(assetCalls, 0);
+});
+
+test('site Worker serves static requests through the assets binding', async () => {
+  const siteWorker = (await import('../../site/worker.mjs')).default;
+  const response = await siteWorker.fetch(new Request('https://vek-games-bot.kasstra666.workers.dev/'), {
+    API: { async fetch() { throw new Error('API must not receive static requests'); } },
+    ASSETS: { async fetch(request) { return new Response('index for ' + new URL(request.url).pathname); } }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'index for /');
+});
+
+test('site Worker fails closed when the API service binding is unavailable', async () => {
+  const siteWorker = (await import('../../site/worker.mjs')).default;
+  const response = await siteWorker.fetch(new Request('https://vek-games-bot.kasstra666.workers.dev/api/player/me'), {
+    ASSETS: { async fetch() { return new Response('asset'); } }
+  });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, 'online_api_unavailable');
+});
+
+function makeTelegramAuthEnv() {
+  const calls = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        sql, values: [],
+        bind(...values) { this.values = values; return this; },
+        async run() { calls.push({ kind: 'run', sql: this.sql, values: this.values }); return { meta: { changes: 1 } }; },
+        async first() { calls.push({ kind: 'first', sql: this.sql, values: this.values }); if (this.sql.includes('SELECT public_id FROM players')) return { public_id: 'abcdef123456' }; return null; }
+      };
+    }
+  };
+  return { env: { DB, BOT_TOKEN: '123456:TEST_BOT_TOKEN' }, calls };
+}
+async function signTelegramWidgetPayload(payload, botToken) {
+  const checkString = Object.keys(payload).sort().map(key => key + '=' + String(payload[key])).join('\n');
+  const secret = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(botToken));
+  const key = await webcrypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await webcrypto.subtle.sign('HMAC', key, new TextEncoder().encode(checkString));
+  return Buffer.from(signature).toString('hex');
+}
+
+test('Telegram browser login verifies signed widget data and creates a server session', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeTelegramAuthEnv();
+  const payload = { id: 424242, first_name: 'Выживший', username: 'runner', auth_date: Math.floor(Date.now() / 1000) };
+  payload.hash = await signTelegramWidgetPayload(payload, fixture.env.BOT_TOKEN);
+  const response = await worker.fetch(new Request('https://api.example/api/auth/telegram-widget', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload)
+  }), fixture.env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.player.id, '424242');
+  assert.equal(result.player.publicId, 'abcdef123456');
+  assert.ok(result.token);
+  assert.equal(fixture.calls.filter(call => call.kind === 'run' && call.sql.includes('INSERT INTO sessions')).length, 1);
+  assert.notEqual(fixture.calls.find(call => call.sql.includes('INSERT INTO sessions')).values[0], result.token, 'only the token hash is stored');
+});
+
+test('Telegram browser login rejects tampered and expired widget payloads', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeTelegramAuthEnv();
+  const tampered = { id: 424242, first_name: 'Выживший', auth_date: Math.floor(Date.now() / 1000), hash: '0'.repeat(64) };
+  const badSignature = await worker.fetch(new Request('https://api.example/api/auth/telegram-widget', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(tampered)
+  }), fixture.env);
+  assert.equal(badSignature.status, 401);
+  assert.equal(fixture.calls.length, 0);
+
+  const expired = { id: 424242, first_name: 'Выживший', auth_date: Math.floor(Date.now() / 1000) - 601 };
+  expired.hash = await signTelegramWidgetPayload(expired, fixture.env.BOT_TOKEN);
+  const stale = await worker.fetch(new Request('https://api.example/api/auth/telegram-widget', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(expired)
+  }), fixture.env);
+  assert.equal(stale.status, 401);
+  assert.equal((await stale.json()).error, 'telegram_auth_expired');
+  assert.equal(fixture.calls.length, 0);
+});
+
+function makeSquadChatEnv({member=true,existing=[]}={}){
+  const messages=existing.map(row=>({...row}));let nextId=messages.reduce((max,row)=>Math.max(max,Number(row.id)||0),0)+1;
+  const calls=[];
+  const DB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT squad_id FROM player_squad_members WHERE player_id=?'))return member?{squad_id:7}:null;
+      if(sql.includes('SELECT sm.squad_id,p.first_name,p.username FROM player_squad_members'))return member?{squad_id:7,first_name:'Путник',username:'traveler'}:null;
+      if(sql.includes('SELECT id,player_id,message,created_at FROM squad_chat_messages WHERE action_id=?'))return messages.find(row=>row.action_id===this.values[0])||null;
+      if(sql.includes('INSERT INTO squad_chat_messages')) {
+        const [squad_id,player_id,display_name,message,action_id,created_at]=this.values;
+        if(messages.some(row=>row.squad_id===squad_id&&row.player_id===player_id&&row.created_at>this.values[10]))return null;
+        if(messages.filter(row=>row.squad_id===squad_id&&row.player_id===player_id&&row.created_at>this.values[12]).length>=20)return null;
+        const row={id:nextId++,squad_id,player_id,display_name,message,action_id,created_at};messages.push(row);return {id:row.id};
+      }
+      return null;
+    },
+    async all(){calls.push({kind:'all',sql,values:this.values});return {results:messages.filter(row=>row.squad_id===7&&(!this.values[1]||row.id>this.values[1])).sort((a,b)=>a.id-b.id).slice(-50)};}
+  };}};
+  return {env:{DB},messages,calls};
+}
+
+test('squad chat requires membership and rejects invalid cursors and payloads',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const outsider=makeSquadChatEnv({member:false});
+  const denied=await squadRequest(outsider,'/api/social/squad/chat');
+  assert.equal(denied.status,403);
+  const fixture=makeSquadChatEnv();
+  const invalidCursor=await squadRequest(fixture,'/api/social/squad/chat?after=-1');
+  assert.equal(invalidCursor.status,400);
+  const invalid=await squadRequest(fixture,'/api/social/squad/chat',{message:' ',actionId:'invalid'});
+  assert.equal(invalid.status,400);
+});
+
+test('squad chat persists messages, returns them to members and replays action IDs once',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSquadChatEnv();let broadcasts=[];
+  fixture.env.SQUAD_ROOMS={idFromName:id=>id,get:()=>({fetch:async request=>{broadcasts.push(await request.json());return new Response(null,{status:204});}})};
+  const payload={message:'Проверка связи. Отряд, ответьте.',actionId:'squad-chat-action-0001'};
+  const sent=await squadRequest(fixture,'/api/social/squad/chat',payload);
+  assert.equal(sent.status,201);
+  const sentBody=await sent.json();
+  assert.equal(sentBody.message.message,payload.message);
+  assert.equal(sentBody.message.displayName,'Путник');
+  const replay=await squadRequest(fixture,'/api/social/squad/chat',payload);
+  assert.equal(replay.status,200);
+  assert.equal((await replay.json()).replayed,true);
+  assert.equal(fixture.messages.length,1);
+  assert.equal(broadcasts.length,1,'a persisted message is broadcast exactly once');
+  assert.equal(broadcasts[0].message.message,payload.message);
+  const history=await squadRequest(fixture,'/api/social/squad/chat');
+  const historyBody=await history.json();
+  assert.equal(historyBody.messages.length,1);
+  assert.equal(historyBody.messages[0].self,true);
+  assert.ok(!fixture.calls.find(call=>call.kind==='all')?.sql.includes('JOIN player_squad_members'),'history must not multiply each message by squad size');
+  const conflict=await squadRequest(fixture,'/api/social/squad/chat',{...payload,message:'Подмена текста'});
+  assert.equal(conflict.status,409);
+});
+
+test('squad chat enforces message length and per-player rate limits',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSquadChatEnv();
+  const tooLong=await squadRequest(fixture,'/api/social/squad/chat',{message:'x'.repeat(501),actionId:'squad-chat-action-0002'});
+  assert.equal(tooLong.status,400);
+  const first=await squadRequest(fixture,'/api/social/squad/chat',{message:'Первое',actionId:'squad-chat-action-0003'});
+  assert.equal(first.status,201);
+  const second=await squadRequest(fixture,'/api/social/squad/chat',{message:'Слишком быстро',actionId:'squad-chat-action-0004'});
+  assert.equal(second.status,429);
+});
+
+
+test('squad chat WebSocket tickets are short-lived, single-use and member-bound',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let ticketRow=true,roomRequest=null;
+  const fixture=makeSquadTestEnv({
+    first:(sql,values)=>{
+      if(sql.includes('SELECT sm.squad_id FROM player_squad_members'))return {squad_id:7};
+      if(sql.includes('DELETE FROM squad_chat_tickets WHERE ticket_hash=?')){if(!ticketRow)return null;ticketRow=false;return {player_id:'424242',squad_id:7};}
+      return null;
+    }
+  });
+  fixture.env.ALLOWED_ORIGINS='https://game.example';
+  fixture.env.SQUAD_ROOMS={idFromName:id=>id,get:id=>({fetch:async request=>{roomRequest=request;return new Response('accepted',{status:200});}})};
+  const issued=await worker.fetch(new Request('https://api.example/api/social/squad/chat/ticket',{
+    method:'POST',headers:{authorization:'Bearer squad-session-token','content-type':'application/json'},body:'{}'
+  }),fixture.env);
+  assert.equal(issued.status,200);
+  const ticket=(await issued.json()).ticket;
+  assert.ok(ticket.length>=32);
+  const connected=await worker.fetch(new Request('https://api.example/api/social/squad/chat/socket?ticket='+encodeURIComponent(ticket),{
+    headers:{origin:'https://game.example'}
+  }),fixture.env);
+  assert.equal(connected.status,200);
+  assert.equal(roomRequest.headers.get('upgrade'),'websocket');
+  assert.equal(roomRequest.headers.get('x-vek-player-id'),'424242');
+  assert.equal(roomRequest.headers.get('x-vek-squad-id'),'7');
+  const replay=await worker.fetch(new Request('https://api.example/api/social/squad/chat/socket?ticket='+encodeURIComponent(ticket)),fixture.env);
+  assert.equal(replay.status,401);
+});
+
+test('squad Durable Object refuses non-WebSocket public room access',async()=>{
+  const {SquadRoom}=await import('../../workers/api/index.js');
+  const room=new SquadRoom({}, {DB:{}});
+  const result=await room.fetch(new Request('https://room.internal/connect'));
+  assert.equal(result.status,426);
+});
+
+
+test('retrying a craft after a lost response cannot consume materials or grant a second item', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSkillEnv({inventory:{fabric:2,scrap:1},credits:100,log:[]},4);
+  const send=()=>worker.fetch(new Request('https://api.example/api/player/craft',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({recipeId:'cap',expectedRevision:4})
+  }),fixture.env);
+  const first=await send();
+  assert.equal(first.status,200);
+  const afterFirst=fixture.getSnapshot();
+  const retry=await send();
+  assert.equal(retry.status,409);
+  assert.equal((await retry.json()).error,'cloud_save_conflict');
+  assert.deepEqual(fixture.getSnapshot(),afterFirst);
+  assert.equal(fixture.getRevision(),5);
+});
+
+test('retrying a shop purchase with the old revision after a lost response cannot charge twice', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const hour=Math.floor(Date.now()/3600000);
+  const stock=[["helmet",45],["chest",100],["pants",55],["boots",85],["gloves",60],["backpack",140],["medkit",25],["bandage",14],["cell",35],["fabric",12],["scrap",10],["circuit",45],["cap",30],["vest",55],["cargo",42],["trackers",48],["grips",52],["fieldpack",75]]
+    .map(([id,price],i)=>({id,price,rank:((hour*9301+i*49297+233280)%233280)})).sort((a,b)=>a.rank-b.rank).slice(0,12);
+  const item=stock[0],fixture=makeSkillEnv({credits:500,inventory:{},shopHour:hour,shopPurchases:{}},2);
+  const send=()=>worker.fetch(new Request('https://api.example/api/player/shop/buy',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:item.id,expectedRevision:2})
+  }),fixture.env);
+  const first=await send();
+  assert.equal(first.status,200);
+  const afterFirst=fixture.getSnapshot();
+  const retry=await send();
+  assert.equal(retry.status,409);
+  assert.equal((await retry.json()).error,'cloud_save_conflict');
+  assert.deepEqual(fixture.getSnapshot(),afterFirst);
+  assert.equal(fixture.getRevision(),3);
 });
