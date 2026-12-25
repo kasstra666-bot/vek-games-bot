@@ -291,3 +291,23 @@ test('class selection preserves health ratio including equipped gear and vitalit
   const result = await response.json();
   assert.equal(result.health, 64);
 });
+
+
+test('server requires numeric cloud revisions for class and skill commands', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const classFixture = makeSkillEnv({ playerClass: 'scout', classChangedAt: null }, 3);
+  const classResponse = await worker.fetch(new Request('https://api.example/api/player/class/select', {
+    method: 'POST', headers: { authorization: 'Bearer ' + classFixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ playerClass: 'soldier', expectedRevision: '3' })
+  }), classFixture.env);
+  assert.equal(classResponse.status, 400);
+  assert.equal(classFixture.getRevision(), 3);
+
+  const skillFixture = makeSkillEnv({ skillPoints: 3, skills: {} }, 3);
+  const skillResponse = await worker.fetch(new Request('https://api.example/api/player/skills/upgrade', {
+    method: 'POST', headers: { authorization: 'Bearer ' + skillFixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ skillId: 'power', expectedRevision: '3' })
+  }), skillFixture.env);
+  assert.equal(skillResponse.status, 400);
+  assert.equal(skillFixture.getRevision(), 3);
+});
