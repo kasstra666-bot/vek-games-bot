@@ -65,7 +65,7 @@ def main():
     expect_blocked(db, "INSERT INTO squad_expeditions VALUES ('squad-blocked',1,'active',20)")
     expect_blocked(db, "INSERT INTO expedition_runs VALUES ('solo-blocked','a','active',20)")
     db.execute("UPDATE expedition_runs SET status='completed' WHERE id='legacy-solo'")
-    assert locks(db) == [('b','squad','legacy-squad')]
+    assert locks(db) == [('a','squad','legacy-squad'),('b','squad','legacy-squad')]
     db.execute("UPDATE squad_expeditions SET status='completed' WHERE id='legacy-squad'")
     assert locks(db) == []
 
