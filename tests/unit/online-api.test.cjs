@@ -305,3 +305,21 @@ test('server healing rejects a full health bar and items absent from the cloud i
   assert.equal(missingResponse.status, 409);
   assert.equal((await missingResponse.json()).error, 'item_not_owned');
 });
+
+
+test('server accepts procedurally generated and regional gear without trusting client stat bonuses', async () => {
+  const fixture = makeSkillEnv({ snapshot: {
+    health: 100, playerClass: 'scout', shelter: { medbay: 0 }, skills: {},
+    inventory: { gear_factory_hands_legendary_3: 1, echo_visor: 1 }, equipment: {}
+  }, revision: 1 });
+  const generated = await playerCommand(fixture, '/api/player/gear', { action: 'equip', itemId: 'gear_factory_hands_legendary_3', expectedRevision: 1 });
+  assert.equal(generated.status, 200);
+  const first = await generated.json();
+  assert.equal(first.snapshot.equipment.hands, 'gear_factory_hands_legendary_3');
+  assert.equal(first.snapshot.inventory.gear_factory_hands_legendary_3, undefined);
+  const regional = await playerCommand(fixture, '/api/player/gear', { action: 'equip', itemId: 'echo_visor', expectedRevision: 2 });
+  assert.equal(regional.status, 200);
+  const second = await regional.json();
+  assert.equal(second.snapshot.equipment.head, 'echo_visor');
+  assert.equal(second.snapshot.inventory.echo_visor, undefined);
+});
