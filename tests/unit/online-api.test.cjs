@@ -1593,3 +1593,27 @@ test('artifact equip endpoint is registered only once', () => {
   const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../workers/api/index.js'), 'utf8');
   assert.equal((source.match(/url\.pathname\s*===?\s*["']\/api\/player\/artifact\/equip["']/g) || []).length, 1);
 });
+
+test('player save read requires authentication and returns the cloud snapshot contract', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const unauthorized = await worker.fetch(new Request('https://api.example/api/player/save'), { DB: {} });
+  assert.equal(unauthorized.status, 401);
+  assert.equal((await unauthorized.json()).error, 'unauthorized');
+
+  const fixture = makePlayerEnv({
+    schema_version: 1,
+    revision: 7,
+    updated_at: 1234,
+    snapshot_json: JSON.stringify({ level: 9, credits: 321, inventory: { scrap: 8 } })
+  });
+  const response = await worker.fetch(new Request('https://api.example/api/player/save', {
+    headers: { authorization: 'Bearer ' + fixture.token }
+  }), fixture.env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.schemaVersion, 1);
+  assert.equal(result.revision, 7);
+  assert.equal(result.updatedAt, 1234);
+  assert.deepEqual(result.snapshot, { level: 9, credits: 321, inventory: { scrap: 8 } });
+  assert.equal(fixture.calls.some(call => call.kind === 'run'), false, 'read endpoint must not mutate the cloud save');
+});
