@@ -1899,8 +1899,29 @@ function renderShop(){const stock=document.getElementById('shopStock');if(!stock
 function updateShopClock(){const previous=state.shopHour;ensureShopPeriod();if(previous!==state.shopHour)renderShop();else{const clock=shopTimeLeft(),timer=document.getElementById('shopCountdown');if(timer)timer.textContent=clock.minutes+':'+clock.seconds}}
 function showShopTab(tab){const buying=tab==='buy';document.getElementById('shopBuyPanel').style.display=buying?'block':'none';document.getElementById('shopSellPanel').style.display=buying?'none':'block';document.getElementById('shopBuyTab').classList.toggle('active',buying);document.getElementById('shopSellTab').classList.toggle('active',!buying);if(!buying)renderResourceSales()}
 function renderResourceSales(){const el=document.getElementById('resourceSales');if(!el)return;const ids=Object.keys(resourceSellPrices);el.innerHTML=ids.filter(id=>(state.inventory[id]||0)>0).map(id=>{const it=itemInfo[id]||{name:id,icon:'📦'},qty=state.inventory[id]||0,price=resourceSellPrices[id];return '<div class="item"><span class="item-art">'+itemArt(it,id)+'</span><div class="item-info"><b>'+it.name+'</b><small>В наличии: '+qty+' · Цена: '+price+' ₡ за штуку</small></div><button class="equip-btn" onclick="sellResource(\''+id+'\')">Продать 1</button></div>'}).join('')||'<p class="notice">У тебя пока нет ресурсов для продажи.</p>'}
-function sellResource(id){const price=resourceSellPrices[id],qty=state.inventory[id]||0;if(!price||qty<1)return;state.inventory[id]--;state.credits+=price;const el=document.getElementById('sellResult');if(el)el.textContent='Продано: '+(itemInfo[id]?.name||id)+' · +'+price+' кредитов.';state.log.unshift('Продано: '+(itemInfo[id]?.name||id)+' за '+price+' кредитов.');state.log=state.log.slice(0,6);refresh();showShopTab('sell')}
-function buy(id){ensureShopPeriod();const product=currentShopProducts().find(p=>p.id===id),result=document.getElementById('shopResult');if(!product){if(result)result.textContent='Этот товар уже исчез из текущей поставки.';renderShop();return}const bought=state.shopPurchases[id]||0;if(bought>=SHOP_HOURLY_LIMIT){if(result)result.textContent='Лимит покупки этого товара на текущий час исчерпан.';renderShop();return}if(state.credits<product.price){if(result)result.textContent='Недостаточно кредитов.';return}state.credits-=product.price;state.inventory[id]=(state.inventory[id]||0)+1;state.shopPurchases[id]=bought+1;state.log.unshift('Покупка: '+(itemInfo[id]?.name||id)+' за '+product.price+' кредитов.');state.log=state.log.slice(0,6);if(result)result.textContent='Покупка получена: '+itemInfo[id].name+'. Осталось купить в этом часу: '+(SHOP_HOURLY_LIMIT-state.shopPurchases[id])+'.';refresh()}
+async function sellResource(id){
+ const price=resourceSellPrices[id],qty=state.inventory[id]||0;if(!price||qty<1)return;const el=document.getElementById('sellResult');
+ if(window.Telegram?.WebApp?.initData){
+  const online=window.VEK_ONLINE;if(!online?.ready||typeof online.request!=='function'){if(el)el.textContent='Серверный персонаж ещё не загружен. Продажа временно недоступна.';return}
+  try{const response=await online.request('/api/player/shop/sell',{itemId:id,expectedRevision:online.cloudSave.revision});online.snapshot=response.snapshot;online.cloudSave=response.cloudSave;applyOnlineSnapshot(response.snapshot);if(el)el.textContent='Продано: '+(itemInfo[id]?.name||id)+' · +'+response.price+' кредитов.';refresh();showShopTab('sell')}
+  catch(error){if(el)el.textContent=error.message==='sale_item_not_owned'?'Предмет отсутствует в облачном инвентаре.':'Сервер отклонил продажу: '+error.message}
+  return;
+ }
+ state.inventory[id]--;state.credits+=price;if(el)el.textContent='Продано: '+(itemInfo[id]?.name||id)+' · +'+price+' кредитов.';state.log.unshift('Продано: '+(itemInfo[id]?.name||id)+' за '+price+' кредитов.');state.log=state.log.slice(0,6);refresh();showShopTab('sell')
+}
+async function buy(id){
+ ensureShopPeriod();const product=currentShopProducts().find(p=>p.id===id),result=document.getElementById('shopResult');
+ if(!product){if(result)result.textContent='Этот товар уже исчез из текущей поставки.';renderShop();return}
+ if(window.Telegram?.WebApp?.initData){
+  const online=window.VEK_ONLINE;if(!online?.ready||typeof online.request!=='function'){if(result)result.textContent='Серверный персонаж ещё не загружен. Покупка временно недоступна.';return}
+  try{const response=await online.request('/api/player/shop/buy',{itemId:id,expectedRevision:online.cloudSave.revision});online.snapshot=response.snapshot;online.cloudSave=response.cloudSave;applyOnlineSnapshot(response.snapshot);if(result)result.textContent='Покупка получена: '+itemInfo[id].name+'. Осталось купить в этом часу: '+(SHOP_HOURLY_LIMIT-(state.shopPurchases[id]||0))+'.';refresh()}
+  catch(error){if(result)result.textContent=error.message==='shop_hourly_limit'?'Лимит покупки этого товара на текущий час исчерпан.':error.message==='insufficient_credits'?'Недостаточно кредитов.':'Сервер отклонил покупку: '+error.message;renderShop()}
+  return;
+ }
+ const bought=state.shopPurchases[id]||0;if(bought>=SHOP_HOURLY_LIMIT){if(result)result.textContent='Лимит покупки этого товара на текущий час исчерпан.';renderShop();return}
+ if(state.credits<product.price){if(result)result.textContent='Недостаточно кредитов.';return}
+ state.credits-=product.price;state.inventory[id]=(state.inventory[id]||0)+1;state.shopPurchases[id]=bought+1;state.log.unshift('Покупка: '+(itemInfo[id]?.name||id)+' за '+product.price+' кредитов.');state.log=state.log.slice(0,6);if(result)result.textContent='Покупка получена: '+itemInfo[id].name+'. Осталось купить в этом часу: '+(SHOP_HOURLY_LIMIT-state.shopPurchases[id])+'.';refresh()
+}
 function classIncomingDamage(amount){return Math.round(amount*(state.playerClass==='soldier'?.88:1))}
 function applyIncomingDamage(amount){const value=Math.max(0,Number(amount)||0);if(value<=0)return 0;const reduction=Math.max(0,Math.min(.6,talentBonus('reduction')/100));return classIncomingDamage(Math.max(1,Math.round(value*(1-reduction))))}
 function calculateEnemyDamage(attack,defense,pierce=0,multiplier=1,armorMultiplier=1){const defenseValue=Math.max(0,Number(defense)||0),defenseReduction=Math.min(.65,defenseValue/(defenseValue+18)),pierceValue=Math.max(0,Math.min(.9,Number(pierce)||0)),raw=attack*(1-defenseReduction*(1-pierceValue))*multiplier*armorMultiplier;return applyIncomingDamage(Math.max(1,Math.round(raw)))}
@@ -2052,10 +2073,16 @@ function renderCraft(){
  document.querySelectorAll('#craftFilters button').forEach(b=>b.classList.toggle('active',b.dataset.filter===craftFilterMode));
  recipes.innerHTML=filtered.length?filtered.map(r=>{const it=itemInfo[r.id],owned=state.inventory[r.id]||0,can=Object.entries(r.cost).every(([id,n])=>(state.inventory[id]||0)>=n);const costs=Object.entries(r.cost).map(([id,n])=>'<span class="recipe-cost '+((state.inventory[id]||0)<n?'missing':'')+'">'+(resourceInfo[id]?.icon||'📦')+' '+(resourceInfo[id]?.name||id)+': '+(state.inventory[id]||0)+'/'+n+'</span>').join('');return '<article class="recipe-card '+(can?'craft-ready':'craft-locked')+'"><div class="recipe-head"><span class="recipe-icon">'+itemArt(it,r.id)+'</span><div><b>'+r.name+'</b><small>'+r.desc+' · В рюкзаке: '+owned+'</small></div><span class="rarity '+rarityInfo[it.rarity].cls+'">'+rarityInfo[it.rarity].name+'</span></div><div class="recipe-costs">'+costs+'</div><button class="craft-btn" '+(can?'':'disabled')+' onclick="craftItem(\''+r.id+'\')">'+(can?'⚒️ Создать предмет':'Не хватает материалов')+'</button></article>'}).join(''):'<div class="craft-empty">По этому запросу чертежей не найдено. Проверь фильтр или поисковую строку.</div>';
 }
-function craftItem(id){
+async function craftItem(id){
  const r=craftRecipes.find(x=>x.id===id);if(!r||r.staffUnlock&&shelterStaffRank(r.staffUnlock.id)<r.staffUnlock.rank)return;
- const missing=Object.entries(r.cost).filter(([key,n])=>(state.inventory[key]||0)<n);
  const result=document.getElementById('craftResult');
+ if(window.Telegram?.WebApp?.initData){
+  const online=window.VEK_ONLINE;if(!online?.ready||typeof online.request!=='function'){if(result)result.textContent='Серверный персонаж ещё не загружен. Крафт временно недоступен.';return}
+  try{const response=await online.request('/api/player/craft',{recipeId:id,expectedRevision:online.cloudSave.revision});online.snapshot=response.snapshot;online.cloudSave=response.cloudSave;applyOnlineSnapshot(response.snapshot);if(result)result.textContent='Изготовлено: '+itemInfo[id].name+'. Предмет добавлен в облачный инвентарь.';refresh();show('craft')}
+  catch(error){if(result)result.textContent=error.message==='insufficient_craft_materials'?'Недостаточно материалов для создания предмета.':error.message==='craft_staff_locked'?'Чертёж пока закрыт: требуется инженер нужного ранга.':'Сервер отклонил крафт: '+error.message}
+  return;
+ }
+ const missing=Object.entries(r.cost).filter(([key,n])=>(state.inventory[key]||0)<n);
  if(missing.length){if(result)result.textContent='Не хватает материалов для создания предмета.';return}
  Object.entries(r.cost).forEach(([key,n])=>state.inventory[key]-=n);
  state.inventory[id]=(state.inventory[id]||0)+1;
