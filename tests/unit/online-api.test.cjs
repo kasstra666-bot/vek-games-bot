@@ -1402,6 +1402,29 @@ test('players without a squad can still load and accept incoming invitations', a
 });
 
 
+test('players cannot leave or disband a squad during an active shared expedition',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const memberCalls=[];
+  const memberDB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'222222'};if(sql.includes('SELECT squad_id,role FROM player_squad_members'))return {squad_id:9,role:'member'};return null;},
+    async run(){memberCalls.push({sql,values:this.values});return {meta:{changes:0}};}
+  };}};
+  const memberResponse=await squadRequest({env:{DB:memberDB}},'/api/social/squad/leave',{});
+  assert.equal(memberResponse.status,409);
+  assert.equal((await memberResponse.json()).error,'squad_assault_active');
+  assert.match(memberCalls[0].sql,/NOT EXISTS \(SELECT 1 FROM squad_expeditions WHERE squad_id=\? AND status='active'\)/);
+
+  const leaderBatches=[];
+  const leaderDB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT squad_id,role FROM player_squad_members'))return {squad_id:9,role:'leader'};return null;}
+  };},async batch(statements){leaderBatches.push(statements);return statements.map(()=>({meta:{changes:0}));}};
+  const leaderResponse=await squadRequest({env:{DB:leaderDB}},'/api/social/squad/leave',{});
+  assert.equal(leaderResponse.status,409);
+  assert.equal((await leaderResponse.json()).error,'squad_assault_active');
+  assert.equal(leaderBatches[0].length,3);
+  assert.ok(leaderBatches[0].every(statement=>statement.sql.includes("status='active'")));
+});
+
 test('accepting a squad invitation inserts membership and closes the invite in one batch', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const calls=[];
@@ -1422,7 +1445,21 @@ test('accepting a squad invitation inserts membership and closes the invite in o
   const batch=calls.find(call=>call.kind==='batch');
   assert.equal(batch.statements.length,2);
   assert.ok(batch.statements[0].sql.includes('INSERT INTO player_squad_members'));
+  assert.match(batch.statements[0].sql,/NOT EXISTS \(SELECT 1 FROM squad_expeditions WHERE squad_id=\? AND status='active'\)/);
   assert.ok(batch.statements[1].sql.includes("status='accepted'"));
+  assert.match(batch.statements[1].sql,/NOT EXISTS \(SELECT 1 FROM squad_expeditions WHERE squad_id=\? AND status='active'\)/);
+});
+
+test('squad invitation acceptance is rejected while a shared expedition is active',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const calls=[];
+  const DB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('FROM player_squad_invites i JOIN player_squads'))return {squad_id:12,name:'Пепел'};if(sql.includes('SELECT COUNT(*) AS total FROM player_squad_members'))return {total:1};return null;}
+  };},async batch(statements){calls.push(statements);return [{meta:{changes:0}},{meta:{changes:0}}];}};
+  const response=await squadRequest({env:{DB}},'/api/social/squad/respond',{squadId:12,accept:true});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'squad_join_conflict');
+  assert.match(calls[0][0].sql,/squad_expeditions WHERE squad_id=\? AND status='active'/);
 });
 
 
