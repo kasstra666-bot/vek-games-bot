@@ -90,6 +90,12 @@ const COMBAT_CLASSES = {
   medic:{strength:3,defense:5,agility:4,health:115}
 };
 
+const SERVER_SHELTER_UPGRADES = {
+  medbay:[{credits:85,scrap:8,fabric:6},{credits:145,scrap:14,fabric:10,cell:2},{credits:230,scrap:22,fabric:16,circuit:3}],
+  generator:[{credits:100,scrap:8,cell:5},{credits:170,scrap:14,cell:9,circuit:2},{credits:260,scrap:22,cell:14,circuit:5}],
+  radio:[{credits:90,scrap:6,circuit:3},{credits:155,scrap:10,circuit:6,cell:2},{credits:245,scrap:16,circuit:10,cell:4}],
+  workshop:[{credits:95,scrap:10,alloy:2},{credits:160,scrap:16,alloy:5,circuit:2},{credits:250,scrap:24,alloy:8,circuit:4}]
+};
 const SERVER_GEAR_SLOTS = { jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back" };
 const COMBAT_GEAR = {
   jacket:{defense:2},cap:{agility:1},vest:{defense:3,health:3},cargo:{agility:2},trackers:{agility:2},grips:{defense:2,strength:1},
@@ -386,6 +392,51 @@ async function handle(request, env) {
     const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
     if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
     return response({ ok: true, action, slot: targetSlot, snapshot, cloudSave: { schemaVersion: Number(saved.schema_version) || 1, revision: expectedRevision + 1, updatedAt: now } });
+  }
+
+  if (url.pathname === "/api/player/shelter/upgrade" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const facilityId = typeof body.facilityId === "string" ? body.facilityId : "";
+    const expectedRevision = body.expectedRevision;
+    if (!Object.prototype.hasOwnProperty.call(SERVER_SHELTER_UPGRADES, facilityId) || typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_shelter_upgrade_request" }, 400);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" }, 404);
+    if (Number(saved.revision) !== expectedRevision) return response({ error: "cloud_save_conflict", revision: Number(saved.revision) }, 409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    snapshot.shelter = snapshot.shelter && typeof snapshot.shelter === "object" && !Array.isArray(snapshot.shelter) ? snapshot.shelter : {};
+    snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
+    const level = Number(snapshot.shelter[facilityId] || 0);
+    if (!Number.isSafeInteger(level) || level < 0 || level > 3) return response({ error: "invalid_shelter_level" }, 409);
+    const cost = SERVER_SHELTER_UPGRADES[facilityId][level];
+    if (!cost) return response({ error: "shelter_facility_max_level" }, 409);
+    const credits = Number(snapshot.credits) || 0;
+    if (credits < cost.credits) return response({ error: "insufficient_shelter_resources", resource: "credits" }, 409);
+    for (const [itemId, amount] of Object.entries(cost)) {
+      if (itemId === "credits") continue;
+      const owned = Number(snapshot.inventory[itemId]) || 0;
+      if (!Number.isSafeInteger(owned) || owned < amount) return response({ error: "insufficient_shelter_resources", resource: itemId }, 409);
+    }
+    snapshot.credits = credits - cost.credits;
+    for (const [itemId, amount] of Object.entries(cost)) {
+      if (itemId === "credits") continue;
+      snapshot.inventory[itemId] = Number(snapshot.inventory[itemId]) - amount;
+      if (snapshot.inventory[itemId] <= 0) delete snapshot.inventory[itemId];
+    }
+    snapshot.shelter[facilityId] = level + 1;
+    if (facilityId === "medbay") {
+      const nextMaxHealth = combatMaxHealth(snapshot, combatPlayerStats(snapshot));
+      snapshot.health = Math.min(nextMaxHealth, Math.max(0, Number(snapshot.health) || 0) + 12);
+    }
+    snapshot.log = Array.isArray(snapshot.log) ? snapshot.log : [];
+    const facilityNames = {medbay:"Медблок",generator:"Генераторная",radio:"Радиорубка",workshop:"Мастерская"};
+    snapshot.log.unshift("Убежище: улучшен объект «" + facilityNames[facilityId] + "» до уровня " + (level + 1) + ".");
+    snapshot.log = snapshot.log.slice(0, 6);
+    const now = Math.floor(Date.now() / 1000);
+    const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
+    if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
+    return response({ ok:true, facilityId, level:level + 1, snapshot, cloudSave:{ schemaVersion:Number(saved.schema_version)||1, revision:expectedRevision + 1, updatedAt:now } });
   }
 
   if (url.pathname === "/api/player/heal" && request.method === "POST") {
