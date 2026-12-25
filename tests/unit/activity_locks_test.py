@@ -52,17 +52,21 @@ def main():
           player_id TEXT NOT NULL REFERENCES players(telegram_id),
           PRIMARY KEY(run_id,player_id)
         );
-        -- Existing active solo run is backfilled without changing the run.
+        -- Legacy active solo and squad records predate lock enforcement.
         INSERT INTO expedition_runs VALUES ('legacy-solo','a','active',10);
+        INSERT INTO squad_expeditions VALUES ('legacy-squad','1','active',11);
+        INSERT INTO squad_expedition_members VALUES ('legacy-squad','a'),('legacy-squad','b');
         """
     )
     migration = Path("migrations/0019_player_activity_locks.sql").read_text(encoding="utf-8")
     db.executescript(migration)
 
-    assert locks(db) == [('a','solo','legacy-solo')]
+    assert locks(db) == [('a','solo','legacy-solo'),('b','squad','legacy-squad')]
     expect_blocked(db, "INSERT INTO squad_expeditions VALUES ('squad-blocked',1,'active',20)")
     expect_blocked(db, "INSERT INTO expedition_runs VALUES ('solo-blocked','a','active',20)")
     db.execute("UPDATE expedition_runs SET status='completed' WHERE id='legacy-solo'")
+    assert locks(db) == [('b','squad','legacy-squad')]
+    db.execute("UPDATE squad_expeditions SET status='completed' WHERE id='legacy-squad'")
     assert locks(db) == []
 
     # A squad run atomically locks every current member.
@@ -86,12 +90,6 @@ def main():
     assert locks(db) == [('c','solo','solo-after')]
     db.execute("DELETE FROM expedition_runs WHERE id='solo-after'")
     assert locks(db) == []
-
-    # Legacy active squad runs are backfilled without dropping their records.
-    db.execute("INSERT INTO squad_expeditions VALUES ('legacy-squad',1,'active',60)")
-    # The insert trigger above reserves both members; terminal state releases it.
-    db.execute("UPDATE squad_expeditions SET status='completed' WHERE id='legacy-squad'")
-    assert db.execute("SELECT status FROM squad_expeditions WHERE id='legacy-squad'").fetchone() == ('completed',)
 
     print("Player activity locks: solo/squad exclusion, race guards, backfill, release, and re-entry passed.")
 
