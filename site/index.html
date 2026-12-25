@@ -1559,6 +1559,12 @@ window.addEventListener('vek-online-ready',event=>{
  const snapshot=event.detail?.snapshot;if(!snapshot)return;
  applyOnlineSnapshot(snapshot);refresh();renderClass();renderSkillTree();window.VEK_ONLINE?.acceptLocalState(state);if(event.detail?.activeExpedition)resumeServerExpedition(event.detail.activeExpedition);
 });
+window.addEventListener('vek-online-conflict',event=>{
+ const snapshot=event.detail?.snapshot;if(!snapshot)return;
+ applyOnlineSnapshot(snapshot);refresh();renderClass();renderSkillTree();
+ const notice=document.getElementById('onlineStatus');
+ if(notice){notice.textContent='СЕТЬ: ДАННЫЕ ОБНОВЛЕНЫ ПОСЛЕ КОНФЛИКТА';notice.dataset.mode='online';}
+});
 function save(){if(window.__VEK_TEST_MODE__!==true)return;try{const snapshot={...state,chosenRegion:chosen||null,activeRun:activeRun||null,selectedTaskIndex:selectedTaskIndex??null};localStorage.setItem('vek-demo-save',JSON.stringify(snapshot))}catch(e){}}
 let currentPage='home';const pageScroll={home:0,shelter:0,worldmap:0,adventure:0,inventory:0,shop:0,craft:0,profile:0,story:0,guide:0};function show(id){if(!document.getElementById(id))return;pageScroll[currentPage]=window.scrollY;currentPage=id;document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav button').forEach(b=>{const active=b.dataset.page===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const extra=['shop','craft','profile','story','guide'].includes(id),moreTrigger=document.querySelector('.more-nav-trigger');if(moreTrigger)moreTrigger.classList.toggle('active',extra);document.querySelectorAll('#moreNav button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===id));toggleMoreNav(false);if(id==='worldmap')renderSharedWorldState();if(id==='profile')loadSocialOverview();const target=Math.max(0,pageScroll[id]||0);requestAnimationFrame(()=>window.scrollTo({top:target,left:0,behavior:'instant'}))}
 
