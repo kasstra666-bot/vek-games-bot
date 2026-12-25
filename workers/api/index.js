@@ -243,6 +243,23 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
   else {combat.energy=Math.min(combat.maxEnergy,combat.energy+2);combat.turns=(Number(combat.turns)||0)+1;}
   return {ok:true,action,combat,snapshot,notice:notice+(specialNotice?" "+specialNotice:""),effect};
 }
+const SERVER_SKILL_RULES = {
+  power:{cost:1,requires:[]}, combat:{cost:2,requires:["power"]}, mastery:{cost:3,requires:["combat"]},
+  precision:{cost:3,requires:["combat"]}, legend:{cost:8,requires:["mastery","precision"]},
+  doubleHit:{cost:5,requires:["legend"]}, executioner:{cost:5,requires:["legend"]},
+  rage:{cost:3,requires:["doubleHit"]}, penetration:{cost:5,requires:["executioner"]},
+  warborn:{cost:8,requires:["rage","penetration"]},
+  guard:{cost:1,requires:[]}, fortress:{cost:2,requires:["guard"]}, ironBlood:{cost:3,requires:["fortress"]},
+  survivor:{cost:5,requires:["ironBlood"]}, bulwark:{cost:3,requires:["fortress"]},
+  secondWind:{cost:5,requires:["survivor"]}, thorns:{cost:3,requires:["bulwark"]},
+  stability:{cost:5,requires:["secondWind"]}, regeneration:{cost:8,requires:["stability"]},
+  lastStand:{cost:8,requires:["thorns","regeneration"]},
+  agile:{cost:1,requires:[]}, reflex:{cost:2,requires:["agile"]}, vitality:{cost:2,requires:["reflex"]},
+  tracker:{cost:3,requires:["reflex"]}, scavenger:{cost:3,requires:["tracker"]},
+  fortune:{cost:5,requires:["scavenger"]}, quickHands:{cost:3,requires:["vitality"]},
+  evasion:{cost:5,requires:["quickHands"]}, explorer:{cost:5,requires:["fortune"]},
+  ghost:{cost:8,requires:["evasion","explorer"]}
+};
 async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
@@ -337,6 +354,30 @@ async function handle(request, env) {
       await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(enemy), now).run();
     } catch { return response({ error: "expedition_already_active" }, 409); }
     return response({ ok: true, runId, regionId, taskIndex, enemy, status: "active", serverAuthoritative: true }, 201);
+  }
+  if (url.pathname === "/api/player/skill/upgrade" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const skillId = String(body.skillId || ""), expectedRevision = Number(body.expectedRevision);
+    const rule = SERVER_SKILL_RULES[skillId];
+    if (!rule || !Number.isInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_skill_request" }, 400);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" }, 409);
+    if (Number(saved.revision) !== expectedRevision) return response({ error: "stale_save", revision: Number(saved.revision) }, 409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    snapshot.skills = snapshot.skills && typeof snapshot.skills === "object" && !Array.isArray(snapshot.skills) ? snapshot.skills : {};
+    const level = Math.max(0, Math.min(5, Math.floor(Number(snapshot.skills[skillId]) || 0)));
+    if (level >= 5) return response({ error: "skill_max_level" }, 409);
+    if (!rule.requires.every(required => Math.max(0, Number(snapshot.skills[required]) || 0) > 0)) return response({ error: "skill_prerequisite_locked" }, 409);
+    const points = Math.max(0, Math.floor(Number(snapshot.skillPoints) || 0));
+    if (points < rule.cost) return response({ error: "insufficient_skill_points", required: rule.cost, available: points }, 409);
+    snapshot.skillPoints = points - rule.cost;
+    snapshot.skills[skillId] = level + 1;
+    const now = Math.floor(Date.now() / 1000);
+    const write = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
+    if (Number(write.meta?.changes || 0) !== 1) return response({ error: "stale_save" }, 409);
+    return response({ ok: true, skillId, skillLevel: level + 1, snapshot, cloudSave: { schemaVersion: Number(saved.schema_version) || 1, revision: expectedRevision + 1, updatedAt: now } });
   }
   if (url.pathname === "/api/player/me" && request.method === "GET") {
     const playerId = await requirePlayer(request, env); if (!playerId) return response({ error: "unauthorized" }, 401);
