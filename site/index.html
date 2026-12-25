@@ -1478,7 +1478,7 @@ function resumeServerExpedition(expedition){
  const regionId=expedition?.regionId,r=regions[regionId],index=Number(expedition?.taskIndex),enemy=expedition?.enemy;
  if(!r||!Number.isInteger(index)||!r.tasks[index]||(!enemy&&!expedition.event)||!expedition.runId)return false;
  const names={station:['Туннельный мародёр','Бродячий дрон','Сборщик металлолома'],market:['Неоновый рейдер','Охотник за головами','Боевой дрон'],park:['Одичавший мутант','Заражённый охотник','Панцирный зверь'],factory:['Заводской ликвидатор','Тяжёлый охранный робот','Экспериментальный мутант']};
- const artBase={station:0,market:4,park:8,factory:12}[regionId]||0,artIndex=artBase+Math.max(0,(names[regionId]||[]).indexOf(enemy?.name));
+ const artBase={station:0,market:4,park:8,factory:12}[regionId]||0,artIndex=enemy?.boss?({station:3,market:7,park:11,factory:15}[regionId]||0):artBase+Math.max(0,(names[regionId]||[]).indexOf(enemy?.name));
  chosen=regionId;selectedTaskIndex=index;
  const savedCombat=expedition.combat||null;
  activeRun={regionId,task:r.tasks[index],variant:index%3,event:expedition.event||null,serverRunId:expedition.runId,serverAuthoritative:true,serverEvent:!!expedition.event,combat:expedition.enemy?{
@@ -1884,7 +1884,7 @@ async function startMission(index){
   if(expedition.enemy&&getEquippedArtifact()&&!expedition.enemy.boss){await online.abandonExpedition(expedition.runId);if(area){const note=document.createElement('p');note.className='notice';note.textContent='Серверный бой с активным артефактом пока не поддерживается. Событие или бой без экипированного артефакта доступны.';area.appendChild(note)}return}
   const names={station:['Туннельный мародёр','Бродячий дрон','Сборщик металлолома'],market:['Неоновый рейдер','Охотник за головами','Боевой дрон'],park:['Одичавший мутант','Заражённый охотник','Панцирный зверь'],factory:['Заводской ликвидатор','Тяжёлый охранный робот','Экспериментальный мутант']};
   const artBase={station:0,market:4,park:8,factory:12}[regionId]||0;
-  const artIndex=artBase+Math.max(0,(names[regionId]||[]).indexOf(expedition.enemy?.name));
+  const artIndex=expedition.enemy?.boss?({station:3,market:7,park:11,factory:15}[regionId]||0):artBase+Math.max(0,(names[regionId]||[]).indexOf(expedition.enemy?.name));
   selectedTaskIndex=index;
   activeRun={regionId,task:r.tasks[index],variant:index%3,event:expedition.event||null,serverRunId:expedition.runId,serverAuthoritative:true,serverEvent:!!expedition.event,combat:expedition.enemy?{
    name:expedition.enemy.name,hp:expedition.enemy.hp,maxHp:expedition.enemy.maxHp,attack:expedition.enemy.attack,agility:expedition.enemy.agility,
