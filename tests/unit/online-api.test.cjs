@@ -1102,6 +1102,129 @@ test('server resolves staff pair conflicts once and grants only the catalog rewa
   assert.equal(fixture.writes,1);
 });
 
+
+function makeMarketEnv({players,listings=[]}){
+  const playerMap=new Map(Object.entries(players).map(([id,value])=>[id,{schema_version:1,revision:value.revision,snapshot_json:JSON.stringify(value.snapshot)}]));
+  const listingMap=new Map(listings.map(row=>[row.id,{...row}]));
+  const transactions=new Map();let batches=0;
+  const DB={
+    prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+      async first(){
+        if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+        if(sql.includes('SELECT COUNT(*) AS count FROM player_market_listings'))return {count:[...listingMap.values()].filter(x=>x.seller_id===this.values[0]&&x.status==='active').length};
+        if(sql.includes('SELECT buyer_id,result_json FROM market_transactions'))return transactions.get(this.values[0])||null;
+        if(sql.includes('FROM player_market_listings WHERE id=?'))return listingMap.get(this.values[0])||null;
+        if(sql.includes('FROM player_saves WHERE player_id=?')){
+          const row=playerMap.get(this.values[0]);return row?{...row}:null;
+        }
+        return null;
+      },
+      async all(){
+        if(sql.includes('FROM player_market_listings WHERE status=\'active\''))return {results:[...listingMap.values()].filter(x=>x.status==='active'&&x.remaining_quantity>0).sort((a,b)=>b.created_at-a.created_at)};
+        return {results:[]};
+      }
+    };},
+    async batch(statements){
+      batches++;const results=[];
+      for(const statement of statements){
+        const sql=statement.sql,v=statement.values;
+        if(sql.includes('UPDATE player_saves SET snapshot_json')){
+          const id=v[2],row=playerMap.get(id);
+          if(row&&row.revision===v[3]){row.snapshot_json=v[0];row.revision++;row.updated_at=v[1];results.push({meta:{changes:1}});}
+          else results.push({meta:{changes:0}});
+        }else if(sql.includes('INSERT INTO player_market_listings')){
+          const [id,seller,item,quantity,remaining,price,created,updated]=v;
+          const sellerRow=playerMap.get(v[8]);
+          if(sellerRow&&sellerRow.revision===v[9]&&!listingMap.has(id)){listingMap.set(id,{id,seller_id:seller,item_id:item,quantity,remaining_quantity:remaining,unit_price:price,status:'active',revision:1,created_at:created,updated_at:updated});results.push({meta:{changes:1}});}
+          else results.push({meta:{changes:0}});
+        }else if(sql.includes('UPDATE player_market_listings SET remaining_quantity=0,status=\'cancelled\'')){
+          const [now,id,seller,listingRevision,playerId,nextRevision]=v,row=listingMap.get(id),player=playerMap.get(playerId);
+          if(row&&player&&row.seller_id===seller&&row.status==='active'&&row.revision===listingRevision&&player.revision===nextRevision){row.remaining_quantity=0;row.status='cancelled';row.revision++;row.updated_at=now;results.push({meta:{changes:1}});}
+          else results.push({meta:{changes:0}});
+        }else if(sql.includes('UPDATE player_market_listings SET remaining_quantity=remaining_quantity-?')){
+          const [quantity,,now,id,minimum,listingRevision,buyerId,buyerRevision,sellerId,sellerRevision]=v,row=listingMap.get(id),buyer=playerMap.get(buyerId),seller=playerMap.get(sellerId);
+          if(row&&buyer&&seller&&row.status==='active'&&row.revision===listingRevision&&row.remaining_quantity>=minimum&&buyer.revision===buyerRevision&&seller.revision===sellerRevision){row.remaining_quantity-=quantity;row.status=row.remaining_quantity===0?'sold':'active';row.revision++;row.updated_at=now;results.push({meta:{changes:1}});}
+          else results.push({meta:{changes:0}});
+        }else if(sql.includes('INSERT INTO market_transactions')){
+          const [actionId,listingId,buyerId,sellerId,itemId,quantity,unitPrice,totalPrice,resultJson,createdAt]=v;
+          if(!transactions.has(actionId)){transactions.set(actionId,{buyer_id:buyerId,result_json:resultJson,listing_id:listingId,created_at:createdAt});results.push({meta:{changes:1}});}
+          else results.push({meta:{changes:0}});
+        }else results.push({meta:{changes:1}});
+      }
+      return results;
+    }
+  };
+  return {env:{DB},players:playerMap,listings:listingMap,transactions,get batches(){return batches;}};
+}
+function marketRequest(fixture,path,body,method='POST'){
+  return worker.fetch(new Request('https://api.example'+path,{method,headers:{authorization:'Bearer test-session-token','content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}),fixture.env);
+}
+
+test('shared market escrows items on listing and returns unsold stock on cancellation', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeMarketEnv({players:{'424242':{revision:1,snapshot:{credits:100,inventory:{scrap:5},log:[]}}}});
+  const created=await marketRequest(fixture,'/api/market/listings/create',{itemId:'scrap',quantity:3,unitPrice:10,expectedRevision:1});
+  assert.equal(created.status,200);
+  const payload=await created.json();
+  assert.equal(payload.listing.quantity,3);
+  assert.equal(fixture.players.get('424242').revision,2);
+  assert.equal(JSON.parse(fixture.players.get('424242').snapshot_json).inventory.scrap,2);
+  const listed=await marketRequest(fixture,'/api/market/listings',null,'GET');
+  const market=await listed.json();
+  assert.equal(market.listings.length,1);
+  assert.equal(market.listings[0].mine,true);
+  assert.equal(market.listings[0].sellerTag.includes('424242'),false);
+  const cancelled=await marketRequest(fixture,'/api/market/listings/cancel',{listingId:payload.listing.id,expectedRevision:2});
+  assert.equal(cancelled.status,200);
+  assert.equal(JSON.parse(fixture.players.get('424242').snapshot_json).inventory.scrap,5);
+  assert.equal(fixture.listings.get(payload.listing.id).status,'cancelled');
+  assert.equal((await (await marketRequest(fixture,'/api/market/listings',null,'GET')).json()).listings.length,0);
+});
+
+test('shared market transfers items and credits between players exactly once', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeMarketEnv({players:{
+    '424242':{revision:5,snapshot:{credits:100,inventory:{},log:[]}},
+    '515151':{revision:8,snapshot:{credits:50,inventory:{},log:[]}}
+  },listings:[{id:'market-listing-0001',seller_id:'515151',item_id:'scrap',quantity:3,remaining_quantity:3,unit_price:10,status:'active',revision:1,created_at:1,updated_at:1}]});
+  const body={listingId:'market-listing-0001',quantity:2,actionId:'market-action-0001',expectedRevision:5};
+  const bought=await marketRequest(fixture,'/api/market/listings/buy',body);
+  assert.equal(bought.status,200);
+  const payload=await bought.json();
+  assert.equal(payload.transaction.total,20);
+  assert.equal(payload.snapshot.credits,80);
+  assert.equal(payload.snapshot.inventory.scrap,2);
+  assert.equal(fixture.players.get('515151').revision,9);
+  const seller=JSON.parse(fixture.players.get('515151').snapshot_json);
+  assert.equal(seller.credits,70);
+  assert.equal(fixture.listings.get('market-listing-0001').remaining_quantity,1);
+  const replay=await marketRequest(fixture,'/api/market/listings/buy',body);
+  assert.equal(replay.status,200);
+  assert.equal((await replay.json()).replayed,true);
+  assert.equal(fixture.players.get('424242').revision,6);
+  assert.equal(fixture.players.get('515151').revision,9);
+  assert.equal(fixture.batches,1);
+});
+
+test('shared market rejects forged items, own purchases and unaffordable trades', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const createFixture=makeMarketEnv({players:{'424242':{revision:1,snapshot:{credits:100,inventory:{scrap:2},log:[]}}}});
+  const forged=await marketRequest(createFixture,'/api/market/listings/create',{itemId:'__proto__',quantity:1,unitPrice:10,expectedRevision:1});
+  assert.equal(forged.status,400);
+  const ownFixture=makeMarketEnv({players:{'424242':{revision:1,snapshot:{credits:100,inventory:{},log:[]}}},listings:[{id:'market-listing-own1',seller_id:'424242',item_id:'scrap',quantity:1,remaining_quantity:1,unit_price:10,status:'active',revision:1,created_at:1,updated_at:1}]});
+  const own=await marketRequest(ownFixture,'/api/market/listings/buy',{listingId:'market-listing-own1',quantity:1,actionId:'market-own-action',expectedRevision:1});
+  assert.equal(own.status,409);
+  assert.equal((await own.json()).error,'cannot_buy_own_listing');
+  const poor=makeMarketEnv({players:{
+    '424242':{revision:1,snapshot:{credits:5,inventory:{},log:[]}},
+    '515151':{revision:1,snapshot:{credits:0,inventory:{},log:[]}}
+  },listings:[{id:'market-listing-poor1',seller_id:'515151',item_id:'scrap',quantity:2,remaining_quantity:2,unit_price:10,status:'active',revision:1,created_at:1,updated_at:1}]});
+  const denied=await marketRequest(poor,'/api/market/listings/buy',{listingId:'market-listing-poor1',quantity:1,actionId:'market-poor-action',expectedRevision:1});
+  assert.equal(denied.status,409);
+  assert.equal((await denied.json()).error,'insufficient_credits');
+  assert.equal(poor.batches,0);
+});
+
 test('campaign briefing and chapter choices are validated and saved by the server', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   let snapshot={credits:100,xp:0,level:1,health:100,story:{chapter:1,step:4,clues:['clue-a','clue-b','clue-c'],decisions:{},decisionIds:{},rewardsClaimed:[1],completed:false,rewardClaimed:true},log:[]};
