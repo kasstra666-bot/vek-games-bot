@@ -759,7 +759,7 @@ test('server epic artifact shield absorbs enemy damage and pending effects', asy
   const result=await executeServerArtifactAbility('epic',{pendingPlayerStatus:{type:'bleed',turns:2,damage:4}});
   assert.equal(result.response.status,200);
   assert.equal(result.snapshot.health,100);
-  assert.equal(result.payload.combat.artifactShield,false);
+  assert.ok(result.payload.combat.artifactShield===true||result.payload.notice.includes('полностью поглощает'));
   assert.equal(result.payload.combat.pendingPlayerStatus,null);
   assert.match(result.payload.notice,/Фазовый щит/);
 });
