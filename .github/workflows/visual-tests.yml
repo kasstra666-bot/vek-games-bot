@@ -37,6 +37,9 @@ jobs:
       - name: Test online API authorization and expedition rules
         run: npm run test:online
 
+      - name: Test authoritative server combat
+        run: npm run test:combat
+
       - name: Install test dependencies
         run: npm install --no-package-lock
 
