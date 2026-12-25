@@ -1,0 +1,67 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { webcrypto } = require('node:crypto');
+globalThis.crypto ||= webcrypto;
+
+let worker;
+const challenger='424242', challenged='515151', token='pvp-test-session';
+function fixture({turn=challenger}={}){
+  const combat={turn,round:1,players:{
+    [challenger]:{health:100,maxHealth:100,energy:6,stats:{strength:10,defense:4,agility:5}},
+    [challenged]:{health:100,maxHealth:100,energy:6,stats:{strength:9,defense:5,agility:4}}
+  }};
+  const duel={id:'11111111-1111-4111-8111-111111111111',challenger_id:challenger,challenged_id:challenged,status:'active',combat_json:JSON.stringify(combat),action_seq:0};
+  const actions=new Map();let batches=0;
+  const DB={
+    prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
+      async first(){
+        if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
+        if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return actions.get(q.values[0])||null;
+        if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels'))return q.values[0]===duel.id&&(q.values[1]===challenger||q.values[1]===challenged)?{...duel}:null;
+        return null;
+      }};
+      return q;
+    },
+    async batch(statements){batches++;const update=statements[0],insert=statements[1];
+      if(update.sql.includes('UPDATE pvp_duels')){
+        if(duel.status!=='active'||Number(update.values[6])!==duel.action_seq||update.values[7]!==duel.combat_json)return [{meta:{changes:0}},{meta:{changes:0}}];
+        duel.combat_json=update.values[0];duel.status=update.values[1];duel.action_seq++;return [{meta:{changes:1}},{meta:{changes:1}}];
+      }
+      return [{meta:{changes:1}},{meta:{changes:1}}];
+    }
+  };
+  return {DB,duel,actions,get batches(){return batches;}};
+}
+async function call(f,body){
+  worker ||= (await import('../../workers/api/index.js')).default;
+  return worker.fetch(new Request('https://api.example/api/pvp/action',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)}),{DB:f.DB});
+}
+
+test('PvP rejects an action from the player whose turn has not started',async()=>{
+  const f=fixture({turn:challenged});
+  const r=await call(f,{duelId:f.duel.id,actionId:'pvp-action-0001',expectedSeq:0,action:'attack'});
+  assert.equal(r.status,409);
+  assert.equal((await r.json()).error,'not_your_turn');
+  assert.equal(f.batches,0);
+});
+
+test('PvP rejects client-supplied unsupported combat actions',async()=>{
+  const f=fixture();
+  const r=await call(f,{duelId:f.duel.id,actionId:'pvp-action-0002',expectedSeq:0,action:'setHealth'});
+  assert.equal(r.status,400);
+  assert.equal((await r.json()).error,'invalid_pvp_action');
+  assert.equal(f.batches,0);
+});
+
+test('PvP resolves a legal turn on the server and advances the action sequence',async()=>{
+  const f=fixture();
+  const r=await call(f,{duelId:f.duel.id,actionId:'pvp-action-0003',expectedSeq:0,action:'defend'});
+  assert.equal(r.status,200);
+  const result=await r.json();
+  assert.equal(result.ok,true);
+  assert.equal(result.status,'active');
+  assert.equal(result.actionSeq,1);
+  assert.equal(result.combat.turn,challenged);
+  assert.equal(f.duel.action_seq,1);
+  assert.equal(f.batches,1);
+});
