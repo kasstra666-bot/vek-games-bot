@@ -62,6 +62,22 @@ async function handle(request, env) {
     await env.DB.prepare("INSERT INTO sessions (token_hash, player_id, expires_at, created_at) VALUES (?, ?, ?, ?)").bind(tokenHash, user.id, now + SESSION_TTL, now).run();
     return response({ ok: true, token, expiresAt: now + SESSION_TTL, player: { id: user.id, username: user.username, firstName: user.firstName } });
   }
+  if (url.pathname === "/api/expeditions/active" && request.method === "GET") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    const run = await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, created_at FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
+    return response({ ok: true, expedition: run ? { runId: run.id, regionId: run.region_id, taskIndex: run.task_index, enemy: run.encounter_json ? JSON.parse(run.encounter_json) : null, createdAt: run.created_at } : null });
+  }
+  if (url.pathname === "/api/expeditions/abandon" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    if (typeof body.runId !== "string" || body.runId.length > 64) return response({ error: "invalid_run_id" }, 400);
+    const now = Math.floor(Date.now() / 1000);
+    const result = await env.DB.prepare("UPDATE expedition_runs SET status = 'abandoned', finished_at = ? WHERE id = ? AND player_id = ? AND status = 'active'").bind(now, body.runId, playerId).run();
+    if (!Number(result.meta?.changes || 0)) return response({ error: "active_expedition_not_found" }, 404);
+    return response({ ok: true, status: "abandoned" });
+  }
   if (url.pathname === "/api/expeditions/start" && request.method === "POST") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
