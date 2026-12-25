@@ -56,6 +56,10 @@
 7. Развернуть сайт-шлюз: `npx wrangler deploy --config site/wrangler.jsonc`. Site Worker проксирует все `/api/*` через Service Binding `API` к Worker `vek-games-online-api`; публичный API URL в клиенте не нужен.
 8. Bot token хранить только как Worker secret, никогда не публиковать в клиентском коде.
 
+### Автоматический production deploy
+
+После создания D1 и проверки PR можно развернуть оба Worker одной ручной GitHub Actions операцией. Добавить в Settings → Secrets and variables → Actions следующие repository secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts Edit и D1 Edit), `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID` и `BOT_TOKEN`. Затем выполнить workflow `Deploy VEK GAMES online stack` на ветке `main` и явно подтвердить production deploy. Workflow сначала применяет все D1 migrations, затем задаёт секрет Telegram-бота, разворачивает API Worker и только после него — сайт-шлюз с Service Binding. Секреты и database ID не попадают в клиентский код или git.
+
 ## Серверный боевой цикл
 - `POST /api/expeditions/start` создаёт серверную экспедицию и выбирает encounter.
 - `GET /api/expeditions/active` восстанавливает активную экспедицию.
