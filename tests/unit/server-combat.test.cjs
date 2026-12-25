@@ -40,11 +40,13 @@ function combatFixture() {
 }
 async function action(fixture, body) {
   worker ||= (await import('../../workers/api/index.js')).default;
-  return worker.fetch(new Request('https://api.example/api/expeditions/action',{
+  const response = await worker.fetch(new Request('https://api.example/api/expeditions/action',{
     method:'POST',
     headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
     body:JSON.stringify(body)
   }),{DB:fixture.DB,DEBUG_ERRORS:'true'});
+  if (response.status >= 500) throw new Error(await response.text());
+  return response;
 }
 
 test('server combat accepts a legal action and persists combat and player state',async()=>{
