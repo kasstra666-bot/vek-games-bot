@@ -32,7 +32,7 @@
   }
   const api = {
     connected:false, ready:false, combatReady:false, player:null, cloudSave:null, snapshot:null,
-    activeExpedition:null,worldState:null,
+    activeExpedition:null,worldState:null,marketListings:[],
     request:(path,payload)=>request(path,session?.token,payload),
     async getCloudSave() {
       const result=await request('/api/player/save',session.token);
@@ -50,6 +50,12 @@
       const result=await request('/api/world/state',session.token);
       this.worldState=result;
       return result;
+    },
+    async refreshMarket() {
+      if(!session?.token)throw new Error('session_missing');
+      const result=await request('/api/market/listings',session.token);
+      this.marketListings=Array.isArray(result.listings)?result.listings:[];
+      return this.marketListings;
     },
     async storyAction(action,choiceId) {
       if(!session?.token||!this.cloudSave)throw new Error('session_missing');
