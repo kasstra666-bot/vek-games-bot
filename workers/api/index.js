@@ -157,6 +157,7 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
   snapshot.health = Math.max(0,Math.min(maxHp,Number(snapshot.health)||0));
   combat.energy = Math.max(0,Math.min(6,Number(combat.energy)||0));
   combat.maxEnergy = 6;
+  combat.statusNotice = "";
   if (action === "flee" || action === "avoid") {
     const factor = action === "avoid" ? .3 : .45;
     const damage = incomingCombatDamage(Math.max(action === "avoid" ? 2 : 3,Math.round(combat.attack*factor)),snapshot);
