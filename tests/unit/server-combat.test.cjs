@@ -91,3 +91,40 @@ test('server rejects combat requests without a valid session',async()=>{
   const response=await worker.fetch(new Request('https://api.example/api/expeditions/action',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),{DB:{}});
   assert.equal(response.status,401);
 });
+
+test('winning against an ordinary enemy grants server rewards exactly once',async()=>{
+  const f=combatFixture();
+  f.run.encounter_json=JSON.stringify({name:'Повреждённый дрон',hp:1,maxHp:1,attack:7,agility:8,skill:'ambush',rarity:'common'});
+  const body={runId:f.run.id,actionId:'action-reward-01',expectedSeq:0,action:'attack'};
+  const first=await action(f,body);
+  assert.equal(first.status,200);
+  const result=await first.json();
+  assert.equal(result.status,'completed');
+  assert.ok(result.reward);
+  const creditsAfterWin=f.state.credits;
+  const xpAfterWin=f.state.xp;
+  const inventoryAfterWin={...f.state.inventory};
+  assert.ok(creditsAfterWin>20);
+  assert.ok(xpAfterWin>0);
+  const replay=await action(f,body);
+  assert.equal(replay.status,200);
+  assert.equal((await replay.json()).replayed,true);
+  assert.equal(f.state.credits,creditsAfterWin);
+  assert.equal(f.state.xp,xpAfterWin);
+  assert.deepEqual(f.state.inventory,inventoryAfterWin);
+  assert.equal(f.batchCalls,1);
+});
+
+test('simultaneous requests cannot apply the same combat sequence twice',async()=>{
+  const f=combatFixture();
+  const body={runId:f.run.id,actionId:'action-race-01',expectedSeq:0,action:'surge'};
+  const secondBody={...body,actionId:'action-race-02'};
+  const responses=await Promise.all([action(f,body),action(f,secondBody)]);
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+  assert.equal(f.run.action_seq,1);
+  assert.equal(f.batchCalls,1);
+  const retry=await action(f,body);
+  assert.equal(retry.status,200);
+  assert.equal((await retry.json()).replayed,true);
+  assert.equal(f.run.action_seq,1);
+});
