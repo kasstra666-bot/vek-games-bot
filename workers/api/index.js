@@ -861,7 +861,14 @@ async function handle(request, env) {
       membership.squad_id,playerId,displayName,message,actionId,now,
       membership.squad_id,playerId,membership.squad_id,playerId,now-2,membership.squad_id,playerId,now-300
     ).first();
-    if(!inserted?.id)return response({error:"chat_rate_limited_or_membership_changed"},429);
+    if(!inserted?.id){
+      const replay=await env.DB.prepare("SELECT id,player_id,message,created_at FROM squad_chat_messages WHERE action_id=?").bind(actionId).first();
+      if(replay){
+        if(String(replay.player_id)!==playerId||replay.message!==message)return response({error:"chat_action_conflict"},409);
+        return response({ok:true,replayed:true,message:{id:Number(replay.id),displayName,message:replay.message,createdAt:Number(replay.created_at),self:true}});
+      }
+      return response({error:"chat_rate_limited_or_membership_changed"},429);
+    }
     return response({ok:true,message:{id:Number(inserted.id),displayName,message,createdAt:now,self:true}},201);
   }
 
