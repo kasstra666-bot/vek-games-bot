@@ -729,9 +729,9 @@ async function handle(request, env) {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error:"unauthorized" },401);
     const membership = await env.DB.prepare("SELECT s.id,s.name,s.leader_id,s.created_at,m.role FROM player_squad_members m JOIN player_squads s ON s.id=m.squad_id WHERE m.player_id=?").bind(playerId).first();
-    if (!membership) return response({ ok:true,squad:null,invitations:[] });
-    const members = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name,m.role,s.snapshot_json FROM player_squad_members m JOIN players p ON p.telegram_id=m.player_id LEFT JOIN player_saves s ON s.player_id=p.telegram_id WHERE m.squad_id=? ORDER BY CASE WHEN m.role='leader' THEN 0 ELSE 1 END,m.joined_at LIMIT 4").bind(membership.id).all()).results || [];
     const invitations = (await env.DB.prepare("SELECT s.id,s.name,s.leader_id,p.public_id,p.username,p.first_name FROM player_squad_invites i JOIN player_squads s ON s.id=i.squad_id JOIN players p ON p.telegram_id=s.leader_id WHERE i.player_id=? AND i.status='pending' ORDER BY i.created_at DESC LIMIT 20").bind(playerId).all()).results || [];
+    if (!membership) return response({ ok:true,squad:null,invitations });
+    const members = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name,m.role,s.snapshot_json FROM player_squad_members m JOIN players p ON p.telegram_id=m.player_id LEFT JOIN player_saves s ON s.player_id=p.telegram_id WHERE m.squad_id=? ORDER BY CASE WHEN m.role='leader' THEN 0 ELSE 1 END,m.joined_at LIMIT 4").bind(membership.id).all()).results || [];
     const roster = members.map(row => { let snap={}; try { snap=JSON.parse(row.snapshot_json||"{}"); } catch {} return { publicId:row.public_id,username:row.username||null,firstName:row.first_name||"Выживший",role:row.role,level:Math.max(1,Number(snap.level)||1),playerClass:typeof snap.playerClass==="string"?snap.playerClass:"scout" }; });
     return response({ ok:true,squad:{id:membership.id,name:membership.name,leader:membership.leader_id===playerId,members:roster},invitations });
   }
