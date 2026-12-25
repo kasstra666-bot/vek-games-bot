@@ -46,3 +46,14 @@ BEGIN
   FROM player_squad_members
   WHERE squad_id=NEW.squad_id;
 END;
+
+CREATE TABLE IF NOT EXISTS squad_expedition_actions (
+  action_id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL REFERENCES squad_expeditions(id) ON DELETE CASCADE,
+  player_id TEXT NOT NULL REFERENCES players(telegram_id) ON DELETE CASCADE,
+  action_seq INTEGER NOT NULL,
+  result_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_squad_expedition_actions_run_seq
+  ON squad_expedition_actions(run_id,action_seq);
