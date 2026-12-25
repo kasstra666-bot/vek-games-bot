@@ -796,17 +796,25 @@ async function handle(request, env) {
     }
     const now=Math.floor(Date.now()/1000),nextSeq=seq+1,status=finished?"completed":"active",winner=finished?playerId:null;
     const publicResult={ok:true,duelId,status,action,notice,effect,actionSeq:nextSeq,yourTurn:!finished&&combat.turn===playerId,winner:winner?"you":null,combat:{round:combat.round,turn:combat.turn,players:Object.fromEntries(Object.entries(combat.players).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}};
-    const statements=[];
+    const statements=[],finalSaveRevisions=[];
     if(finished){
       for(const id of [duel.challenger_id,duel.challenged_id]){
         const saved=await env.DB.prepare("SELECT snapshot_json,revision FROM player_saves WHERE player_id=?").bind(id).first();
         if(!saved)return response({error:"player_save_unavailable"},409);
         let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+        const revision=Number(saved.revision);
         snapshot.health=Math.max(1,Math.min(combat.players[id].maxHealth,Number(combat.players[id].health)||1));
-        statements.push(env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=?").bind(JSON.stringify(snapshot),now,id,Number(saved.revision)));
+        statements.push(env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=?").bind(JSON.stringify(snapshot),now,id,revision));
+        finalSaveRevisions.push({id,revision:revision+1});
       }
     }
-    statements.push(env.DB.prepare("UPDATE pvp_duels SET combat_json=?,action_seq=action_seq+1,status=?,winner_id=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND combat_json=?").bind(JSON.stringify(combat),status,winner,now,finished?now:null,duelId,seq,duel.combat_json));
+    let duelUpdate="UPDATE pvp_duels SET combat_json=?,action_seq=action_seq+1,status=?,winner_id=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND combat_json=?";
+    const duelBindings=[JSON.stringify(combat),status,winner,now,finished?now:null,duelId,seq,duel.combat_json];
+    if(finished){
+      duelUpdate+=" AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)";
+      duelBindings.push(finalSaveRevisions[0].id,finalSaveRevisions[0].revision,finalSaveRevisions[1].id,finalSaveRevisions[1].revision);
+    }
+    statements.push(env.DB.prepare(duelUpdate).bind(...duelBindings));
     statements.push(env.DB.prepare("INSERT INTO pvp_duel_actions (action_id,duel_id,player_id,action_seq,result_json,created_at) VALUES (?,?,?,?,?,?)").bind(actionId,duelId,playerId,nextSeq,JSON.stringify(publicResult),now));
     const writes=await env.DB.batch(statements);
     const offset=finished?2:0;
