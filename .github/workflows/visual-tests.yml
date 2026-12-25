@@ -31,6 +31,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Check online API syntax
+        run: npm run check:online
+
       - name: Install test dependencies
         run: npm install --no-package-lock
 
