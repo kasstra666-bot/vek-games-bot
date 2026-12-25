@@ -1452,7 +1452,7 @@ function applyOnlineSnapshot(snapshot){
  state.shelterStaff={...defaults.shelterStaff,...(snapshot.shelterStaff||{})};
  state.shelterStaffProgress=Object.fromEntries(staff.map(id=>[id,{...defaults.shelterStaffProgress[id],...(snapshot.shelterStaffProgress?.[id]||{})}]));
  state.shelterStaffStories=Object.fromEntries(staff.map(id=>[id,{...defaults.shelterStaffStories[id],...(snapshot.shelterStaffStories?.[id]||{})}]));
- state.shelterStaffBonds=state.shelterStaffBonds&&typeof state.shelterStaffBonds==='object'?state.shelterStaffBonds:{};
+ state.shelterStaffBonds=Object.fromEntries(['engineer-medic','engineer-quartermaster','engineer-scout','medic-quartermaster','medic-scout','quartermaster-scout'].map(key=>[key,{bond:0,resolved:false,choice:null,...(snapshot.shelterStaffBonds?.[key]||{})}]));
  state.inventory={...defaults.inventory,...(snapshot.inventory||{})};
  state.equipment={...defaults.equipment,...(snapshot.equipment||{})};
  state.skills={...defaults.skills,...(snapshot.skills||{})};
