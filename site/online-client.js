@@ -45,7 +45,22 @@
     if (token) headers.authorization = 'Bearer ' + token;
     const result = await fetch(apiBase + path, { method: payload ? 'POST' : 'GET', headers, body: payload ? JSON.stringify(payload) : undefined, cache: 'no-store' });
     const data = await result.json().catch(() => ({}));
-    if (!result.ok) throw new Error(data.error || 'network_error');
+    if (!result.ok) {
+      const error = new Error(data.error || 'network_error');
+      error.status = result.status;
+      if (result.status === 409 && token && path !== '/api/player/save' &&
+          (path.startsWith('/api/player/') || path === '/api/story/action' || path === '/api/expeditions/event/resolve')) {
+        try {
+          const fresh = await request('/api/player/save', token);
+          api.snapshot = fresh.snapshot;
+          api.cloudSave = { schemaVersion: fresh.schemaVersion, revision: fresh.revision, updatedAt: fresh.updatedAt };
+          window.dispatchEvent(new CustomEvent('vek-online-conflict', { detail: {
+            snapshot: fresh.snapshot, cloudSave: api.cloudSave, path, reason: data.error || 'revision_conflict'
+          }}));
+        } catch {}
+      }
+      throw error;
+    }
     return data;
   }
   function profile(value) {
