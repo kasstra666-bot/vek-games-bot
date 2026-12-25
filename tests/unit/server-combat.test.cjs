@@ -44,7 +44,7 @@ async function action(fixture, body) {
     method:'POST',
     headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
     body:JSON.stringify(body)
-  }),{DB:fixture.DB});
+  }),{DB:fixture.DB,DEBUG_ERRORS:'true'});
 }
 
 test('server combat accepts a legal action and persists combat and player state',async()=>{
