@@ -1588,3 +1588,8 @@ test('shared squad event resolves once and splits experience and credits across 
   assert.ok(batch.statements.some(statement=>statement.sql.includes('INSERT INTO world_region_history')));
   assert.ok(batch.statements.at(-1).sql.includes('INSERT INTO squad_expedition_actions'));
 });
+
+test('artifact equip endpoint is registered only once', async () => {
+  const source = await import('node:fs/promises').then(fs => fs.readFile(new URL('../../workers/api/index.js', import.meta.url), 'utf8'));
+  assert.equal((source.match(/url\\.pathname\\s*===?\\s*[\"']\\/api\\/player\\/artifact\\/equip[\"']/g) || []).length, 1);
+});
