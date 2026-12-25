@@ -1319,7 +1319,8 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 <script>
 const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();const u=tg.initDataUnsafe?.user;if(u?.first_name)document.getElementById('playerName').textContent=u.first_name}
 const defaults={shelter:{medbay:0,generator:0,radio:0,workshop:0},shelterStaff:{engineer:false,medic:false,quartermaster:false,scout:false},shelterStaffProgress:{engineer:{progress:0,rank:0},medic:{progress:0,rank:0},quartermaster:{progress:0,rank:0},scout:{progress:0,rank:0}},shelterStaffStories:{engineer:{stage:0,completed:false,choice:null},medic:{stage:0,completed:false,choice:null},quartermaster:{stage:0,completed:false,choice:null},scout:{stage:0,completed:false,choice:null}},credits:100,xp:0,level:1,health:100,bossesDefeated:0,playerClass:'scout',classChangedAt:null,classSelectionConfirmed:false,skillPoints:0,skills:{},inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{head:null,body:null,legs:null,feet:null,hands:null,back:null},runs:0,log:[],artifacts:[],equippedArtifact:null,claimedHomeObjectives:[],claimedMiniTasks:[],miniTaskBaselines:{},tutorialCompleted:false,tutorialStep:0};
-let state;try{const testSnapshot=window.__VEK_TEST_MODE__===true?JSON.parse(localStorage.getItem('vek-demo-save')||'null'):null;state={...defaults,...(testSnapshot||{})};if(testSnapshot&&testSnapshot.playerClass&&!Object.prototype.hasOwnProperty.call(testSnapshot,'classSelectionConfirmed'))state.classSelectionConfirmed=true;state.inventory={...defaults.inventory,...state.inventory};state.equipment={...defaults.equipment,...state.equipment};state.skills={...defaults.skills,...state.skills};state.artifacts=Array.isArray(state.artifacts)?state.artifacts:[];state.equippedArtifact=state.equippedArtifact??null;state.skillPoints=Number(state.skillPoints)||0;state.bossesDefeated=Math.max(0,Number(state.bossesDefeated)||0);if((state.artifactBalanceVersion||0)<2){state.artifacts.forEach(a=>{if(a.bonus)Object.keys(a.bonus).forEach(k=>a.bonus[k]=Math.max(1,Math.ceil(a.bonus[k]*1.15)));if(a.passiveValue)a.passiveValue+=1;if(a.ability)a.ability=a.ability.replace('220%','230%').replace('280%','290%').replace('15% здоровья','17% здоровья').replace('+5%','+6%').replace('+9%','+10%').replace('+14%','+15%')});state.artifactBalanceVersion=2}}catch(e){state={...defaults}}
+const VEK_TEST_MODE=VEK_TEST_MODE&&(location.hostname==='127.0.0.1'||location.hostname==='localhost');
+let state;try{const testSnapshot=VEK_TEST_MODE?JSON.parse(localStorage.getItem('vek-demo-save')||'null'):null;state={...defaults,...(testSnapshot||{})};if(testSnapshot&&testSnapshot.playerClass&&!Object.prototype.hasOwnProperty.call(testSnapshot,'classSelectionConfirmed'))state.classSelectionConfirmed=true;state.inventory={...defaults.inventory,...state.inventory};state.equipment={...defaults.equipment,...state.equipment};state.skills={...defaults.skills,...state.skills};state.artifacts=Array.isArray(state.artifacts)?state.artifacts:[];state.equippedArtifact=state.equippedArtifact??null;state.skillPoints=Number(state.skillPoints)||0;state.bossesDefeated=Math.max(0,Number(state.bossesDefeated)||0);if((state.artifactBalanceVersion||0)<2){state.artifacts.forEach(a=>{if(a.bonus)Object.keys(a.bonus).forEach(k=>a.bonus[k]=Math.max(1,Math.ceil(a.bonus[k]*1.15)));if(a.passiveValue)a.passiveValue+=1;if(a.ability)a.ability=a.ability.replace('220%','230%').replace('280%','290%').replace('15% здоровья','17% здоровья').replace('+5%','+6%').replace('+9%','+10%').replace('+14%','+15%')});state.artifactBalanceVersion=2}}catch(e){state={...defaults}}
 state.shelter=state.shelter&&typeof state.shelter==='object'&&!Array.isArray(state.shelter)?state.shelter:{};
 state.shelter={medbay:Math.max(0,Math.min(3,Math.floor(Number(state.shelter.medbay)||0))),generator:Math.max(0,Math.min(3,Math.floor(Number(state.shelter.generator)||0))),radio:Math.max(0,Math.min(3,Math.floor(Number(state.shelter.radio)||0))),workshop:Math.max(0,Math.min(3,Math.floor(Number(state.shelter.workshop)||0)))};
 state.shelterStaff=state.shelterStaff&&typeof state.shelterStaff==='object'&&!Array.isArray(state.shelterStaff)?state.shelterStaff:{};state.shelterStaff={engineer:!!state.shelterStaff.engineer,medic:!!state.shelterStaff.medic,quartermaster:!!state.shelterStaff.quartermaster,scout:!!state.shelterStaff.scout};
@@ -1347,7 +1348,7 @@ function rollArtifact(region){const b=bossCatalog[region],n=Math.random(),tier=n
 
 async function equipArtifact(uid){
  if(!state.artifacts.some(a=>a.uid===uid))return;
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;
   try{const result=await online.request('/api/player/artifact/equip',{uid,expectedRevision:online.cloudSave.revision});online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);refresh();renderRegionMissions();}
   catch(error){alert('Сервер не подтвердил экипировку артефакта: '+error.message)}
@@ -1356,7 +1357,7 @@ async function equipArtifact(uid){
  state.equippedArtifact=uid;state.health=Math.min(state.health,maxHealth());refresh();renderRegionMissions();
 }
 async function unequipArtifact(){
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;
   try{const result=await online.request('/api/player/artifact/equip',{uid:null,expectedRevision:online.cloudSave.revision});online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);refresh();renderRegionMissions();}
   catch(error){alert('Сервер не подтвердил снятие артефакта: '+error.message)}
@@ -1438,7 +1439,7 @@ function classCooldownLeft(){return state.classChangedAt?Math.max(0,86400000-(Da
 function classCooldownLabel(){const left=classCooldownLeft();if(!left)return state.classChangedAt?'Смена класса снова доступна.':'Первую смену класса можно сделать в любое время.';const h=Math.floor(left/3600000),m=Math.floor((left%3600000)/60000);const ready=new Date(state.classChangedAt+86400000).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});return 'Следующая смена через '+h+' ч '+m+' мин ( '+ready+' ).'}
 async function setClass(id){
  if(!classes[id])return;
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;
   if(!online?.ready||typeof online.request!=='function'){alert('Серверный персонаж ещё не загружен. Выбор класса временно недоступен.');return}
   try{
@@ -1496,7 +1497,7 @@ const skillBranches=[{id:'assault',name:'АТАКА',icon:'⚔️',desc:'Уро�
 function renderSkillTree(){const points=document.getElementById('skillPoints'),tree=document.getElementById('skillTree');if(!points||!tree)return;const opened=new Set(Array.from(tree.querySelectorAll('details.talent-branch[open]')).map(node=>node.dataset.branch));points.textContent=state.skillPoints||0;tree.innerHTML='<div class="talent-tree-map">'+skillBranches.map(branch=>{const defs=skillDefs.filter(x=>x.branch===branch.id),isOpen=opened.has(branch.id);return '<details class="talent-branch" data-branch="'+branch.id+'"'+(isOpen?' open':'')+'><summary class="talent-branch-head"><span>'+branch.icon+'</span><div><b>'+branch.name+'</b><small>'+branch.desc+' · '+defs.reduce((n,x)=>n+(state.skills[x.id]||0),0)+' / '+(defs.length*5)+' ур.</small></div><span class="branch-chevron">⌄</span></summary><div class="talent-path"><div class="talent-start">✦ НАЧАЛО ВЕТКИ</div>'+defs.map((sk,index)=>{const lv=state.skills[sk.id]||0,cost=skillCosts[sk.rarity],max=lv>=5,unlocked=sk.requires.every(req=>(state.skills[req]||0)>0),can=(state.skillPoints||0)>=cost&&!max&&unlocked,needs=sk.requires.length?'Нужно: '+sk.requires.map(req=>skillDefs.find(x=>x.id===req)?.name||req).join(' + '):'Стартовый талант';return (index?'<div class="talent-connector"><i></i></div>':'')+'<div class="talent-node '+(unlocked?'unlocked':'locked')+'"><div class="skill-card"><span class="skill-icon">'+sk.icon+'</span><div class="skill-info"><b>'+sk.name+'</b><span class="skill-rarity r-'+sk.rarity+'">'+skillRarityNames[sk.rarity]+'</span><small>'+sk.desc+'</small><small>Ур. '+lv+'/5 · '+cost+' очк.</small><small class="talent-requirement">'+(unlocked?'Доступен':needs)+'</small></div><button '+(can?'':'disabled')+' onclick="upgradeSkill(&quot;'+sk.id+'&quot;)">'+(max?'МАКС.':unlocked?'УЛУЧШИТЬ':'ЗАКРЫТО')+'</button></div></div>'}).join('')+'</div></details>'}).join('')+'</div>'}
 async function upgradeSkill(id){
  const sk=skillDefs.find(x=>x.id===id);if(!sk)return;
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;
   if(!online?.ready||typeof online.request!=='function'){alert('Серверный персонаж ещё не загружен. Прокачка временно недоступна.');return}
   try{
@@ -1565,7 +1566,7 @@ window.addEventListener('vek-online-conflict',event=>{
  const notice=document.getElementById('onlineStatus');
  if(notice){notice.textContent='СЕТЬ: ДАННЫЕ ОБНОВЛЕНЫ ПОСЛЕ КОНФЛИКТА';notice.dataset.mode='online';}
 });
-function save(){if(window.__VEK_TEST_MODE__!==true)return;try{const snapshot={...state,chosenRegion:chosen||null,activeRun:activeRun||null,selectedTaskIndex:selectedTaskIndex??null};localStorage.setItem('vek-demo-save',JSON.stringify(snapshot))}catch(e){}}
+function save(){if(!VEK_TEST_MODE)return;try{const snapshot={...state,chosenRegion:chosen||null,activeRun:activeRun||null,selectedTaskIndex:selectedTaskIndex??null};localStorage.setItem('vek-demo-save',JSON.stringify(snapshot))}catch(e){}}
 let currentPage='home';const pageScroll={home:0,shelter:0,worldmap:0,adventure:0,inventory:0,shop:0,craft:0,profile:0,story:0,guide:0};function show(id){if(!document.getElementById(id))return;pageScroll[currentPage]=window.scrollY;currentPage=id;document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav button').forEach(b=>{const active=b.dataset.page===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const extra=['shop','craft','profile','story','guide'].includes(id),moreTrigger=document.querySelector('.more-nav-trigger');if(moreTrigger)moreTrigger.classList.toggle('active',extra);document.querySelectorAll('#moreNav button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===id));toggleMoreNav(false);if(id==='worldmap')renderSharedWorldState();if(id==='profile')loadSocialOverview();const target=Math.max(0,pageScroll[id]||0);requestAnimationFrame(()=>window.scrollTo({top:target,left:0,behavior:'instant'}))}
 
 const storyChapters=[
@@ -1578,7 +1579,7 @@ function storyEscape(v){return String(v??"").replaceAll("&","&amp;").replaceAll(
 function renderStory(){const el=document.getElementById("storyContent");if(!el)return;const st=state.story,done=st.completed||st.chapter>=5,ch=done?4:Math.max(1,Math.min(4,st.chapter)),c=storyChapters[ch-1],step=st.step||0,m=step>=1&&step<=3?c.missions[step-1]:null;const rows=storyChapters.map((x,i)=>{const fin=done||i+1<st.chapter,cur=!done&&i+1===st.chapter;return '<div class="story-chapter-row '+(fin?"finished":cur?"current":"locked")+'"><span>'+(fin?"✓":cur?"◉":"▣")+'</span><div><b>'+x.name+'</b><small>'+x.subtitle+'</small></div><em>'+(fin?"ЗАВЕРШЕНА":cur?"АКТИВНА":"ЗАКРЫТА")+'</em></div>'}).join("");let action=done?'<div class="story-unlock">КАМПАНИЯ ЗАВЕРШЕНА</div>':step===0?'<button class="action story-action" onclick="acceptStoryBriefing()">Принять приказ · Начать главу</button>':m?'<button class="action story-action" onclick="show(&quot;worldmap&quot;)">Открыть карту · '+c.name.split(" · ")[0]+'</button>':'<div class="story-choice"><b>'+c.decision+'</b>'+c.choices.map(x=>'<button class="event-choice" onclick="chooseStoryEnding(&quot;'+x[0]+'&quot;)"><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join("")+'</div>';let text=done?"Ты прошёл путь от первого сигнала до ядра VEK. Четыре района стали частью новой истории города.":step===0?c.intro:m?m[1]:c.decision;if(step===0&&ch===2)text+=(st.decisionIds[1]==="shared"?" Командир уже получил запись и требует докладывать ему о каждой находке.":" Лея сохранила копию сигнала и теперь доверяет тебе больше, чем официальному командованию.");if(step===0&&ch===3)text+=(st.decisionIds[2]==="help"?" Жители, прочитавшие список эвакуированных, ждут от тебя новых ответов.":" Шрам выполнил сделку и передал координаты скрытого входа в парк.");if(step===0&&ch===4)text+=(st.decisionIds[3]==="preserve"?" Биокупол продолжает снабжать убежище водой — его судьба теперь зависит от твоего решения.":" Изоляция парка остановила распространение спор, но запасы воды в убежище быстро сокращаются.");const pct=done?100:Math.round(((ch-1)*4+step)/16*100);const clues=st.clues.map((x,i)=>'<div class="story-clue"><b>УЛИКА '+String(i+1).padStart(2,"0")+'</b><span>'+storyEscape(x)+'</span></div>').join("");const decisions=Object.entries(st.decisions||{}).map(([k,v])=>'<div class="story-clue"><b>ГЛАВА '+k+' · РЕШЕНИЕ</b><span>'+storyEscape(v)+'</span></div>').join("");const endings={shutdown:["Город без голоса","VEK замолкает. Убежище №07 становится центром восстановления. Свобода не обещает лёгкой жизни, но решения принадлежат выжившим."],rewrite:["Новый договор","Ядро перезапускается: ни одно решение о людях не исполняется без их согласия. Лея становится связующим звеном между городом и системой."],merge:["Хрупкий союз","VEK восстанавливает энергосеть и защищает районы. Оперативник становится посредником между системой и убежищем."]};const effects=[st.decisionIds[1]==='shared'?'Командир получил доказательства и стал хранителем городского архива.':'Лея сохранила независимый архив и продолжает передавать людям правду.',st.decisionIds[2]==='help'?'Опубликованный список помог выжившим найти близких и восстановить доверие.':'Сделка со Шрамом сохранила торговые маршруты и снабжение убежища.',st.decisionIds[3]==='preserve'?'Биокупол стал источником чистой воды для восстановления районов.':'Изолированный биокупол больше не распространяет мутации, хотя вода стала редкостью.'].filter(Boolean).join(' ');const ep=done?'<article class="story-mission-card"><small>ЭПИЛОГ</small><h3>'+endings[st.finalEnding]?.[0]+'</h3><p>'+endings[st.finalEnding]?.[1]+' '+effects+'</p></article>':"";el.innerHTML='<div class="story-progress"><div><span>КАМПАНИЯ · '+(done?"100%":"ГЛАВА "+ch+" / 4")+'</span><b>'+pct+'%</b></div><div class="story-progress-track"><i style="width:'+pct+'%"></i></div></div><div class="story-chapter-list">'+rows+'</div><article class="story-mission-card"><small>'+(done?"ЗАВЕРШЕНИЕ КАМПАНИИ":"АКТИВНАЯ ОПЕРАЦИЯ · "+c.subtitle)+'</small><h3>'+(done?"Последний выбор сделан":step===0?c.name:m?m[0]:c.decision)+'</h3><p>'+storyEscape(text)+'</p>'+(!done?'<div class="story-objective"><b>ТЕКУЩАЯ ЦЕЛЬ</b><span>'+storyEscape(step===0?"Подготовиться к выходу и принять приказ.":m?m[2]:"Выбери, как поступить.")+'</span></div>':"")+action+'</article>'+ep+(clues?'<div class="story-clues"><b>АРХИВ УЛИК</b>'+clues+'</div>':"")+(decisions?'<div class="story-clues"><b>ПРИНЯТЫЕ РЕШЕНИЯ</b>'+decisions+'</div>':"")+'<div class="story-unlock">ПРОГРЕСС СОХРАНЯЕТСЯ В ПРОФИЛЕ ОПЕРАТИВНИКА</div>'}
 async function acceptStoryBriefing(){
  if(state.story.completed||state.story.chapter>=5||state.story.step!==0)return;
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;if(!online?.ready)return;
   try{const result=await online.storyAction('briefing');applyOnlineSnapshot(result.snapshot);online.acceptLocalState(state);refresh();}
   catch(error){const el=document.getElementById('storyContent');if(el){const note=document.createElement('p');note.className='notice';note.textContent='Сервер не подтвердил начало главы ('+(error.message||'ошибка сети')+').';el.prepend(note)}}
@@ -1589,7 +1590,7 @@ async function acceptStoryBriefing(){
 function advanceStory(regionId,taskIndex){const st=state.story;if(!st||st.completed||st.chapter<1||st.chapter>4||st.step<1||st.step>3)return;const c=storyChapters[st.chapter-1];if(regionId!==c.region||taskIndex!==(c.taskIndices?c.taskIndices[st.step-1]:st.step-1))return;const clue=c.missions[st.step-1][3];st.clues.push(clue);st.step++;state.log.unshift("Сюжетная улика: "+clue);state.log=state.log.slice(0,6);if(st.step===4&&!st.rewardsClaimed.includes(st.chapter)){const coins=80+(st.chapter-1)*45,xp=60+(st.chapter-1)*35;st.rewardsClaimed.push(st.chapter);if(st.chapter===1)st.rewardClaimed=true;state.credits+=coins;addExperience(xp);state.log.unshift("Награда главы "+st.chapter+": +"+coins+" ₡ и +"+xp+" XP.");state.log=state.log.slice(0,6)}}
 async function chooseStoryEnding(choice){
  const st=state.story;if(!st||st.completed||st.step!==4||st.chapter<1||st.chapter>4)return;
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;if(!online?.ready)return;
   try{const result=await online.storyAction('choice',choice);applyOnlineSnapshot(result.snapshot);online.acceptLocalState(state);refresh();show('story');}
   catch(error){const el=document.getElementById('storyContent');if(el){const note=document.createElement('p');note.className='notice';note.textContent='Сервер не подтвердил сюжетное решение ('+(error.message||'ошибка сети')+'). Выбор не применён.';el.prepend(note)}}
@@ -1614,7 +1615,7 @@ function getHomeMiniTasks(){return homeMiniTaskGroups.flatMap((g,gi)=>g.threshol
 function getNextHomeMiniTask(){const tasks=getHomeMiniTasks(),next=tasks.find(t=>!state.claimedMiniTasks.includes(t.id));if(!next)return null;if(!Object.prototype.hasOwnProperty.call(state.miniTaskBaselines,next.id)){state.miniTaskBaselines[next.id]=next.number===1?0:next.metricValue;save();return getHomeMiniTasks().find(t=>t.id===next.id)||null}return next}
 async function claimMiniTask(id){
  const t=getNextHomeMiniTask();if(!t||t.id!==id||t.progress<t.target||state.claimedMiniTasks.includes(id))return;
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;
   if(!online?.ready||!online.connected||!online.cloudSave){alert('Облачный персонаж ещё загружается. Повтори попытку чуть позже.');return}
   try{
@@ -1668,7 +1669,7 @@ scout:{title:"Линия возвращения",acts:[["Неполная кар
 function shelterStoryRewardText(id,choice){const labels={engineer:{salvage:"+5 п.п. к шансу дополнительного лома",precision:"5% шанс найти микросхему на Старой фабрике"},medic:{triage:"+10% эффективность лечения",fieldkits:"10% шанс сохранить лечебный предмет"},quartermaster:{broker:"+5% кредитов за события",reserve:"+5% опыта за события"},scout:{cache:"+5 п.п. к шансу дополнительной добычи",cartography:"+5 п.п. к шансу экипировки"}};return labels[id]?.[choice]||"Уникальный бонус специалиста";}
 async function advanceShelterStory(id,choice){
  const def=shelterStaffStoryDefs[id],q=state.shelterStaffStories?.[id];if(!state.shelterStaff?.[id]||!def||!q||q.completed)return false;const stage=q.stage||0;if(shelterStaffRank(id)<stage)return false;
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;
   try{const result=await online.request('/api/player/staff/story',{staffId:id,choice:choice??null,expectedRevision:online.cloudSave.revision});online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);refresh();return true;}
   catch(error){const out=document.getElementById('shelterResult');if(out)out.textContent='Сервер не подтвердил действие по личному делу: '+error.message;return false;}
@@ -1702,7 +1703,7 @@ function openShelterRelation(key){
 async function resolveShelterRelation(key,choice){
  const d=shelterRelationDefs.find(x=>x.key===key),b=state.shelterStaffBonds?.[key],option=d?.choices.find(x=>x[0]===choice);
  if(!d||!b||b.resolved||!option||!d.ids.every(id=>state.shelterStaff?.[id]))return;
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE,out=document.getElementById('shelterResult');
   try{const result=await online.request('/api/player/staff/relation',{key,choice,expectedRevision:online.cloudSave.revision});online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);if(out)out.textContent='Решение принято. Отношения в паре укрепились; награда получена.';refresh();renderShelterStaffRelations();}
   catch(error){if(out)out.textContent='Сервер не подтвердил решение: '+error.message;}
@@ -1724,7 +1725,7 @@ function renderShelterStaff(){
 async function hireShelterStaff(id){
  const p=shelterPersonnel.find(x=>x.id===id);if(!p||state.shelterStaff[id])return;
  if(!Object.entries(p.cost).every(([k,v])=>k==="credits"?state.credits>=v:(state.inventory[k]||0)>=v)){const out=document.getElementById("shelterResult");if(out)out.textContent="Недостаточно ресурсов для контракта. Сотрудник останется в резерве.";return}
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE,out=document.getElementById("shelterResult");
   try{const result=await online.request('/api/player/staff/hire',{staffId:id,expectedRevision:online.cloudSave.revision});online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);if(out)out.textContent=p.name+" подписал контракт. Его бонус уже действует.";refresh();}
   catch(error){if(out)out.textContent='Сервер не подтвердил контракт: '+error.message;}
@@ -1743,7 +1744,7 @@ function renderShelter(){
 }
 async function upgradeShelter(id){
  const f=shelterFacilities.find(x=>x.id===id);if(!f)return;const lv=state.shelter[id]||0,cost=f.cost[lv],out=document.getElementById('shelterResult');if(!cost)return;
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;
   if(!online?.ready||typeof online.request!=='function'){if(out)out.textContent='Серверный персонаж ещё не загружен. Модернизация временно недоступна.';return}
   try{
@@ -2374,7 +2375,7 @@ function chooseRegion(id,source){
  renderRegionMissions();
 }
 async function startMission(index){
- if(window.__VEK_TEST_MODE__===true)return startMissionLocal(index);
+ if(VEK_TEST_MODE)return startMissionLocal(index);
  const online=window.VEK_ONLINE,area=document.getElementById('missionArea'),regionId=chosen,r=regions[regionId];
  if(!online?.ready||!online.connected||!online.combatReady){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Облачный профиль ещё синхронизируется или серверный бой недоступен. Экспедиция не запущена.';area.appendChild(note)}return}
  if(!online.matchesBaseline(state)){online.disableCombat();online.setStatus('СЕТЬ: ТРЕБУЕТСЯ СИНХРОНИЗАЦИЯ','warning');if(area){const note=document.createElement('p');note.className='notice';note.textContent='Профиль изменился после последней облачной операции. Обнови игру перед следующей серверной экспедицией.';area.appendChild(note)}return}
@@ -2421,7 +2422,7 @@ function applyShelterScoutRoutes(){const rank=shelterStaffRank("scout");Object.e
 
 async function resolveEvent(choice){
  if(!chosen||!activeRun)return;
- if(window.__VEK_TEST_MODE__!==true&&activeRun.serverAuthoritative&&activeRun.serverEvent){
+ if(!VEK_TEST_MODE&&activeRun.serverAuthoritative&&activeRun.serverEvent){
   const online=window.VEK_ONLINE;if(!online?.ready||!online.cloudSave)return;
   activeRun.serverEventActionId=activeRun.serverEventActionId||crypto.randomUUID();
   try{
@@ -2474,7 +2475,7 @@ async function useItem(id){
  const effects={medkit:{heal:35,label:'Аптечка'},bandage:{heal:20,label:'Полевой бинт'},herb:{heal:12,label:'Лечебные травы'},water:{heal:8,label:'Вода'}};
  const effect=effects[id];if(!effect)return;
  if(state.health>=maxHealth()){const el=document.getElementById('inventoryList');if(el)el.insertAdjacentHTML('afterbegin','<p class="notice">Здоровье уже полностью восстановлено.</p>');return}
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;
   if(!online?.ready||typeof online.request!=='function'){alert('Серверный персонаж ещё не загружен. Лечение временно недоступно.');return}
   try{
@@ -2574,7 +2575,7 @@ async function cancelPlayerMarketListing(listingId){
 function renderResourceSales(){const el=document.getElementById('resourceSales');if(!el)return;const ids=Object.keys(resourceSellPrices);el.innerHTML=ids.filter(id=>(state.inventory[id]||0)>0).map(id=>{const it=itemInfo[id]||{name:id,icon:'📦'},qty=state.inventory[id]||0,price=resourceSellPrices[id];return '<div class="item"><span class="item-art">'+itemArt(it,id)+'</span><div class="item-info"><b>'+it.name+'</b><small>В наличии: '+qty+' · Цена: '+price+' ₡ за штуку</small></div><button class="equip-btn" onclick="sellResource(\''+id+'\')">Продать 1</button></div>'}).join('')||'<p class="notice">У тебя пока нет ресурсов для продажи.</p>'}
 async function sellResource(id){
  const price=resourceSellPrices[id],qty=state.inventory[id]||0;if(!price||qty<1)return;const el=document.getElementById('sellResult');
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;if(!online?.ready||typeof online.request!=='function'){if(el)el.textContent='Серверный персонаж ещё не загружен. Продажа временно недоступна.';return}
   try{const response=await online.request('/api/player/shop/sell',{itemId:id,expectedRevision:online.cloudSave.revision});online.snapshot=response.snapshot;online.cloudSave=response.cloudSave;applyOnlineSnapshot(response.snapshot);if(el)el.textContent='Продано: '+(itemInfo[id]?.name||id)+' · +'+response.price+' кредитов.';refresh();showShopTab('sell')}
   catch(error){if(el)el.textContent=error.message==='sale_item_not_owned'?'Предмет отсутствует в облачном инвентаре.':'Сервер отклонил продажу: '+error.message}
@@ -2585,7 +2586,7 @@ async function sellResource(id){
 async function buy(id){
  ensureShopPeriod();const product=currentShopProducts().find(p=>p.id===id),result=document.getElementById('shopResult');
  if(!product){if(result)result.textContent='Этот товар уже исчез из текущей поставки.';renderShop();return}
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;if(!online?.ready||typeof online.request!=='function'){if(result)result.textContent='Серверный персонаж ещё не загружен. Покупка временно недоступна.';return}
   try{const response=await online.request('/api/player/shop/buy',{itemId:id,expectedRevision:online.cloudSave.revision});online.snapshot=response.snapshot;online.cloudSave=response.cloudSave;applyOnlineSnapshot(response.snapshot);if(result)result.textContent='Покупка получена: '+itemInfo[id].name+'. Осталось купить в этом часу: '+(SHOP_HOURLY_LIMIT-(state.shopPurchases[id]||0))+'.';refresh()}
   catch(error){if(result)result.textContent=error.message==='shop_hourly_limit'?'Лимит покупки этого товара на текущий час исчерпан.':error.message==='insufficient_credits'?'Недостаточно кредитов.':'Сервер отклонил покупку: '+error.message;renderShop()}
@@ -2605,7 +2606,7 @@ function statsMarkup(){const st=baseStats();return '<div class="stat"><small>❤
 function compactStatsMarkup(){const st=baseStats();return '<div class="compact-stat"><span>❤️ '+state.health+'/'+maxHealth()+'</span><span>⚔️ '+st.strength+'</span><span>🛡️ '+st.defense+'</span><span>⚡ '+st.agility+'</span></div>'}
 async function equip(id){
  const it=itemInfo[id];if(!it?.slot||(state.inventory[id]||0)<1)return;
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;if(!online?.ready||typeof online.request!=='function'){alert('Серверный персонаж ещё не загружен. Экипировка временно недоступна.');return}
   try{const result=await online.request('/api/player/gear',{action:'equip',itemId:id,expectedRevision:online.cloudSave.revision});online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);refresh();renderInventory()}
   catch(error){alert('Сервер отклонил экипировку: '+error.message)}return;
@@ -2614,7 +2615,7 @@ async function equip(id){
 }
 async function unequip(slot){
  const id=state.equipment[slot];if(!id)return;
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;if(!online?.ready||typeof online.request!=='function'){alert('Серверный персонаж ещё не загружен. Снятие экипировки временно недоступно.');return}
   try{const result=await online.request('/api/player/gear',{action:'unequip',slot,expectedRevision:online.cloudSave.revision});online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);refresh();renderInventory()}
   catch(error){alert('Сервер отклонил снятие экипировки: '+error.message)}return;
@@ -2749,7 +2750,7 @@ function renderCraft(){
 async function craftItem(id){
  const r=craftRecipes.find(x=>x.id===id);if(!r||r.staffUnlock&&shelterStaffRank(r.staffUnlock.id)<r.staffUnlock.rank)return;
  const result=document.getElementById('craftResult');
- if(window.__VEK_TEST_MODE__!==true){
+ if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;if(!online?.ready||typeof online.request!=='function'){if(result)result.textContent='Серверный персонаж ещё не загружен. Крафт временно недоступен.';return}
   try{const response=await online.request('/api/player/craft',{recipeId:id,expectedRevision:online.cloudSave.revision});online.snapshot=response.snapshot;online.cloudSave=response.cloudSave;applyOnlineSnapshot(response.snapshot);if(result)result.textContent='Изготовлено: '+itemInfo[id].name+'. Предмет добавлен в облачный инвентарь.';refresh();show('craft')}
   catch(error){if(result)result.textContent=error.message==='insufficient_craft_materials'?'Недостаточно материалов для создания предмета.':error.message==='craft_staff_locked'?'Чертёж пока закрыт: требуется инженер нужного ранга.':'Сервер отклонил крафт: '+error.message}
