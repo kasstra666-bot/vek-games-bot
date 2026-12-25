@@ -1930,7 +1930,7 @@ function renderSocialSquad(data){
  }
  if(!squad&&!invites.length){const empty=document.createElement('p');empty.textContent='Создай отряд или дождись приглашения от союзника. До четырёх выживших в одном составе.';root.append(empty);}
 }
-let squadChatSocket=null,squadChatConnecting=false,squadChatLastId=0;
+let squadChatSocket=null,squadChatConnecting=false,squadChatLastId=0,squadChatCurrentId=null;
 function appendSquadChatMessage(message){
  const root=document.getElementById('squadChatMessages');if(!root||!message)return;
  const id=Number(message.id)||0;if(id&&id<=squadChatLastId)return;
@@ -1966,7 +1966,8 @@ async function connectSquadChat(){
 async function loadSquadChat(){
  const panel=document.getElementById('squadChatPanel'),root=document.getElementById('squadChatMessages'),online=window.VEK_ONLINE;
  if(!panel||!root||!online?.ready)return;
- if(!online.squad?.squad){panel.style.display='none';if(squadChatSocket){squadChatSocket.close();squadChatSocket=null;}return;}
+ if(!online.squad?.squad){panel.style.display='none';squadChatLastId=0;squadChatCurrentId=null;if(squadChatSocket){squadChatSocket.close();squadChatSocket=null;}return;}
+ const nextSquadId=String(online.squad.squad.id||'');if(nextSquadId!==squadChatCurrentId){squadChatCurrentId=nextSquadId;squadChatLastId=0;root.replaceChildren();if(squadChatSocket){squadChatSocket.close();squadChatSocket=null;}}
  panel.style.display='block';
  try{
   const data=await online.request('/api/social/squad/chat'+(squadChatLastId>0?'?after='+squadChatLastId:''));
