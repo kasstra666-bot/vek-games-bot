@@ -745,8 +745,8 @@ async function handle(request, env) {
     const active=await env.DB.prepare("SELECT * FROM pvp_matches WHERE (challenger_id=? OR opponent_id=?) AND status='active' ORDER BY updated_at DESC LIMIT 1").bind(playerId,playerId).first();
     const recent=await env.DB.prepare("SELECT * FROM pvp_matches WHERE (challenger_id=? OR opponent_id=?) AND status='completed' ORDER BY finished_at DESC LIMIT 5").bind(playerId,playerId).all();
     const queue=await env.DB.prepare("SELECT rating,joined_at,expires_at FROM pvp_matchmaking_queue WHERE player_id=? AND expires_at>?").bind(playerId,now).first();
-    const queueAhead=queue?await env.DB.prepare("SELECT COUNT(*) AS ahead FROM pvp_matchmaking_queue WHERE expires_at>? AND (rating<? OR (rating=? AND joined_at<?))").bind(now,Number(queue.rating),Number(queue.rating),Number(queue.joined_at)).first():null;
-    return response({ok:true,profile:profile||{rating:1000,wins:0,losses:0,draws:0},queue:queue?{status:"queued",rating:Number(queue.rating),joinedAt:Number(queue.joined_at),expiresAt:Number(queue.expires_at),position:Number(queueAhead?.ahead||0)+1}:null,challenges:(challenges.results||[]).map(row=>({...row,direction:row.challenger_id===playerId?"outgoing":"incoming",challenger_id:undefined,target_id:undefined})),activeMatch:active?pvpPublicMatch(active,playerId):null,recentMatches:(recent.results||[]).map(row=>pvpPublicMatch(row,playerId)).filter(Boolean)});
+    const queueCount=queue?await env.DB.prepare("SELECT COUNT(*) AS total FROM pvp_matchmaking_queue WHERE expires_at>?").bind(now).first():null;
+    return response({ok:true,profile:profile||{rating:1000,wins:0,losses:0,draws:0},queue:queue?{status:"queued",rating:Number(queue.rating),joinedAt:Number(queue.joined_at),expiresAt:Number(queue.expires_at),count:Number(queueCount?.total||0)}:null,challenges:(challenges.results||[]).map(row=>({...row,direction:row.challenger_id===playerId?"outgoing":"incoming",challenger_id:undefined,target_id:undefined})),activeMatch:active?pvpPublicMatch(active,playerId):null,recentMatches:(recent.results||[]).map(row=>pvpPublicMatch(row,playerId)).filter(Boolean)});
   }
 
   if(url.pathname==="/api/pvp/queue/join"&&request.method==="POST"){
@@ -765,8 +765,8 @@ async function handle(request, env) {
     const ratingWindow=Math.min(600,100+Math.floor(waited/15)*50);
     const candidate=await env.DB.prepare("SELECT q.player_id,q.rating,p.first_name,s.snapshot_json FROM pvp_matchmaking_queue q JOIN players p ON p.telegram_id=q.player_id JOIN player_saves s ON s.player_id=q.player_id WHERE q.player_id<>? AND q.expires_at>? AND ABS(q.rating-?)<=? AND NOT EXISTS (SELECT 1 FROM pvp_active_players a WHERE a.player_id=q.player_id) AND NOT EXISTS (SELECT 1 FROM pvp_matches m WHERE m.status='active' AND (m.challenger_id=q.player_id OR m.opponent_id=q.player_id)) ORDER BY ABS(q.rating-?),q.joined_at LIMIT 1").bind(playerId,now,rating,ratingWindow,rating).first();
     if(!candidate){
-      const position=await env.DB.prepare("SELECT COUNT(*) AS ahead FROM pvp_matchmaking_queue WHERE expires_at>? AND (rating<? OR (rating=? AND joined_at<?))").bind(now,rating,rating,Number(own?.joined_at||now)).first();
-      return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,position:Number(position?.ahead||0)+1});
+      const count=await env.DB.prepare("SELECT COUNT(*) AS total FROM pvp_matchmaking_queue WHERE expires_at>?").bind(now).first();
+      return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,count:Number(count?.total||0)});
     }
     let a,b;try{
       const me=await env.DB.prepare("SELECT first_name FROM players WHERE telegram_id=?").bind(playerId).first();
