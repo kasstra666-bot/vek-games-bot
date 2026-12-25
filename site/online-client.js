@@ -43,7 +43,7 @@
       return result;
     },
     disableCombat() { combatReady = false; if (window.VEK_ONLINE) window.VEK_ONLINE.combatReady = false; },
-    matchesBaseline(snapshot) { return !baselineState || JSON.stringify(snapshot || {}) === baselineState; },
+    matchesBaseline(snapshot) { return !baselineState || JSON.stringify(playerState(snapshot)) === baselineState; },
     acceptLocalState(snapshot) { storeBaseline(snapshot); },
     getActiveExpedition: () => api.getActiveExpedition()
   };
