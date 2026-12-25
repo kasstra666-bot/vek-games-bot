@@ -7,7 +7,8 @@
     "test:e2e:headed": "playwright test --headed",
     "check:online": "node --check workers/api/index.js && node --check site/online-client.js",
     "test:online": "node --test tests/unit/online-api.test.cjs",
-    "test:combat": "node --test tests/unit/server-combat.test.cjs"
+    "test:combat": "node --test tests/unit/server-combat.test.cjs",
+    "test:pvp": "node --test tests/unit/pvp-duel.test.cjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0"
