@@ -1894,8 +1894,8 @@ async function loadPvpQueue(){
  if(!status||!online?.ready)return;
  try{
   const data=await online.request('/api/pvp/queue');
-  const queued=data.status==='queued';
-  if(join)join.disabled=queued;
+  const queued=data.status==='queued',engaged=(online.pvpDuels||[]).some(duel=>duel.status==='pending'||duel.status==='active');
+  if(join)join.disabled=queued||engaged;
   if(cancel)cancel.disabled=!queued;
   if(queued)status.textContent='ПОИСК СОПЕРНИКА · ПОЗИЦИЯ '+(data.queue?.position||1)+' · В ОЧЕРЕДИ '+(data.queue?.count||1);
   else if(status.dataset.mode!=='notice')status.textContent='ПОИСК СОПЕРНИКА ПО РЕЙТИНГУ.';
