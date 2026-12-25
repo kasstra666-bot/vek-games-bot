@@ -1833,7 +1833,7 @@ async function combatAction(action){
  refresh();renderRegionMissions();
 }
 
-function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;const bossWon=!!activeRun.combat.boss,serverRun=!!activeRun.serverAuthoritative;activeRun.combat=null;if(serverRun){activeRun=null;selectedTaskIndex=null;refresh();renderRegionMissions();return}if(bossWon){advanceStory(chosen,selectedTaskIndex);activeRun=null;refresh()}renderRegionMissions()}
+function continueAfterCombat(){if(!activeRun?.combat?.defeated)return;const bossWon=!!activeRun.combat.boss,serverRun=!!activeRun.serverAuthoritative,completedRegion=chosen;activeRun.combat=null;if(serverRun){activeRun=null;selectedTaskIndex=null;state.selectedTaskIndex=null;chosen=completedRegion;refresh();show('adventure');renderRegionMissions();return}if(bossWon){advanceStory(chosen,selectedTaskIndex);activeRun=null;refresh()}renderRegionMissions()}
 function continueAfterAvoid(){if(!activeRun?.combat?.avoided)return;activeRun.combat=null;renderRegionMissions()}
 let selectedTaskIndex=Number.isInteger(state.selectedTaskIndex)?state.selectedTaskIndex:null;
 function openRegionFromMap(id){if(!regions[id])return;show('adventure');chooseRegion(id,'map')}
