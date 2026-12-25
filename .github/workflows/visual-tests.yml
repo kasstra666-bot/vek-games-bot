@@ -34,6 +34,9 @@ jobs:
       - name: Check online API syntax
         run: npm run check:online
 
+      - name: Test online API authorization and expedition rules
+        run: npm run test:online
+
       - name: Install test dependencies
         run: npm install --no-package-lock
 
