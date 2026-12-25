@@ -116,11 +116,11 @@ test('clean-start Telegram player gets server combat without importing any local
   }}));
   await page.route('**/api/expeditions/action', async route => {
     actionPayload=route.request().postDataJSON();
-    await route.fulfill({json:{ok:true,action:'attack',actionSeq:1,status:'active',notice:'Ход принят сервером.',
-      combat:{name:'Туннельный мародёр',hp:30,maxHp:40,attack:7,agility:8,skill:'ambush',energy:3,maxEnergy:6,turns:1,enemyStatuses:{},playerStatuses:{}},
-      player:{health:93,maxHealth:100,xp:0,level:1,credits:100,inventory:starter.inventory}}});
+    await route.fulfill({json:{ok:true,action:'attack',actionSeq:1,status:'completed',notice:'Победа: +23 XP, +8 ₡.',reward:{xp:23,coins:8,drop:'scrap',qty:1},
+      combat:{name:'Туннельный мародёр',hp:0,maxHp:40,attack:7,agility:8,skill:'ambush',energy:3,maxEnergy:6,turns:1,defeated:true,reward:{xp:23,coins:8,drop:'scrap',qty:1},enemyStatuses:{},playerStatuses:{}},
+      player:{health:93,maxHealth:100,xp:23,level:1,credits:108,inventory:{...starter.inventory,scrap:5}}}});
   });
-  const updated={...starter,health:93};
+  const updated={...starter,health:93,xp:23,credits:108,inventory:{...starter.inventory,scrap:5}};
   await page.route('**/api/player/save', route => route.fulfill({json:{ok:true,schemaVersion:1,revision:2,updatedAt:2,snapshot:updated}}));
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
@@ -132,8 +132,11 @@ test('clean-start Telegram player gets server combat without importing any local
   await page.locator('#missionArea .mission-option').first().click();
   await page.getByRole('button',{name:/Вступить в бой/}).click();
   await page.getByRole('button',{name:/Обычная атака/}).click();
-  await expect(page.locator('#missionArea')).toContainText('Ход принят сервером.');
+  await expect(page.locator('#missionArea')).toContainText('Противник повержен!');
   expect(actionPayload).toMatchObject({runId:'run-clean-0001',expectedSeq:0,action:'attack'});
+  await page.getByRole('button',{name:/Продолжить исследование/}).click();
+  await expect(page.locator('#missionArea .mission-options')).toBeVisible();
+  await expect(page.locator('#missionArea .event-box')).toHaveCount(0);
   expect(migrationCalls).toBe(0);
   const result=await page.evaluate(()=>({credits:document.querySelector('#credits')?.textContent,health:window.VEK_ONLINE.snapshot.health,revision:window.VEK_ONLINE.cloudSave.revision}));
   expect(result).toEqual({credits:'100',health:93,revision:2});
