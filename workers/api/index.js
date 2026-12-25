@@ -792,9 +792,11 @@ async function handle(request, env) {
     if (occupied) return response({ error:"already_in_squad" },409);
     const size=await env.DB.prepare("SELECT COUNT(*) AS total FROM player_squad_members WHERE squad_id=?").bind(body.squadId).first();
     if (Number(size?.total||0)>=4) return response({ error:"squad_full" },409);
-    const joined=await env.DB.prepare("INSERT INTO player_squad_members (squad_id,player_id,role,joined_at) SELECT ?,?,'member',? WHERE (SELECT COUNT(*) FROM player_squad_members WHERE squad_id=?)<4 AND NOT EXISTS (SELECT 1 FROM player_squad_members WHERE player_id=?)").bind(body.squadId,playerId,now,body.squadId,playerId).run();
-    if (Number(joined.meta?.changes||0)!==1) return response({ error:"squad_join_conflict" },409);
-    await env.DB.prepare("UPDATE player_squad_invites SET status='accepted',updated_at=? WHERE squad_id=? AND player_id=? AND status='pending'").bind(now,body.squadId,playerId).run();
+    const writes=await env.DB.batch([
+      env.DB.prepare("INSERT INTO player_squad_members (squad_id,player_id,role,joined_at) SELECT ?,?,'member',? WHERE EXISTS (SELECT 1 FROM player_squad_invites WHERE squad_id=? AND player_id=? AND status='pending') AND (SELECT COUNT(*) FROM player_squad_members WHERE squad_id=?)<4 AND NOT EXISTS (SELECT 1 FROM player_squad_members WHERE player_id=?)").bind(body.squadId,playerId,now,body.squadId,playerId,body.squadId,playerId),
+      env.DB.prepare("UPDATE player_squad_invites SET status='accepted',updated_at=? WHERE squad_id=? AND player_id=? AND status='pending' AND EXISTS (SELECT 1 FROM player_squad_members WHERE squad_id=? AND player_id=?)").bind(now,body.squadId,playerId,body.squadId,playerId)
+    ]);
+    if (Number(writes?.[0]?.meta?.changes||0)!==1 || Number(writes?.[1]?.meta?.changes||0)!==1) return response({ error:"squad_join_conflict" },409);
     return response({ ok:true,status:"accepted",squad:{id:invite.squad_id,name:invite.name} });
   }
 
