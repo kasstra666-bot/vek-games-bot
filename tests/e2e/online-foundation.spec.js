@@ -144,6 +144,36 @@ test('clean-start Telegram player gets server combat without importing any local
   expect(legacy.credits).toBe(999999);
 });
 
+
+test('Telegram campaign final mission starts a server-authored story boss', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-boss-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'boss-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'boss-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
+    artifacts:[],story:{chapter:1,step:3,clues:['a','b','c'],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
+  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:3,updatedAt:1},snapshot:starter}}));
+  await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
+  let startPayload=null;
+  await page.route('**/api/expeditions/start', async route => {
+    startPayload=route.request().postDataJSON();
+    await route.fulfill({json:{ok:true,runId:'boss-run-ui-0001',regionId:'station',taskIndex:2,event:null,
+      enemy:{name:'Смотритель Нулевой платформы',hp:110,maxHp:110,attack:9,baseAttack:9,agility:5,skill:'boss_signal',rarity:'divine',
+        boss:true,bossRegion:'station',phase:1,statusResistances:{stun:.35,bleed:.15}}}});
+  });
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
+  await page.evaluate(async()=>{chosen='station';await startMission(2)});
+  await expect.poll(()=>startPayload).toEqual({regionId:'station',taskIndex:2});
+  const combat=await page.evaluate(()=>({boss:activeRun?.combat?.boss,name:activeRun?.combat?.name,artIndex:activeRun?.combat?.artIndex}));
+  expect(combat).toEqual({boss:true,name:'Смотритель Нулевой платформы',artIndex:3});
+});
+
 test('Telegram cloud character with zero health cannot start a local expedition', async ({ page }) => {
   await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
     contentType:'application/javascript',
