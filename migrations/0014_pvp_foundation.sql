@@ -53,3 +53,12 @@ CREATE TABLE IF NOT EXISTS pvp_ratings (
   draws INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL
 );
+
+-- A single lock row prevents one player joining two simultaneous matches,
+-- even when two challenge acceptances race.
+CREATE TABLE IF NOT EXISTS pvp_active_players (
+  player_id TEXT PRIMARY KEY REFERENCES players(telegram_id) ON DELETE CASCADE,
+  match_id TEXT NOT NULL REFERENCES pvp_matches(id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pvp_active_players_match
+  ON pvp_active_players(match_id,player_id);
