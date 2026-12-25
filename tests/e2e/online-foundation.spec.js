@@ -143,3 +143,24 @@ test('clean-start Telegram player gets server combat without importing any local
   const legacy=await page.evaluate(()=>JSON.parse(localStorage.getItem('vek-demo-save')));
   expect(legacy.credits).toBe(999999);
 });
+
+test('Telegram cloud character with zero health cannot start a local expedition', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-zero-health-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'zero-health-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'zero-health-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:0,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{medkit:0,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},artifacts:[],shelterStaffProgress:{}};
+  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
+  await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
+  let startCalls=0;
+  await page.route('**/api/expeditions/start', route => {startCalls++;return route.fulfill({json:{ok:true,runId:'must-not-start',enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,agility:8,skill:'ambush',rarity:'common'}}});});
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
+  await page.evaluate(async()=>{chosen='station';await startMission(0)});
+  await expect(page.locator('#missionArea')).toContainText('Недостаточно здоровья для экспедиции');
+  expect(startCalls).toBe(0);
+});
