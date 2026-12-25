@@ -1049,10 +1049,21 @@ test('server validates staff story rank and stores the final permanent choice', 
 
 test('server resolves staff pair conflicts once and grants only the catalog reward', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
-  const fixture=makeShelterActionEnv({credits:0,inventory:{scrap:0,herb:0},shelterStaff:{engineer:true,medic:true,quartermaster:false,scout:false},shelterStaffBonds:{},log:[]});
-  const missing=await shelterRequest(fixture,'/api/player/staff/relation',{key:'engineer-medic',choice:'power',expectedRevision:1});
-  assert.equal(missing.status,409);
-  assert.equal((await missing.json()).error,'cloud_save_conflict');
+  const locked=makeShelterActionEnv({credits:0,inventory:{scrap:0,herb:0},shelterStaff:{engineer:true,medic:false},shelterStaffBonds:{},log:[]});
+  const missing=await shelterRequest(locked,'/api/player/staff/relation',{key:'engineer-medic',choice:'power',expectedRevision:1});
+  assert.equal(missing.status,403);
+  assert.equal((await missing.json()).error,'staff_relation_locked');
+  assert.equal(locked.writes,0);
+  const fixture=makeShelterActionEnv({credits:0,inventory:{scrap:0,herb:0},shelterStaff:{engineer:true,medic:true},shelterStaffBonds:{},log:[]});
+  const resolved=await shelterRequest(fixture,'/api/player/staff/relation',{key:'engineer-medic',choice:'power',expectedRevision:1});
+  assert.equal(resolved.status,200);
+  assert.equal(fixture.snapshot.inventory.scrap,3);
+  assert.deepEqual(fixture.snapshot.shelterStaffBonds['engineer-medic'],{bond:3,resolved:true,choice:'power'});
+  const replay=await shelterRequest(fixture,'/api/player/staff/relation',{key:'engineer-medic',choice:'power',expectedRevision:2});
+  assert.equal(replay.status,409);
+  assert.equal((await replay.json()).error,'staff_relation_resolved');
+  assert.equal(fixture.snapshot.inventory.scrap,3);
+  assert.equal(fixture.writes,1);
 });
 
 test('campaign briefing and chapter choices are validated and saved by the server', async () => {
