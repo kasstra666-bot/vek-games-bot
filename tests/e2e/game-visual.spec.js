@@ -15,8 +15,9 @@ const navigationPages = [
 ];
 
 test.beforeEach(async ({ page }) => {
-  // Use an isolated starter profile. No real player's save is read or modified.
+  // Explicit test-only bypass: production clients require Telegram + the online API.
   await page.addInitScript(() => {
+    window.__VEK_TEST_MODE__ = true;
     localStorage.setItem('vek-demo-save', JSON.stringify({
       tutorialCompleted: true,
       tutorialStep: 0
