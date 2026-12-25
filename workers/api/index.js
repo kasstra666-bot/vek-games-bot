@@ -734,6 +734,85 @@ async function handle(request, env) {
     return response({ ok:true,status:accept?"accepted":"declined",publicId });
   }
 
+  // PvP duel lobby: friend-only challenges; combat remains server-authoritative.
+  if (url.pathname === "/api/pvp" && request.method === "GET") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error:"unauthorized" },401);
+    const rows = (await env.DB.prepare("SELECT d.id,d.challenger_id,d.challenged_id,d.status,d.region_id,d.action_seq,d.created_at,d.updated_at,d.winner_id,p1.public_id AS challenger_public_id,p1.first_name AS challenger_name,p2.public_id AS challenged_public_id,p2.first_name AS challenged_name FROM pvp_duels d JOIN players p1 ON p1.telegram_id=d.challenger_id JOIN players p2 ON p2.telegram_id=d.challenged_id WHERE (d.challenger_id=? OR d.challenged_id=?) AND d.status IN ('pending','active') ORDER BY d.updated_at DESC LIMIT 30").bind(playerId,playerId).all()).results || [];
+    return response({ok:true,duels:rows.map(row=>({id:row.id,status:row.status,regionId:row.region_id,actionSeq:Number(row.action_seq)||0,createdAt:row.created_at,updatedAt:row.updated_at,incoming:row.challenged_id===playerId,opponent:{publicId:row.challenger_id===playerId?row.challenged_public_id:row.challenger_public_id,firstName:row.challenger_id===playerId?(row.challenged_name||"Выживший"):(row.challenger_name||"Выживший")}}))});
+  }
+
+  if (url.pathname === "/api/pvp/challenge" && request.method === "POST") {
+    const playerId = await requirePlayer(request,env);
+    if (!playerId) return response({error:"unauthorized"},401);
+    let body; try { body=await request.json(); } catch { return response({error:"invalid_json"},400); }
+    const publicId=String(body.publicId||"").trim().toLowerCase(),regionId=String(body.regionId||"station");
+    if (!/^[a-f0-9]{12}$/.test(publicId)||!Object.prototype.hasOwnProperty.call(REGION_ENCOUNTERS,regionId)) return response({error:"invalid_pvp_challenge"},400);
+    const target=await env.DB.prepare("SELECT telegram_id FROM players WHERE public_id=?").bind(publicId).first();
+    if(!target)return response({error:"player_not_found"},404);
+    const opponentId=String(target.telegram_id);
+    if(opponentId===playerId)return response({error:"cannot_challenge_self"},400);
+    const low=playerId<opponentId?playerId:opponentId,high=playerId<opponentId?opponentId:playerId;
+    const friendship=await env.DB.prepare("SELECT 1 AS ok FROM player_friends WHERE player_low=? AND player_high=? AND status='accepted'").bind(low,high).first();
+    if(!friendship)return response({error:"pvp_requires_friend"},403);
+    const saved=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
+    if(!saved)return response({error:"player_save_unavailable"},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    if((Number(snapshot.health)||0)<=0)return response({error:"player_down"},409);
+    const solo=await env.DB.prepare("SELECT 1 AS active FROM expedition_runs WHERE player_id=? AND status='active' LIMIT 1").bind(playerId).first();
+    const squad=await env.DB.prepare("SELECT 1 AS active FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=? AND e.status='active' LIMIT 1").bind(playerId).first();
+    if(solo||squad)return response({error:"pvp_unavailable_during_expedition"},409);
+    const active=await env.DB.prepare("SELECT 1 AS active FROM pvp_duels WHERE status IN ('pending','active') AND (challenger_id=? OR challenged_id=?) LIMIT 1").bind(playerId,playerId).first();
+    if(active)return response({error:"pvp_already_engaged"},409);
+    const now=Math.floor(Date.now()/1000),id=crypto.randomUUID();
+    const inserted=await env.DB.prepare("INSERT INTO pvp_duels (id,challenger_id,challenged_id,status,region_id,created_at,updated_at) VALUES (?,?,?,'pending',?,?,?)").bind(id,playerId,opponentId,regionId,now,now).run();
+    if(Number(inserted.meta?.changes||0)!==1)return response({error:"pvp_challenge_conflict"},409);
+    return response({ok:true,duel:{id,status:"pending",regionId,createdAt:now}},201);
+  }
+
+  if (url.pathname === "/api/pvp/respond" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);
+    if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const duelId=String(body.duelId||""),accept=body.accept;
+    if(!/^[a-f0-9-]{36}$/i.test(duelId)||typeof accept!=="boolean")return response({error:"invalid_pvp_response"},400);
+    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,region_id,status,created_at FROM pvp_duels WHERE id=? AND challenged_id=?").bind(duelId,playerId).first();
+    if(!duel||duel.status!=="pending")return response({error:"pvp_challenge_not_found"},404);
+    const now=Math.floor(Date.now()/1000);
+    if(now-Number(duel.created_at)>600){await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE id=? AND status='pending'").bind(now,now,duelId).run();return response({error:"pvp_challenge_expired"},409);}
+    if(!accept){
+      const declined=await env.DB.prepare("UPDATE pvp_duels SET status='declined',updated_at=?,finished_at=? WHERE id=? AND challenged_id=? AND status='pending'").bind(now,now,duelId,playerId).run();
+      if(Number(declined.meta?.changes||0)!==1)return response({error:"pvp_response_conflict"},409);
+      return response({ok:true,status:"declined"});
+    }
+    const challengerSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(duel.challenger_id).first();
+    const challengedSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
+    if(!challengerSave||!challengedSave)return response({error:"player_save_unavailable"},409);
+    let a,b;try{a=JSON.parse(challengerSave.snapshot_json);b=JSON.parse(challengedSave.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    if((Number(a.health)||0)<=0||(Number(b.health)||0)<=0)return response({error:"player_down"},409);
+    const busy=await env.DB.prepare("SELECT player_id FROM (SELECT ? AS player_id UNION ALL SELECT ?) p WHERE EXISTS (SELECT 1 FROM expedition_runs e WHERE e.player_id=p.player_id AND e.status='active') OR EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=p.player_id AND e.status='active') OR EXISTS (SELECT 1 FROM pvp_duels d WHERE d.status='active' AND (d.challenger_id=p.player_id OR d.challenged_id=p.player_id)) LIMIT 1").bind(duel.challenger_id,playerId).first();
+    if(busy)return response({error:"pvp_player_busy"},409);
+    const statsA=combatPlayerStats(a),statsB=combatPlayerStats(b);
+    const state={turn:duel.challenger_id,round:1,players:{
+      [duel.challenger_id]:{health:Number(a.health)||0,maxHealth:combatMaxHealth(a,statsA),stats:statsA,energy:6},
+      [playerId]:{health:Number(b.health)||0,maxHealth:combatMaxHealth(b,statsB),stats:statsB,energy:6}
+    }};
+    const started=await env.DB.prepare("UPDATE pvp_duels SET status='active',combat_json=?,updated_at=? WHERE id=? AND challenged_id=? AND status='pending'").bind(JSON.stringify(state),now,duelId,playerId).run();
+    if(Number(started.meta?.changes||0)!==1)return response({error:"pvp_response_conflict"},409);
+    return response({ok:true,status:"active",duel:{id:duelId,regionId:duel.region_id,actionSeq:0,combat:state}});
+  }
+
+  if (url.pathname === "/api/pvp/cancel" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);
+    if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const duelId=String(body.duelId||"");
+    if(!/^[a-f0-9-]{36}$/i.test(duelId))return response({error:"invalid_pvp_duel"},400);
+    const cancelled=await env.DB.prepare("UPDATE pvp_duels SET status='cancelled',updated_at=?,finished_at=? WHERE id=? AND challenger_id=? AND status='pending'").bind(Math.floor(Date.now()/1000),Math.floor(Date.now()/1000),duelId,playerId).run();
+    if(Number(cancelled.meta?.changes||0)!==1)return response({error:"pvp_cancel_unavailable"},409);
+    return response({ok:true,status:"cancelled"});
+  }
+
   if (url.pathname === "/api/social/squad" && request.method === "GET") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error:"unauthorized" },401);
