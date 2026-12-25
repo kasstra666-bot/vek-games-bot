@@ -17,8 +17,12 @@ CREATE TABLE IF NOT EXISTS pvp_duel_results (
   winner_rating_after INTEGER NOT NULL,
   loser_rating_before INTEGER NOT NULL,
   loser_rating_after INTEGER NOT NULL,
+  rating_applied INTEGER NOT NULL DEFAULT 1 CHECK (rating_applied IN (0,1)),
   created_at INTEGER NOT NULL,
   CHECK (winner_id <> loser_id)
 );
 CREATE INDEX IF NOT EXISTS idx_pvp_duel_results_winner ON pvp_duel_results(winner_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pvp_duel_results_loser ON pvp_duel_results(loser_id,created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_pvp_duel_results_pair_cooldown
+  ON pvp_duel_results(winner_id,loser_id,created_at DESC);
