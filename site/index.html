@@ -1840,7 +1840,7 @@ function renderSocialSquad(data){
 }
 async function loadSocialSquad(){
  const root=document.getElementById('squadContent');if(!root||!window.Telegram?.WebApp?.initData)return;
- try{const data=await window.VEK_ONLINE.request('/api/social/squad');if(data?.squad?.id!==squadChatSquadId){squadChatCursor=0;squadChatSquadId=data?.squad?.id??null;}window.VEK_ONLINE.squad=data;renderSocialSquad(data);await loadSquadAssault();if(data?.squad){await loadSquadChat();startSquadChatRealtime();}else stopSquadChatPolling();}
+ try{const data=await window.VEK_ONLINE.request('/api/social/squad');if(data?.squad?.id!==squadChatSquadId){stopSquadChatPolling();squadChatSquadId=data?.squad?.id??null;}window.VEK_ONLINE.squad=data;renderSocialSquad(data);await loadSquadAssault();if(data?.squad){await loadSquadChat();startSquadChatRealtime();}else stopSquadChatPolling();}
  catch(error){root.textContent='НЕ УДАЛОСЬ ЗАГРУЗИТЬ ОТРЯД: '+error.message;}
 }
 function renderSquadAssaultStart(root){
@@ -1932,7 +1932,7 @@ async function performSquadAssaultAction(action){
   await loadSquadAssault();
  }catch(error){if(status)status.textContent='ХОД НЕ ПРИНЯТ: '+error.message;await loadSquadAssault();}
 }
-let squadChatCursor=0,squadChatSquadId=null,squadChatSocket=null,squadChatRealtimeConnecting=false;
+let squadChatCursor=0,squadChatSquadId=null,squadChatSocket=null,squadChatRealtimeConnecting=false,squadChatGeneration=0,squadChatReconnectTimer=null;
 function renderSquadChatMessage(message){
  const root=document.getElementById('squadChatMessages');if(!root||!message||Number(message.id)<=squadChatCursor)return;
  if(root.querySelector('.squad-chat-empty'))root.replaceChildren();
@@ -1957,27 +1957,35 @@ function startSquadChatPolling(){
  window.__vekSquadChatTimer=setInterval(()=>{if(!document.hidden)loadSquadChat();},8000);
 }
 function stopSquadChatPolling(){
+ squadChatGeneration++;
  if(window.__vekSquadChatTimer){clearInterval(window.__vekSquadChatTimer);window.__vekSquadChatTimer=null;}
+ if(squadChatReconnectTimer){clearTimeout(squadChatReconnectTimer);squadChatReconnectTimer=null;}
  if(squadChatSocket){const socket=squadChatSocket;squadChatSocket=null;try{socket.close(1000,'Squad changed');}catch{}}
  squadChatRealtimeConnecting=false;squadChatCursor=0;squadChatSquadId=null;
 }
+function scheduleSquadChatReconnect(){
+ if(squadChatReconnectTimer)return;
+ squadChatReconnectTimer=setTimeout(()=>{squadChatReconnectTimer=null;startSquadChatRealtime();},15000);
+}
 async function startSquadChatRealtime(){
  if(squadChatSocket||squadChatRealtimeConnecting||!window.VEK_ONLINE?.connectSquadChat)return;
- squadChatRealtimeConnecting=true;
+ squadChatRealtimeConnecting=true;const generation=squadChatGeneration;
  try{
   const socket=await window.VEK_ONLINE.connectSquadChat(payload=>{
    if(payload?.type==='message')renderSquadChatMessage(payload.message);
   });
+  if(generation!==squadChatGeneration){try{socket.close(1000,'Squad changed');}catch{}return;}
   squadChatSocket=socket;squadChatRealtimeConnecting=false;
   if(window.__vekSquadChatTimer){clearInterval(window.__vekSquadChatTimer);window.__vekSquadChatTimer=null;}
   socket.addEventListener('close',()=>{
-   if(squadChatSocket!==socket)return;squadChatSocket=null;startSquadChatPolling();
+   if(squadChatSocket!==socket)return;squadChatSocket=null;startSquadChatPolling();scheduleSquadChatReconnect();
   });
   socket.addEventListener('error',()=>{
    if(squadChatSocket===socket){try{socket.close();}catch{}}
   });
  }catch{
-  squadChatRealtimeConnecting=false;startSquadChatPolling();
+  if(generation!==squadChatGeneration){squadChatRealtimeConnecting=false;return;}
+  squadChatRealtimeConnecting=false;startSquadChatPolling();scheduleSquadChatReconnect();
  }
 }
 async function sendSquadChat(){
