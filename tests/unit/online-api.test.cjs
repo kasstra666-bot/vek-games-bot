@@ -323,3 +323,32 @@ test('server accepts procedurally generated and regional gear without trusting c
   assert.equal(second.snapshot.equipment.head, 'echo_visor');
   assert.equal(second.snapshot.inventory.echo_visor, undefined);
 });
+
+
+test('server class selection preserves the health ratio and advances revision', async () => {
+  const fixture = makeSkillEnv({ snapshot: {
+    health: 50, playerClass: 'scout', classChangedAt: null, classSelectionConfirmed: false,
+    shelter: { medbay: 0 }, skills: {}, equipment: {}, inventory: {}
+  }, revision: 1 });
+  const response = await playerCommand(fixture, '/api/player/class', { classId: 'medic', expectedRevision: 1 });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.snapshot.playerClass, 'medic');
+  assert.equal(result.snapshot.health, 58);
+  assert.equal(result.snapshot.classSelectionConfirmed, true);
+  assert.equal(result.cloudSave.revision, 2);
+});
+
+test('server enforces class change cooldown and rejects unknown classes', async () => {
+  const fixture = makeSkillEnv({ snapshot: {
+    health: 100, playerClass: 'scout', classChangedAt: Date.now(), classSelectionConfirmed: true,
+    shelter: { medbay: 0 }, skills: {}, equipment: {}, inventory: {}
+  }, revision: 5 });
+  const cooldown = await playerCommand(fixture, '/api/player/class', { classId: 'medic', expectedRevision: 5 });
+  assert.equal(cooldown.status, 409);
+  assert.equal((await cooldown.json()).error, 'class_change_cooldown');
+  const invalid = await playerCommand(fixture, '/api/player/class', { classId: 'overlord', expectedRevision: 5 });
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).error, 'invalid_class_request');
+  assert.equal(fixture.getSave().revision, 5);
+});
