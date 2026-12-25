@@ -114,10 +114,13 @@ test('accepting a PvP challenge creates a frozen-stat match and reserves both pl
       async run(){return {meta:{changes:1}};}
     };},
     async batch(statements){
-      lockSql=statements[0].sql;
-      accepted=true;challenge.status='accepted';
-      const values=statements[2].values;
+      assert.match(statements[0].sql,/INSERT OR IGNORE INTO pvp_matches/);
+      lockSql=statements[1].sql;
+      assert.match(lockSql,/INSERT OR IGNORE INTO pvp_active_players/);
+      assert.match(statements[2].sql,/UPDATE pvp_challenges SET status='accepted'/);
+      const values=statements[0].values;
       match={id:values[0],challenge_id:values[1],challenger_id:values[2],opponent_id:values[3],state_json:values[4],turn_player_id:values[5],action_seq:0,status:'active',winner_id:null};
+      accepted=true;challenge.status='accepted';
       return statements.map(()=>({meta:{changes:1}}));
     }
   };
