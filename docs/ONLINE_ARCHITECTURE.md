@@ -212,3 +212,12 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - Опыт и кредиты за события делятся между всеми участниками, а расходники, урон, персональные сюжетные отметки и находки применяются к действовавшему оперативнику.
 - Завершение последнего этапа закрывает операцию; поражение всего состава завершает её как неудачную.
 - Одиночная экспедиция блокируется, пока персонаж участвует в активной операции отряда.
+
+## PvP duel challenge lobby (foundation)
+- D1 migration `0012_pvp_duels.sql` stores friend-to-friend duel invitations and their lifecycle without changing existing character saves.
+- `GET /api/pvp` lists the authenticated player's pending and active duels using public profile identifiers only.
+- `POST /api/pvp/challenge` accepts a friend's public ID and one of the four known regions; self-challenges, non-friends, defeated characters, active expeditions, and players already engaged in a duel are rejected.
+- `POST /api/pvp/respond` lets only the invited player accept or decline. Invitations expire after ten minutes. Acceptance rechecks both server-owned character snapshots, health, and activity locks before creating the initial server-side combat state.
+- `POST /api/pvp/cancel` lets only the challenger cancel a pending invitation.
+- This is the invitation and duel-session foundation only. PvP turn resolution, rewards, rating changes, client controls, and live synchronization are intentionally not enabled until their server-authoritative combat and replay-protection tests are added.
+
