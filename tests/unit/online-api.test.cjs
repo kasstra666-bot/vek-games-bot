@@ -1470,7 +1470,7 @@ test('squad assault start is leader-only and enrolls the whole squad through one
   assert.equal(payload.assault.status,'active');
   const insert=fixture.calls.find(call=>call.kind==='first'&&call.sql.includes('INSERT INTO squad_expeditions'));
   assert.ok(insert);
-  assert.match(insert.sql,/NOT EXISTS \(SELECT 1 FROM expedition_runs/);
+  assert.match(insert.sql,/JOIN expedition_runs er ON er.player_id=sm.player_id/);
   assert.match(insert.sql,/json_extract\(ps.snapshot_json/);
   const notLeader=makeSquadAssaultFixture({membership:{id:9,leader_id:'111111',role:'member'}});
   const denied=await squadRequest(notLeader,'/api/social/squad/assault/start',{regionId:'station'});
