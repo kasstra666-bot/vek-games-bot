@@ -5,6 +5,7 @@ const STARTER_SNAPSHOT = Object.freeze({
   shelterStaff: { engineer: false, medic: false, quartermaster: false, scout: false },
   shelterStaffProgress: { engineer: { progress: 0, rank: 0 }, medic: { progress: 0, rank: 0 }, quartermaster: { progress: 0, rank: 0 }, scout: { progress: 0, rank: 0 } },
   shelterStaffStories: { engineer: { stage: 0, completed: false, choice: null }, medic: { stage: 0, completed: false, choice: null }, quartermaster: { stage: 0, completed: false, choice: null }, scout: { stage: 0, completed: false, choice: null } },
+  shelterStaffBonds: {},
   credits: 100, xp: 0, level: 1, health: 100, bossesDefeated: 0,
   playerClass: "scout", classChangedAt: null, classSelectionConfirmed: false,
   skillPoints: 0, skills: {}, inventory: { jacket: 1, medkit: 1, cell: 2, scrap: 4, fabric: 3 },
@@ -169,6 +170,25 @@ const SERVER_RESOURCE_SELL_PRICES = {
  steelBearing:5,ceramicPlate:11,servoMotor:26,reactorGlass:49,singularityCore:110
 };
 const SERVER_GEAR_SLOTS = { jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back" };
+
+const SERVER_SHELTER_STAFF = {
+ engineer:{name:"Янек Орлов",cost:{credits:110,scrap:10,circuit:2}},
+ medic:{name:"Сана Рейес",cost:{credits:100,fabric:8,herb:4}},
+ quartermaster:{name:"Тихон «Счётчик»",cost:{credits:160,scrap:5}},
+ scout:{name:"Ирма Вейл",cost:{credits:130,cell:4}}
+};
+const SERVER_STAFF_STORY_CHOICES = {
+ engineer:["salvage","precision"],medic:["triage","fieldkits"],quartermaster:["broker","reserve"],scout:["cache","cartography"]
+};
+const SERVER_STAFF_RELATIONS = {
+ "engineer-medic":{ids:["engineer","medic"],choices:[["power","scrap",3],["cold","herb",2]]},
+ "engineer-quartermaster":{ids:["engineer","quartermaster"],choices:[["ledger","credits",25],["trust","scrap",2]]},
+ "engineer-scout":{ids:["engineer","scout"],choices:[["beacon","cell",1],["manual","credits",20]]},
+ "medic-quartermaster":{ids:["medic","quartermaster"],choices:[["triage","herb",3],["reserve","credits",25]]},
+ "medic-scout":{ids:["medic","scout"],choices:[["rescue","herb",2],["verify","cell",1]]},
+ "quartermaster-scout":{ids:["quartermaster","scout"],choices:[["publish","credits",30],["cover","cell",1]]}
+};
+
 const SERVER_MINI_TASK_GROUPS = [
  {key:"runs",title:"Следопыт руин",metric:"Завершённые вылазки",thresholds:[1,2,3,5,7,10,15,20,30,40]},
  {key:"bosses",title:"Охотник на чудовищ",metric:"Побеждённые боссы",thresholds:[1,2,3,4,5,6,7,8,9,10]},
@@ -875,6 +895,25 @@ async function handle(request, env) {
     return response({ ok:true, facilityId, level:level + 1, snapshot, cloudSave:{ schemaVersion:Number(saved.schema_version)||1, revision:expectedRevision + 1, updatedAt:now } });
   }
 
+  if(url.pathname==="/api/player/artifact/equip"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const uid=body.uid,expectedRevision=body.expectedRevision;
+    if((uid!==null&&(typeof uid!=="string"||!uid.length||uid.length>128))||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_artifact_equip_request"},400);
+    const saved=await env.DB.prepare("SELECT schema_version, revision, snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if(!saved)return response({error:"save_not_migrated"},409);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    snapshot.artifacts=Array.isArray(snapshot.artifacts)?snapshot.artifacts:[];
+    if(uid!==null&&!snapshot.artifacts.some(a=>a&&a.uid===uid))return response({error:"artifact_not_owned"},409);
+    snapshot.equippedArtifact=uid;
+    const maxHealth=combatMaxHealth(snapshot,combatPlayerStats(snapshot));
+    snapshot.health=Math.max(0,Math.min(maxHealth,Number(snapshot.health)||0));
+    const now=Math.floor(Date.now()/1000),update=await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if(Number(update.meta?.changes||0)!==1)return response({error:"cloud_save_conflict"},409);
+    return response({ok:true,equippedArtifact:uid,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
+  }
+
   if (url.pathname === "/api/player/heal" && request.method === "POST") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
@@ -933,6 +972,107 @@ async function handle(request, env) {
     if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
     return response({ ok:true, itemId, restored, consumed:!preserved, snapshot, cloudSave:{ schemaVersion:Number(saved.schema_version)||1, revision:expectedRevision+1, updatedAt:now } });
   }
+
+  if(url.pathname==="/api/player/artifact/equip"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const uid=body.uid,expectedRevision=body.expectedRevision;
+    if((uid!==null&& (typeof uid!=="string"||!uid.length||uid.length>128))||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_artifact_equip_request"},400);
+    const saved=await env.DB.prepare("SELECT schema_version, revision, snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if(!saved)return response({error:"save_not_migrated"},409);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    snapshot.artifacts=Array.isArray(snapshot.artifacts)?snapshot.artifacts:[];
+    if(uid!==null&&!snapshot.artifacts.some(a=>a&&a.uid===uid))return response({error:"artifact_not_owned"},409);
+    snapshot.equippedArtifact=uid;
+    const maxHealth=combatMaxHealth(snapshot,combatPlayerStats(snapshot));
+    snapshot.health=Math.max(0,Math.min(maxHealth,Number(snapshot.health)||0));
+    const now=Math.floor(Date.now()/1000),update=await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if(Number(update.meta?.changes||0)!==1)return response({error:"cloud_save_conflict"},409);
+    return response({ok:true,equippedArtifact:uid,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
+  }
+
+  if(url.pathname==="/api/player/staff/hire"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const staffId=typeof body.staffId==="string"?body.staffId:"",expectedRevision=body.expectedRevision;
+    if(!Object.prototype.hasOwnProperty.call(SERVER_SHELTER_STAFF,staffId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_staff_hire_request"},400);
+    const saved=await env.DB.prepare("SELECT schema_version, revision, snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if(!saved)return response({error:"save_not_migrated"},409);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    snapshot.shelterStaff=snapshot.shelterStaff&&typeof snapshot.shelterStaff==="object"&&!Array.isArray(snapshot.shelterStaff)?snapshot.shelterStaff:{};
+    snapshot.shelterStaffProgress=snapshot.shelterStaffProgress&&typeof snapshot.shelterStaffProgress==="object"?snapshot.shelterStaffProgress:{};
+    snapshot.shelterStaffStories=snapshot.shelterStaffStories&&typeof snapshot.shelterStaffStories==="object"?snapshot.shelterStaffStories:{};
+    if(snapshot.shelterStaff[staffId])return response({error:"staff_already_hired"},409);
+    const cost=SERVER_SHELTER_STAFF[staffId].cost; snapshot.inventory=snapshot.inventory&&typeof snapshot.inventory==="object"&&!Array.isArray(snapshot.inventory)?snapshot.inventory:{};
+    for(const [resource,amount] of Object.entries(cost)){const owned=resource==="credits"?(Number(snapshot.credits)||0):(Number(snapshot.inventory[resource])||0);if(owned<amount)return response({error:"insufficient_staff_resources",resource},409);}
+    for(const [resource,amount] of Object.entries(cost)){if(resource==="credits")snapshot.credits-=amount;else{snapshot.inventory[resource]-=amount;if(snapshot.inventory[resource]<=0)delete snapshot.inventory[resource];}}
+    snapshot.shelterStaff[staffId]=true;
+    snapshot.shelterStaffProgress[staffId]=snapshot.shelterStaffProgress[staffId]||{progress:0,rank:0};
+    snapshot.shelterStaffStories[staffId]=snapshot.shelterStaffStories[staffId]||{stage:0,completed:false,choice:null};
+    snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Убежище: на службу принят специалист — "+SERVER_SHELTER_STAFF[staffId].name+".");snapshot.log=snapshot.log.slice(0,6);
+    const now=Math.floor(Date.now()/1000),update=await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if(Number(update.meta?.changes||0)!==1)return response({error:"cloud_save_conflict"},409);
+    return response({ok:true,staffId,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
+  }
+
+  if(url.pathname==="/api/player/staff/story"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const staffId=typeof body.staffId==="string"?body.staffId:"",choice=body.choice===null||body.choice===undefined?null:String(body.choice),expectedRevision=body.expectedRevision;
+    if(!Object.prototype.hasOwnProperty.call(SERVER_SHELTER_STAFF,staffId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_staff_story_request"},400);
+    const saved=await env.DB.prepare("SELECT schema_version, revision, snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if(!saved)return response({error:"save_not_migrated"},409);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    if(!snapshot.shelterStaff?.[staffId])return response({error:"staff_not_hired"},403);
+    snapshot.shelterStaffProgress=snapshot.shelterStaffProgress&&typeof snapshot.shelterStaffProgress==="object"?snapshot.shelterStaffProgress:{};
+    snapshot.shelterStaffStories=snapshot.shelterStaffStories&&typeof snapshot.shelterStaffStories==="object"?snapshot.shelterStaffStories:{};
+    const story=snapshot.shelterStaffStories[staffId]||(snapshot.shelterStaffStories[staffId]={stage:0,completed:false,choice:null});
+    const stage=Math.max(0,Math.min(3,Math.floor(Number(story.stage)||0))),rank=Math.max(0,Math.min(3,Math.floor(Number(snapshot.shelterStaffProgress[staffId]?.rank)||0)));
+    if(story.completed||stage>=3)return response({error:"staff_story_completed"},409);
+    if(rank<stage)return response({error:"staff_story_rank_locked",requiredRank:stage,rank},409);
+    let message="";
+    if(stage<2){
+      if(choice!==null)return response({error:"invalid_staff_story_choice"},400);
+      story.stage=stage+1;message=SERVER_SHELTER_STAFF[staffId].name+": открыта следующая глава личного дела.";
+    }else{
+      if(!SERVER_STAFF_STORY_CHOICES[staffId].includes(choice))return response({error:"invalid_staff_story_choice"},400);
+      story.stage=3;story.completed=true;story.choice=choice;message="История сотрудника "+SERVER_SHELTER_STAFF[staffId].name+" завершена. Выбран постоянный бонус: "+choice+".";
+    }
+    snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift(message);snapshot.log=snapshot.log.slice(0,6);
+    const now=Math.floor(Date.now()/1000),update=await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if(Number(update.meta?.changes||0)!==1)return response({error:"cloud_save_conflict"},409);
+    return response({ok:true,staffId,story,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
+  }
+
+  if(url.pathname==="/api/player/staff/relation"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const key=typeof body.key==="string"?body.key:"",choice=typeof body.choice==="string"?body.choice:"",expectedRevision=body.expectedRevision;
+    if(!Object.prototype.hasOwnProperty.call(SERVER_STAFF_RELATIONS,key)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_staff_relation_request"},400);
+    const saved=await env.DB.prepare("SELECT schema_version, revision, snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if(!saved)return response({error:"save_not_migrated"},409);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    const relation=SERVER_STAFF_RELATIONS[key],staff=snapshot.shelterStaff||{};
+    if(!relation.ids.every(id=>staff[id]))return response({error:"staff_relation_locked"},403);
+    snapshot.shelterStaffBonds=snapshot.shelterStaffBonds&&typeof snapshot.shelterStaffBonds==="object"?snapshot.shelterStaffBonds:{};
+    const bond=snapshot.shelterStaffBonds[key]||(snapshot.shelterStaffBonds[key]={bond:0,resolved:false,choice:null});
+    if(bond.resolved)return response({error:"staff_relation_resolved"},409);
+    const option=relation.choices.find(item=>item[0]===choice);if(!option)return response({error:"invalid_staff_relation_choice"},400);
+    const [,resource,amount]=option;
+    if(resource==="credits")snapshot.credits=(Number(snapshot.credits)||0)+amount;
+    else{snapshot.inventory=snapshot.inventory&&typeof snapshot.inventory==="object"?snapshot.inventory:{};snapshot.inventory[resource]=(Number(snapshot.inventory[resource])||0)+amount;}
+    bond.bond=3;bond.resolved=true;bond.choice=choice;
+    snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];
+    snapshot.log.unshift("Убежище: совместное происшествие "+key+" разрешено. Получено: "+(resource==="credits"?"₡ "+amount:amount+" "+resource)+".");snapshot.log=snapshot.log.slice(0,6);
+    const now=Math.floor(Date.now()/1000),update=await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if(Number(update.meta?.changes||0)!==1)return response({error:"cloud_save_conflict"},409);
+    return response({ok:true,key,choice,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
+  }
+
   if (url.pathname === "/api/player/class/select" && request.method === "POST") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
