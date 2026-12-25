@@ -120,3 +120,55 @@ test('PvP completion awards Elo once and stores the rating in the replay receipt
     assert.match(batchSql[6].sql,/ON CONFLICT/);
   }finally{globalThis.crypto.getRandomValues=original;}
 });
+
+
+test('PvP rematch against the same opponent within 24 hours is unranked',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const combat={turn:challenger,round:1,players:{
+    [challenger]:{health:100,maxHealth:100,energy:6,stats:{strength:100,defense:0,agility:5}},
+    [challenged]:{health:1,maxHealth:100,energy:6,stats:{strength:1,defense:0,agility:5}}
+  }};
+  const duel={id:'33333333-3333-4333-8333-333333333333',challenger_id:challenger,challenged_id:challenged,status:'active',combat_json:JSON.stringify(combat),action_seq:0};
+  let batchSql=[];
+  const DB={prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
+      if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return null;
+      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels'))return {...duel};
+      if(sql.includes('SELECT snapshot_json,revision FROM player_saves'))return {snapshot_json:'{"health":100}',revision:1};
+      if(sql.includes('SELECT rating FROM pvp_ratings'))return {rating:1000};
+      if(sql.includes('SELECT 1 AS recent FROM pvp_duel_results'))return {recent:1};
+      return null;
+    }};return q;
+  },async batch(statements){batchSql=statements;return statements.map(()=>({meta:{changes:1}}));}};
+  const original=globalThis.crypto.getRandomValues;
+  globalThis.crypto.getRandomValues=function(bytes){bytes[0]=0;return bytes;};
+  try{
+    const r=await worker.fetch(new Request('https://api.example/api/pvp/action',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({duelId:duel.id,actionId:'pvp-rematch-action-01',expectedSeq:0,action:'attack'})}),{DB});
+    assert.equal(r.status,200);
+    const result=await r.json();
+    assert.equal(result.rating.rated,false);
+    assert.equal(result.rating.you.delta,0);
+    assert.equal(result.rating.opponent.delta,0);
+    assert.equal(batchSql[4].values[7],0);
+    assert.equal(batchSql[5].values[1],1000);
+    assert.equal(batchSql[6].values[1],1000);
+  }finally{globalThis.crypto.getRandomValues=original;}
+});
+
+test('PvP history is authenticated and returns no private Telegram identifiers',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const DB={prepare(sql){const q={values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};return null;},
+    async all(){return {results:[{duel_id:'44444444-4444-4444-8444-444444444444',winner_id:challenger,loser_id:challenged,winner_rating_before:1000,winner_rating_after:1016,loser_rating_before:1000,loser_rating_after:984,rating_applied:1,created_at:1000,region_id:'station',winner_name:'Игрок 1',loser_name:'Игрок 2'}]};}};
+    return q;
+  }};
+  const r=await worker.fetch(new Request('https://api.example/api/pvp/history?limit=500',{headers:{authorization:'Bearer '+token}}),{DB});
+  assert.equal(r.status,200);
+  const result=await r.json();
+  assert.equal(result.history.length,1);
+  assert.equal(result.history[0].result,'win');
+  assert.equal(result.history[0].ratingDelta,16);
+  assert.equal(result.history[0].ratingApplied,true);
+  assert.equal(JSON.stringify(result).includes(challenger),false);
+});
