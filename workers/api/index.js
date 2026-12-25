@@ -725,6 +725,96 @@ async function handle(request, env) {
     return response({ ok:true,status:accept?"accepted":"declined",publicId });
   }
 
+  if (url.pathname === "/api/social/squad" && request.method === "GET") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error:"unauthorized" },401);
+    const membership = await env.DB.prepare("SELECT s.id,s.name,s.leader_id,s.created_at,m.role FROM player_squad_members m JOIN player_squads s ON s.id=m.squad_id WHERE m.player_id=?").bind(playerId).first();
+    if (!membership) return response({ ok:true,squad:null,invitations:[] });
+    const members = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name,m.role,s.snapshot_json FROM player_squad_members m JOIN players p ON p.telegram_id=m.player_id LEFT JOIN player_saves s ON s.player_id=p.telegram_id WHERE m.squad_id=? ORDER BY CASE WHEN m.role='leader' THEN 0 ELSE 1 END,m.joined_at LIMIT 4").bind(membership.id).all()).results || [];
+    const invitations = (await env.DB.prepare("SELECT s.id,s.name,s.leader_id,p.public_id,p.username,p.first_name FROM player_squad_invites i JOIN player_squads s ON s.id=i.squad_id JOIN players p ON p.telegram_id=s.leader_id WHERE i.player_id=? AND i.status='pending' ORDER BY i.created_at DESC LIMIT 20").bind(playerId).all()).results || [];
+    const roster = members.map(row => { let snap={}; try { snap=JSON.parse(row.snapshot_json||"{}"); } catch {} return { publicId:row.public_id,username:row.username||null,firstName:row.first_name||"Выживший",role:row.role,level:Math.max(1,Number(snap.level)||1),playerClass:typeof snap.playerClass==="string"?snap.playerClass:"scout" }; });
+    return response({ ok:true,squad:{id:membership.id,name:membership.name,leader:membership.leader_id===playerId,members:roster},invitations });
+  }
+
+  if (url.pathname === "/api/social/squad/create" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error:"unauthorized" },401);
+    let body; try { body=await request.json(); } catch { return response({ error:"invalid_json" },400); }
+    const name=String(body.name||"").trim().replace(/\\s+/g," ").slice(0,32);
+    if (name.length<3) return response({ error:"invalid_squad_name" },400);
+    const existing=await env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(playerId).first();
+    if (existing) return response({ error:"already_in_squad" },409);
+    const now=Math.floor(Date.now()/1000);
+    const created=await env.DB.prepare("INSERT INTO player_squads (name,leader_id,created_at,updated_at) VALUES (?,?,?,?) RETURNING id").bind(name,playerId,now,now).first();
+    if (!created?.id) return response({ error:"squad_create_failed" },500);
+    await env.DB.prepare("INSERT INTO player_squad_members (squad_id,player_id,role,joined_at) VALUES (?,?,'leader',?)").bind(created.id,playerId,now).run();
+    return response({ ok:true,squad:{id:created.id,name,leader:true,members:1} },201);
+  }
+
+  if (url.pathname === "/api/social/squad/invite" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);
+    if (!playerId) return response({ error:"unauthorized" },401);
+    let body; try { body=await request.json(); } catch { return response({ error:"invalid_json" },400); }
+    const publicId=String(body.publicId||"").trim().toLowerCase();
+    if (!/^[a-f0-9]{12}$/.test(publicId)) return response({ error:"invalid_public_id" },400);
+    const squad=await env.DB.prepare("SELECT s.id FROM player_squads s JOIN player_squad_members m ON m.squad_id=s.id WHERE m.player_id=? AND m.role='leader'").bind(playerId).first();
+    if (!squad) return response({ error:"squad_leader_required" },403);
+    const target=await env.DB.prepare("SELECT telegram_id FROM players WHERE public_id=?").bind(publicId).first();
+    if (!target) return response({ error:"player_not_found" },404);
+    const targetId=String(target.telegram_id);
+    if (targetId===playerId) return response({ error:"cannot_invite_self" },400);
+    const friend=await env.DB.prepare("SELECT 1 AS ok FROM player_friends WHERE player_low=? AND player_high=? AND status='accepted'").bind(playerId<targetId?playerId:targetId,playerId<targetId?targetId:playerId).first();
+    if (!friend) return response({ error:"squad_invite_requires_friend" },403);
+    const count=await env.DB.prepare("SELECT COUNT(*) AS total FROM player_squad_members WHERE squad_id=?").bind(squad.id).first();
+    if (Number(count?.total||0)>=4) return response({ error:"squad_full" },409);
+    const occupied=await env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(targetId).first();
+    if (occupied) return response({ error:"player_already_in_squad" },409);
+    const now=Math.floor(Date.now()/1000);
+    const result=await env.DB.prepare("INSERT OR IGNORE INTO player_squad_invites (squad_id,player_id,invited_by,status,created_at,updated_at) VALUES (?,?,?,'pending',?,?)").bind(squad.id,targetId,playerId,now,now).run();
+    if (Number(result.meta?.changes||0)!==1) return response({ error:"squad_invite_exists" },409);
+    return response({ ok:true,status:"pending" },201);
+  }
+
+  if (url.pathname === "/api/social/squad/respond" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);
+    if (!playerId) return response({ error:"unauthorized" },401);
+    let body; try { body=await request.json(); } catch { return response({ error:"invalid_json" },400); }
+    if (!Number.isSafeInteger(body.squadId)||body.squadId<=0||typeof body.accept!=="boolean") return response({ error:"invalid_squad_response" },400);
+    const invite=await env.DB.prepare("SELECT i.squad_id,s.name FROM player_squad_invites i JOIN player_squads s ON s.id=i.squad_id WHERE i.squad_id=? AND i.player_id=? AND i.status='pending'").bind(body.squadId,playerId).first();
+    if (!invite) return response({ error:"squad_invite_not_found" },404);
+    const now=Math.floor(Date.now()/1000);
+    if (!body.accept) {
+      const declined=await env.DB.prepare("UPDATE player_squad_invites SET status='declined',updated_at=? WHERE squad_id=? AND player_id=? AND status='pending'").bind(now,body.squadId,playerId).run();
+      if (Number(declined.meta?.changes||0)!==1) return response({ error:"squad_invite_conflict" },409);
+      return response({ ok:true,status:"declined" });
+    }
+    const occupied=await env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(playerId).first();
+    if (occupied) return response({ error:"already_in_squad" },409);
+    const size=await env.DB.prepare("SELECT COUNT(*) AS total FROM player_squad_members WHERE squad_id=?").bind(body.squadId).first();
+    if (Number(size?.total||0)>=4) return response({ error:"squad_full" },409);
+    const joined=await env.DB.prepare("INSERT INTO player_squad_members (squad_id,player_id,role,joined_at) SELECT ?,?,'member',? WHERE (SELECT COUNT(*) FROM player_squad_members WHERE squad_id=?)<4 AND NOT EXISTS (SELECT 1 FROM player_squad_members WHERE player_id=?)").bind(body.squadId,playerId,now,body.squadId,playerId).run();
+    if (Number(joined.meta?.changes||0)!==1) return response({ error:"squad_join_conflict" },409);
+    await env.DB.prepare("UPDATE player_squad_invites SET status='accepted',updated_at=? WHERE squad_id=? AND player_id=? AND status='pending'").bind(now,body.squadId,playerId).run();
+    return response({ ok:true,status:"accepted",squad:{id:invite.squad_id,name:invite.name} });
+  }
+
+  if (url.pathname === "/api/social/squad/leave" && request.method === "POST") {
+    const playerId=await requirePlayer(request,env);
+    if (!playerId) return response({ error:"unauthorized" },401);
+    const membership=await env.DB.prepare("SELECT squad_id,role FROM player_squad_members WHERE player_id=?").bind(playerId).first();
+    if (!membership) return response({ error:"not_in_squad" },404);
+    if (membership.role==="leader") {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM player_squad_invites WHERE squad_id=?").bind(membership.squad_id),
+        env.DB.prepare("DELETE FROM player_squad_members WHERE squad_id=?").bind(membership.squad_id),
+        env.DB.prepare("DELETE FROM player_squads WHERE id=?").bind(membership.squad_id)
+      ]);
+      return response({ ok:true,status:"disbanded" });
+    }
+    await env.DB.prepare("DELETE FROM player_squad_members WHERE squad_id=? AND player_id=?").bind(membership.squad_id,playerId).run();
+    return response({ ok:true,status:"left" });
+  }
+
   if (url.pathname === "/api/expeditions/active" && request.method === "GET") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
