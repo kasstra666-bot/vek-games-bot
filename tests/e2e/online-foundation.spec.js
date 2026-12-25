@@ -92,3 +92,49 @@ test('Telegram skill upgrades use the server snapshot and revision', async ({ pa
   }));
   expect(result).toEqual({ level: 1, points: 2, revision: 8 });
 });
+
+
+test('clean-start Telegram player gets server combat without importing any local save', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('vek-demo-save', JSON.stringify({ credits: 999999, level: 99, inventory: { core: 999 } }));
+  });
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-clean-start-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'clean-start-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'clean-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},artifacts:[],shelterStaffProgress:{}};
+  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
+  await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
+  let migrationCalls=0, actionPayload=null;
+  await page.route('**/api/player/migrate', route => { migrationCalls++; return route.fulfill({status:404,json:{error:'not_found'}}); });
+  await page.route('**/api/expeditions/start', route => route.fulfill({json:{
+    ok:true,runId:'run-clean-0001',regionId:'station',taskIndex:0,
+    enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,agility:8,skill:'ambush',rarity:'common'}
+  }}));
+  await page.route('**/api/expeditions/action', async route => {
+    actionPayload=route.request().postDataJSON();
+    await route.fulfill({json:{ok:true,action:'attack',actionSeq:1,status:'active',notice:'Ход принят сервером.',
+      combat:{name:'Туннельный мародёр',hp:30,maxHp:40,attack:7,agility:8,skill:'ambush',energy:3,maxEnergy:6,turns:1,enemyStatuses:{},playerStatuses:{}},
+      player:{health:93,maxHealth:100,xp:0,level:1,credits:100,inventory:starter.inventory}}});
+  });
+  const updated={...starter,health:93};
+  await page.route('**/api/player/save', route => route.fulfill({json:{ok:true,schemaVersion:1,revision:2,updatedAt:2,snapshot:updated}}));
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
+  await page.locator('.nav button[data-page="worldmap"]').click();
+  await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
+  await page.locator('#missionArea .mission-option').first().click();
+  await page.getByRole('button',{name:/Вступить в бой/}).click();
+  await page.getByRole('button',{name:/Обычная атака/}).click();
+  await expect(page.locator('#missionArea')).toContainText('Ход принят сервером.');
+  expect(actionPayload).toMatchObject({runId:'run-clean-0001',expectedSeq:0,action:'attack'});
+  expect(migrationCalls).toBe(0);
+  const result=await page.evaluate(()=>({credits:document.querySelector('#credits')?.textContent,health:window.VEK_ONLINE.snapshot.health,revision:window.VEK_ONLINE.cloudSave.revision}));
+  expect(result).toEqual({credits:'100',health:93,revision:2});
+  const legacy=await page.evaluate(()=>JSON.parse(localStorage.getItem('vek-demo-save')));
+  expect(legacy.credits).toBe(999999);
+});
