@@ -83,11 +83,12 @@ async function handle(request, env) {
     if (!playerId) return response({ error: "unauthorized" }, 401);
     let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
     const regionId = String(body.regionId || ""), taskIndex = Number(body.taskIndex), region = REGION_ENCOUNTERS[regionId];
-    if (!region || !Number.isInteger(taskIndex) || taskIndex < 0 || taskIndex > 4) return response({ error: "invalid_expedition" }, 400);
+    if (!region || !Number.isInteger(taskIndex) || taskIndex < 0 || taskIndex > 7) return response({ error: "invalid_expedition" }, 400);
     const saved = await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!saved) return response({ error: "save_not_migrated" }, 409);
     let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
-    if (snapshot.activeRun) return response({ error: "expedition_already_active" }, 409);
+    // Server expedition ownership is enforced by expedition_runs; a legacy local activeRun
+    // is preserved in the snapshot and must not permanently block future online expeditions.
     const active = await env.DB.prepare("SELECT id FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
     if (active) return response({ error: "expedition_already_active" }, 409);
     const health = Number(snapshot.health), level = Math.max(1, Math.floor(Number(snapshot.level) || 1));
