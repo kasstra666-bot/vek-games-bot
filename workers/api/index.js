@@ -227,10 +227,32 @@ const SERVER_LOOT = {
 };
 const SERVER_RARITY_MULT = {common:1,uncommon:1.3,rare:1.8,epic:2.7,legendary:4};
 const SERVER_REGION_DIFFICULTY = {station:1,market:2,park:3,factory:4};
+const SERVER_BOSSES = {
+ station:{name:"Смотритель Нулевой платформы",icon:"💠",hp:100,attack:8,artifact:"Сердце последнего сигнала",artifactIcon:"💠",stat:"agility",passive:"xp",phases:["Сбой системы","Протокол охоты","Последний сигнал"],moves:["boss_signal","drone_burst"],resistances:{stun:.35,bleed:.15}},
+ market:{name:"Король Неон-маркета",icon:"🪙",hp:125,attack:10,artifact:"Монета короля теней",artifactIcon:"🪙",stat:"strength",passive:"coins",phases:["Хозяин рынка","Неоновая ярость","Королевский приговор"],moves:["frenzy","boss_crown"],resistances:{bleed:.4,stun:.2}},
+ park:{name:"Прародитель мутаций",icon:"🌱",hp:150,attack:12,artifact:"Семя мирового древа",artifactIcon:"🌱",stat:"health",passive:"resources",phases:["Древний инстинкт","Ядовитое цветение","Ярость прародителя"],moves:["toxic","boss_spore"],resistances:{poison:.65,bleed:.2}},
+ factory:{name:"Ядро-колосс Ω",icon:"🔮",hp:175,attack:14,artifact:"Призма сингулярности",artifactIcon:"🔮",stat:"defense",passive:"combat",phases:["Защитный протокол","Перегрузка реактора","Критическая сингулярность"],moves:["fortify","boss_core"],resistances:{poison:.35,bleed:.5,stun:.5}}
+};
+function createServerBossArtifact(snapshot,regionId){
+ const boss=SERVER_BOSSES[regionId],roll=randomFloat(),rarity=roll<.46?"common":roll<.76?"uncommon":roll<.92?"rare":roll<.985?"epic":"legendary";
+ const tiers=["common","uncommon","rare","epic","legendary"],amount=[2,3,4,5,7][tiers.indexOf(rarity)],bonus={[boss.stat]:amount};
+ if(boss.stat==="health")bonus.health=amount*3;
+ const value={common:0,uncommon:0,rare:6,epic:10,legendary:15}[rarity];
+ const passiveText=value?({xp:"Опыт за экспедиции +"+value+"%",coins:"Кредиты за экспедиции +"+value+"%; шанс удвоить выплату "+value+"%",resources:"Шанс дополнительного ресурса +"+value+"%",combat:"Пассивный урон в боях +"+value+"%"}[boss.passive]):"Особых пассивных бонусов нет";
+ const battleText={rare:"Активная способность: Импульсный удар — наносит 230% обычного урона.",epic:"Активная способность: Фазовый щит — полностью блокирует следующую атаку.",legendary:"Активная способность: Сингулярный разлом — наносит 290% урона и восстанавливает 17% здоровья."}[rarity]||"Активной боевой способности нет.";
+ const artifacts=Array.isArray(snapshot.artifacts)?snapshot.artifacts:(snapshot.artifacts=[]);
+ return {uid:"art_"+regionId+"_"+(artifacts.length+1)+"_"+crypto.randomUUID().slice(0,8),region:regionId,name:boss.artifact,icon:boss.artifactIcon,rarity,bonus,passive:boss.passive,passiveValue:value,ability:passiveText+" "+battleText,battleSkill:rarity,description:"Артефакт босса локации «"+({station:"Станция «Эхо»",market:"Неон-маркет",park:"Заросший парк",factory:"Старая фабрика"}[regionId])+"»."};
+}
+function serverBossForExpedition(snapshot,regionId,taskIndex){
+ const story=snapshot.story,chapter=Number.isInteger(story?.chapter)&&story.chapter>=1&&story.chapter<=4?SERVER_STORY_CHAPTERS[story.chapter-1]:null;
+ const indices=chapter?.taskIndices||[0,1,2];
+ return !!(chapter&&story.step===3&&chapter.region===regionId&&indices[2]===taskIndex);
+}
+
 const SERVER_ENEMY_MOVES = {
   ambush:{mult:1.45},drone_burst:{mult:1.55},scavenge:{heal:.09},frenzy:{mult:1.4},precision:{mult:1.3,pierce:.45},
   mutant_slam:{mult:1.5,bleed:true},toxic:{mult:1.15,pierce:.35,poison:true},armored_rush:{mult:1.35,pierce:.25},
-  overload:{mult:1.5},fortify:{heal:.07,guard:true},unstable:{mult:1.65}
+  overload:{mult:1.5},fortify:{heal:.07,guard:true},unstable:{mult:1.65},boss_signal:{mult:1.55,pierce:.35},boss_crown:{mult:1.7,bleed:true},boss_spore:{mult:1.45,pierce:.4,poison:true},boss_core:{mult:1.8,pierce:.3}
 };
 function resolveServerCombatAction(snapshot, combat, action, regionId) {
   const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,flee:0};
@@ -284,8 +306,37 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
   }
   const enemyTick = tickServerStatuses(combat,"enemy");
   if (enemyTick>0) { combat.hp=Math.max(0,combat.hp-enemyTick); notice+=" Эффекты наносят врагу "+enemyTick+" урона."; }
+  if(combat.boss&&combat.hp>0){
+    const ratio=combat.hp/combat.maxHp,nextPhase=ratio<=.3?3:ratio<=.65?2:1;
+    if(nextPhase>(Number(combat.phase)||1)){
+      combat.phase=nextPhase;const boss=SERVER_BOSSES[regionId];
+      combat.skill=boss.moves[nextPhase-2];
+      combat.attack=Math.round((combat.baseAttack||combat.attack)*(nextPhase===2?1.22:1.48));
+      notice+=" ⚠️ ФАЗА "+nextPhase+": "+boss.phases[nextPhase-1]+"! Босс усилился.";effect="enemy-special";
+    }
+  }
   if (combat.hp<=0) {
     combat.hp=0; combat.defeated=true; effect="win";
+    if(combat.boss){
+      const boss=SERVER_BOSSES[regionId],equipped=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact),passive=equipped?.passive,value=Math.max(0,Number(equipped?.passiveValue)||0);
+      let xp=Math.round(100+(SERVER_REGION_DIFFICULTY[regionId]||1)*25),coins=Math.round(80+(SERVER_REGION_DIFFICULTY[regionId]||1)*35);
+      if(passive==="xp")xp=Math.round(xp*(1+value/100));
+      if(passive==="coins"){coins=Math.round(coins*(1+value/100));if(randomFloat()<value/100)coins*=2;}
+      xp=Math.round(xp*(1+combatSkillBonus(snapshot,"xp")/100)*(snapshot.shelterStaffStories?.quartermaster?.choice==="reserve"?1.05:1));
+      coins=Math.round(coins*(1+combatSkillBonus(snapshot,"coins")/100));
+      const artifact=createServerBossArtifact(snapshot,regionId);snapshot.artifacts.push(artifact);
+      snapshot.bossesDefeated=(Number(snapshot.bossesDefeated)||0)+1;
+      addServerXp(snapshot,xp);snapshot.credits=(Number(snapshot.credits)||0)+coins;
+      const regen=Math.min(maxHp-snapshot.health,Math.floor(maxHp*combatSkillBonus(snapshot,"regen")/100));
+      if(regen>0)snapshot.health+=regen;
+      snapshot.runs=(Number(snapshot.runs)||0)+1;
+      combat.reward={xp,coins,artifact,regen};
+      snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];
+      snapshot.log.unshift("Победа над боссом "+combat.name+" — "+artifact.name+" ("+({common:"Обычный",uncommon:"Необычный",rare:"Редкий",epic:"Эпический",legendary:"Легендарный"}[artifact.rarity])+")");
+      advanceServerStory(snapshot,regionId,combat.taskIndex);
+      snapshot.log=snapshot.log.slice(0,6);
+      return {ok:true,action,combat,snapshot,notice:"Босс повержен: +"+xp+" XP, +"+coins+" ₡. Получен артефакт «"+artifact.name+"».",effect};
+    }
     const rarity=SERVER_RARITY_MULT[combat.rarity]||1, difficulty=SERVER_REGION_DIFFICULTY[regionId]||1;
     const xp=Math.round((18+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"xp")/100));
     const coins=Math.round((8+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"coins")/100));
@@ -477,7 +528,7 @@ async function handle(request, env) {
     if (!enemy) return response({ error: "no_combat_encounter" }, 409);
     let combat;
     try { combat = run.combat_json ? JSON.parse(run.combat_json) : null; } catch { return response({ error: "combat_state_corrupt" }, 409); }
-    if (!combat) combat = { name:enemy.name, hp:enemy.hp, maxHp:enemy.maxHp, attack:enemy.attack, agility:enemy.agility, skill:enemy.skill, rarity:enemy.rarity, energy:2, maxEnergy:6, turns:0, enemyStatuses:{}, playerStatuses:{} };
+    if (!combat) combat = { ...enemy, name:enemy.name, hp:enemy.hp, maxHp:enemy.maxHp, attack:enemy.attack, baseAttack:enemy.baseAttack||enemy.attack, agility:enemy.agility, skill:enemy.skill, rarity:enemy.rarity, energy:2, maxEnergy:6, turns:0, phase:enemy.phase||1, taskIndex:run.task_index, enemyStatuses:{}, playerStatuses:{} };
     const result = resolveServerCombatAction(snapshot,combat,action,run.region_id);
     if (result.error) return response({ error:result.error, required:result.required, energy:result.energy }, result.error === "invalid_combat_action" ? 400 : 409);
     const nextSeq = currentSeq + 1, now = Math.floor(Date.now()/1000);
@@ -543,16 +594,21 @@ async function handle(request, env) {
     if (active) return response({ error: "expedition_already_active" }, 409);
     const health = Number(snapshot.health), level = Math.max(1, Math.floor(Number(snapshot.level) || 1));
     if (!Number.isFinite(health) || health <= 0) return response({ error: "insufficient_health" }, 409);
-    const enemyIndex = randomInt(region.enemies.length), encounter = region.enemies[enemyIndex];
-    const willFight = randomInt(10000) < Math.floor(region.danger * 10000);
-    const event = willFight ? null : rollServerEvent(regionId);
-    const scale = enemyScale(level), now = Math.floor(Date.now() / 1000), runId = crypto.randomUUID();
-    const hp = Math.round((encounter[1] + region.difficulty * 3) * scale);
-    const enemy = willFight ? { name: encounter[0], maxHp: hp, hp, attack: Math.round((encounter[2] + region.difficulty) * scale), agility: encounter[3], skill: encounter[4], rarity: region.rarity[enemyIndex] } : null;
+    const scale=enemyScale(level),now=Math.floor(Date.now()/1000),runId=crypto.randomUUID();
+    const isStoryBoss=serverBossForExpedition(snapshot,regionId,taskIndex);
+    let enemy=null,event=null;
+    if(isStoryBoss){
+      const boss=SERVER_BOSSES[regionId],hp=Math.round((boss.hp+region.difficulty*10)*scale),attack=Math.round((boss.attack+region.difficulty)*scale);
+      enemy={name:boss.name,maxHp:hp,hp,attack,baseAttack:attack,agility:5,skill:boss.moves[0],rarity:"divine",boss:true,bossRegion:regionId,phase:1,statusResistances:boss.resistances};
+    }else{
+      const enemyIndex=randomInt(region.enemies.length),encounter=region.enemies[enemyIndex],willFight=randomInt(10000)<Math.floor(region.danger*10000);
+      event=willFight?null:rollServerEvent(regionId);
+      if(willFight){const hp=Math.round((encounter[1]+region.difficulty*3)*scale),attack=Math.round((encounter[2]+region.difficulty)*scale);enemy={name:encounter[0],maxHp:hp,hp,attack,agility:encounter[3],skill:encounter[4],rarity:region.rarity[enemyIndex]};}
+    }
     try {
-      await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, event_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(willFight ? { name:encounter[0], maxHp:hp, hp, attack:Math.round((encounter[2]+region.difficulty)*scale), agility:encounter[3], skill:encounter[4], rarity:region.rarity[enemyIndex] } : null), JSON.stringify(event), now).run();
+      await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, event_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(enemy), JSON.stringify(event), now).run();
     } catch { return response({ error: "expedition_already_active" }, 409); }
-    return response({ ok: true, runId, regionId, taskIndex, enemy:willFight ? { name:encounter[0], maxHp:hp, hp, attack:Math.round((encounter[2]+region.difficulty)*scale), agility:encounter[3], skill:encounter[4], rarity:region.rarity[enemyIndex] } : null, event, status: "active", serverAuthoritative: true }, 201);
+    return response({ ok: true, runId, regionId, taskIndex, enemy, event, status: "active", serverAuthoritative: true }, 201);
   }
 
   if (url.pathname === "/api/player/gear" && request.method === "POST") {
