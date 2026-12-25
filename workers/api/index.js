@@ -89,6 +89,8 @@ const COMBAT_CLASSES = {
   engineer:{strength:4,defense:5,agility:5,health:100},
   medic:{strength:3,defense:5,agility:4,health:115}
 };
+
+const SERVER_GEAR_SLOTS = { jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back" };
 const COMBAT_GEAR = {
   jacket:{defense:2},cap:{agility:1},vest:{defense:3,health:3},cargo:{agility:2},trackers:{agility:2},grips:{defense:2,strength:1},
   fieldpack:{health:8,agility:2},helmet:{defense:3},chest:{defense:6,health:5},pants:{defense:2,agility:1},
@@ -348,6 +350,42 @@ async function handle(request, env) {
       await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(enemy), now).run();
     } catch { return response({ error: "expedition_already_active" }, 409); }
     return response({ ok: true, runId, regionId, taskIndex, enemy, status: "active", serverAuthoritative: true }, 201);
+  }
+
+  if (url.pathname === "/api/player/gear" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const action = body.action, itemId = typeof body.itemId === "string" ? body.itemId : "", slot = typeof body.slot === "string" ? body.slot : "";
+    const expectedRevision = body.expectedRevision;
+    if (!["equip","unequip"].includes(action) || typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_gear_request" }, 400);
+    if (action === "equip" && !Object.prototype.hasOwnProperty.call(SERVER_GEAR_SLOTS, itemId)) return response({ error: "unknown_equipment" }, 400);
+    if (action === "unequip" && !["head","body","legs","feet","hands","back"].includes(slot)) return response({ error: "invalid_equipment_slot" }, 400);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" }, 404);
+    if (Number(saved.revision) !== expectedRevision) return response({ error: "cloud_save_conflict", revision: Number(saved.revision) }, 409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
+    snapshot.equipment = snapshot.equipment && typeof snapshot.equipment === "object" && !Array.isArray(snapshot.equipment) ? snapshot.equipment : {};
+    const targetSlot = action === "equip" ? SERVER_GEAR_SLOTS[itemId] : slot;
+    if (action === "equip") {
+      if (!Number.isSafeInteger(Number(snapshot.inventory[itemId])) || Number(snapshot.inventory[itemId]) < 1) return response({ error: "item_not_owned" }, 409);
+      const previous = snapshot.equipment[targetSlot];
+      if (previous) snapshot.inventory[previous] = (Number(snapshot.inventory[previous]) || 0) + 1;
+      snapshot.inventory[itemId] = Number(snapshot.inventory[itemId]) - 1;
+      if (!snapshot.inventory[itemId]) delete snapshot.inventory[itemId];
+      snapshot.equipment[targetSlot] = itemId;
+    } else {
+      const previous = snapshot.equipment[targetSlot];
+      if (!previous) return response({ error: "equipment_slot_empty" }, 409);
+      snapshot.inventory[previous] = (Number(snapshot.inventory[previous]) || 0) + 1;
+      snapshot.equipment[targetSlot] = null;
+    }
+    snapshot.health = Math.max(0, Math.min(combatMaxHealth(snapshot, combatPlayerStats(snapshot)), Number(snapshot.health) || 0));
+    const now = Math.floor(Date.now() / 1000);
+    const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
+    if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
+    return response({ ok: true, action, slot: targetSlot, snapshot, cloudSave: { schemaVersion: Number(saved.schema_version) || 1, revision: expectedRevision + 1, updatedAt: now } });
   }
   if (url.pathname === "/api/player/class/select" && request.method === "POST") {
     const playerId = await requirePlayer(request, env);

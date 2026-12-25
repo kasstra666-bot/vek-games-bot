@@ -1872,8 +1872,24 @@ function baseStats(){const cl=classes[state.playerClass]||classes.scout;const ou
 function maxHealth(){let gear=0;Object.values(state.equipment||{}).forEach(id=>{gear+=(id&&itemInfo[id]?.bonus?.health)||0});return (classes[state.playerClass]||classes.scout).health+(state.skills?.vitality||0)*5+(state.skills?.survivor||0)*12+(state.skills?.ironBlood||0)*8+gear+((getEquippedArtifact()?.bonus?.health)||0)+(state.shelter?.medbay||0)*12}
 function statsMarkup(){const st=baseStats();return '<div class="stat"><small>❤️ ЗДОРОВЬЕ</small><b>'+state.health+' / '+maxHealth()+'</b></div><div class="stat"><small>⚔️ СИЛА</small><b>'+st.strength+'</b></div><div class="stat"><small>🛡️ ЗАЩИТА</small><b>'+st.defense+'</b></div><div class="stat"><small>⚡ ЛОВКОСТЬ</small><b>'+st.agility+'</b></div><div class="stat"><small>⭐ УРОВЕНЬ</small><b>'+state.level+'</b></div><div class="stat"><small>✨ ОПЫТ</small><b>'+state.xp+' / 100</b></div><div class="stat"><small>🪙 КРЕДИТЫ</small><b>'+state.credits+'</b></div><div class="stat"><small>🧭 ЭКСПЕДИЦИИ</small><b>'+state.runs+'</b></div><div class="stat"><small>👑 ПОБЕДЫ НАД БОССАМИ</small><b>'+(state.bossesDefeated||0)+'</b></div>'}
 function compactStatsMarkup(){const st=baseStats();return '<div class="compact-stat"><span>❤️ '+state.health+'/'+maxHealth()+'</span><span>⚔️ '+st.strength+'</span><span>🛡️ '+st.defense+'</span><span>⚡ '+st.agility+'</span></div>'}
-function equip(id){const it=itemInfo[id];if(!it?.slot||(state.inventory[id]||0)<1)return;const slot=it.slot,old=state.equipment[slot];if(old)state.inventory[old]=(state.inventory[old]||0)+1;state.inventory[id]--;state.equipment[slot]=id;state.health=Math.min(state.health,maxHealth());refresh()}
-function unequip(slot){const id=state.equipment[slot];if(!id)return;state.inventory[id]=(state.inventory[id]||0)+1;state.equipment[slot]=null;state.health=Math.min(state.health,maxHealth());refresh()}
+async function equip(id){
+ const it=itemInfo[id];if(!it?.slot||(state.inventory[id]||0)<1)return;
+ if(window.Telegram?.WebApp?.initData){
+  const online=window.VEK_ONLINE;if(!online?.ready||typeof online.request!=='function'){alert('Серверный персонаж ещё не загружен. Экипировка временно недоступна.');return}
+  try{const result=await online.request('/api/player/gear',{action:'equip',itemId:id,expectedRevision:online.cloudSave.revision});online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);refresh();renderInventory()}
+  catch(error){alert('Сервер отклонил экипировку: '+error.message)}return;
+ }
+ const slot=it.slot,old=state.equipment[slot];if(old)state.inventory[old]=(state.inventory[old]||0)+1;state.inventory[id]--;state.equipment[slot]=id;state.health=Math.min(state.health,maxHealth());refresh()
+}
+async function unequip(slot){
+ const id=state.equipment[slot];if(!id)return;
+ if(window.Telegram?.WebApp?.initData){
+  const online=window.VEK_ONLINE;if(!online?.ready||typeof online.request!=='function'){alert('Серверный персонаж ещё не загружен. Снятие экипировки временно недоступно.');return}
+  try{const result=await online.request('/api/player/gear',{action:'unequip',slot,expectedRevision:online.cloudSave.revision});online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);refresh();renderInventory()}
+  catch(error){alert('Сервер отклонил снятие экипировки: '+error.message)}return;
+ }
+ state.inventory[id]=(state.inventory[id]||0)+1;state.equipment[slot]=null;state.health=Math.min(state.health,maxHealth());refresh()
+}
 function bonusText(b){return Object.entries(b||{}).map(([k,v])=>({strength:'Сила',defense:'Защита',agility:'Ловкость',health:'Макс. здоровье'}[k]+' +'+v)).join(' · ')||'Без бонусов'}
 function compareGear(id){const it=itemInfo[id];if(!it?.slot)return;const oldId=state.equipment[it.slot],old=oldId?itemInfo[oldId]:null,keys=['strength','defense','agility','health'],labels={strength:'Сила',defense:'Защита',agility:'Ловкость',health:'Макс. здоровье'};const lines=keys.map(k=>({k,d:(it.bonus?.[k]||0)-(old?.bonus?.[k]||0)})).filter(x=>x.d!==0).map(x=>labels[x.k]+': '+(x.d>0?'+':'')+x.d);document.getElementById('gearCompare').innerHTML='<b>Сравнение: '+it.name+'</b><small>Сейчас надето: '+(old?old.name:'ничего')+'</small><p>'+(lines.length?lines.join(' · '):'Характеристики не изменятся')+'</p>'}
 function gearRarityColorFromRarity(r){return ({common:'#b8c4d8',uncommon:'#63e6a5',rare:'#63c9ff',epic:'#bd91ff',legendary:'#ffd36a'})[r]||'#bd91ff'}
