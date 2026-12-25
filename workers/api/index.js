@@ -27,6 +27,7 @@ const SERVER_SKILLS = {
 const SESSION_TTL = 60 * 60 * 24 * 30;
 const TELEGRAM_MAX_AGE = 60 * 60 * 24;
 function response(data, status = 200, headers = {}) { return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } }); }
+function isPvpLockConflict(error) { return /pvp_player_engaged|pvp_duel_player_locks/i.test(String(error?.message||error)); }
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
@@ -765,6 +766,7 @@ async function handle(request, env) {
     if(!playerId)return response({error:"unauthorized"},401);
     const now=Math.floor(Date.now()/1000);
     await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE expires_at<=?").bind(now).run();
+    await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='pending' AND created_at<=?").bind(now,now,now-600).run();
     const queued=await env.DB.prepare("SELECT rating,joined_at,expires_at FROM pvp_duel_queue WHERE player_id=? AND expires_at>?").bind(playerId,now).first();
     if(!queued)return response({ok:true,status:"idle",queue:null});
     const counts=await env.DB.prepare("SELECT COUNT(*) AS total,SUM(CASE WHEN joined_at<=? THEN 1 ELSE 0 END) AS position FROM pvp_duel_queue WHERE expires_at>?").bind(Number(queued.joined_at),now).first();
@@ -807,7 +809,9 @@ async function handle(request, env) {
       return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,matchmakingRetry:true});
     }
     const duelId=crypto.randomUUID();
-    const inserted=await env.DB.prepare("INSERT OR IGNORE INTO pvp_duels (id,challenger_id,challenged_id,status,region_id,created_at,updated_at) SELECT ?,?,?, 'pending',?,?,? WHERE EXISTS (SELECT 1 FROM pvp_duel_queue WHERE player_id=? AND expires_at>?) AND EXISTS (SELECT 1 FROM pvp_duel_queue WHERE player_id=? AND expires_at>?) AND NOT EXISTS (SELECT 1 FROM pvp_duels d WHERE d.status IN ('pending','active') AND (d.challenger_id IN (?,?) OR d.challenged_id IN (?,?))) AND NOT EXISTS (SELECT 1 FROM expedition_runs WHERE player_id IN (?,?) AND status='active') AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id IN (?,?) AND e.status='active') RETURNING id").bind(duelId,playerId,candidateId,regionId,now,now,playerId,now,candidateId,now,playerId,candidateId,playerId,candidateId,playerId,candidateId,playerId,candidateId).first();
+    let inserted;
+    try { inserted=await env.DB.prepare("INSERT OR IGNORE INTO pvp_duels (id,challenger_id,challenged_id,status,region_id,created_at,updated_at) SELECT ?,?,?, 'pending',?,?,? WHERE EXISTS (SELECT 1 FROM pvp_duel_queue WHERE player_id=? AND expires_at>?) AND EXISTS (SELECT 1 FROM pvp_duel_queue WHERE player_id=? AND expires_at>?) AND NOT EXISTS (SELECT 1 FROM pvp_duels d WHERE d.status IN ('pending','active') AND (d.challenger_id IN (?,?) OR d.challenged_id IN (?,?))) AND NOT EXISTS (SELECT 1 FROM expedition_runs WHERE player_id IN (?,?) AND status='active') AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id IN (?,?) AND e.status='active') RETURNING id").bind(duelId,playerId,candidateId,regionId,now,now,playerId,now,candidateId,now,playerId,candidateId,playerId,candidateId,playerId,candidateId,playerId,candidateId).first(); }
+    catch(error) { if(isPvpLockConflict(error)) return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,matchmakingRetry:true}); throw error; }
     if(!inserted?.id)return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,matchmakingRetry:true});
     await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE player_id IN (?,?) AND EXISTS (SELECT 1 FROM pvp_duels WHERE id=? AND status='pending')").bind(playerId,candidateId,duelId).run();
     return response({ok:true,status:"matched",duel:{id:duelId,status:"pending",regionId,targetName:candidate.first_name||"Выживший"},notice:"СОПЕРНИК НАЙДЕН. ОЖИДАЕТСЯ ПОДТВЕРЖДЕНИЕ ДУЭЛИ."},201);
@@ -823,6 +827,8 @@ async function handle(request, env) {
   if (url.pathname === "/api/pvp" && request.method === "GET") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error:"unauthorized" },401);
+    const now=Math.floor(Date.now()/1000);
+    await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='pending' AND created_at<=? AND (challenger_id=? OR challenged_id=?)").bind(now,now,now-600,playerId,playerId).run();
     const rows = (await env.DB.prepare("SELECT d.id,d.challenger_id,d.challenged_id,d.status,d.region_id,d.action_seq,d.created_at,d.updated_at,d.winner_id,p1.public_id AS challenger_public_id,p1.first_name AS challenger_name,p2.public_id AS challenged_public_id,p2.first_name AS challenged_name FROM pvp_duels d JOIN players p1 ON p1.telegram_id=d.challenger_id JOIN players p2 ON p2.telegram_id=d.challenged_id WHERE (d.challenger_id=? OR d.challenged_id=?) AND d.status IN ('pending','active') ORDER BY d.updated_at DESC LIMIT 30").bind(playerId,playerId).all()).results || [];
     return response({ok:true,duels:rows.map(row=>({id:row.id,status:row.status,regionId:row.region_id,actionSeq:Number(row.action_seq)||0,createdAt:row.created_at,updatedAt:row.updated_at,incoming:row.challenged_id===playerId,opponent:{publicId:row.challenger_id===playerId?row.challenged_public_id:row.challenger_public_id,firstName:row.challenger_id===playerId?(row.challenged_name||"Выживший"):(row.challenger_name||"Выживший")}}))});
   }
@@ -973,7 +979,10 @@ async function handle(request, env) {
     const active=await env.DB.prepare("SELECT 1 AS active FROM pvp_duels WHERE status IN ('pending','active') AND (challenger_id IN (?,?) OR challenged_id IN (?,?)) LIMIT 1").bind(playerId,opponentId,playerId,opponentId).first();
     if(active)return response({error:"pvp_already_engaged"},409);
     const now=Math.floor(Date.now()/1000),id=crypto.randomUUID();
-    const inserted=await env.DB.prepare("INSERT INTO pvp_duels (id,challenger_id,challenged_id,status,region_id,created_at,updated_at) VALUES (?,?,?,'pending',?,?,?)").bind(id,playerId,opponentId,regionId,now,now).run();
+    await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='pending' AND created_at<=? AND (challenger_id IN (?,?) OR challenged_id IN (?,?))").bind(now,now,now-600,playerId,opponentId,playerId,opponentId).run();
+    let inserted;
+    try { inserted=await env.DB.prepare("INSERT INTO pvp_duels (id,challenger_id,challenged_id,status,region_id,created_at,updated_at) VALUES (?,?,?,'pending',?,?,?)").bind(id,playerId,opponentId,regionId,now,now).run(); }
+    catch(error) { if(isPvpLockConflict(error)) return response({error:"pvp_already_engaged"},409); throw error; }
     if(Number(inserted.meta?.changes||0)!==1)return response({error:"pvp_challenge_conflict"},409);
     await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE player_id IN (?,?)").bind(playerId,opponentId).run();
     return response({ok:true,duel:{id,status:"pending",regionId,createdAt:now}},201);
