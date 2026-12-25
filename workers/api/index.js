@@ -1154,8 +1154,8 @@ async function handle(request, env) {
     const after=urlCursor===null?0:Number(urlCursor);
     if(!Number.isSafeInteger(after)||after<0)return response({error:"invalid_chat_cursor"},400);
     const rows=(await env.DB.prepare(after>0
-      ?"SELECT m.id,m.player_id,m.display_name,m.message,m.created_at FROM squad_chat_messages m JOIN player_squad_members sm ON sm.squad_id=m.squad_id WHERE m.squad_id=? AND m.id>? ORDER BY m.id ASC LIMIT 50"
-      :"SELECT id,player_id,display_name,message,created_at FROM (SELECT m.id,m.player_id,m.display_name,m.message,m.created_at FROM squad_chat_messages m JOIN player_squad_members sm ON sm.squad_id=m.squad_id WHERE m.squad_id=? ORDER BY m.id DESC LIMIT 50) ORDER BY id ASC"
+      ?"SELECT id,player_id,display_name,message,created_at FROM squad_chat_messages WHERE squad_id=? AND id>? ORDER BY id ASC LIMIT 50"
+      :"SELECT id,player_id,display_name,message,created_at FROM (SELECT id,player_id,display_name,message,created_at FROM squad_chat_messages WHERE squad_id=? ORDER BY id DESC LIMIT 50) ORDER BY id ASC"
     ).bind(membership.squad_id,...(after>0?[after]:[])).all()).results||[];
     return response({ok:true,messages:rows.map(row=>({id:Number(row.id),displayName:row.display_name,message:row.message,createdAt:Number(row.created_at),self:String(row.player_id)===playerId})),nextCursor:rows.length?Number(rows[rows.length-1].id):after});
   }
