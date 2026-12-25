@@ -251,3 +251,6 @@ Worker и D1 ещё не настроены для production: `wrangler.toml` �
 ## Persistent squad chat
 
 Squad chat history is stored in D1 (squad_chat_messages) and is available through the authenticated /api/social/squad/chat endpoints. Message writes use an idempotency key, enforce membership and per-player rate limits, and broadcast only after persistence. Realtime delivery uses a squad-scoped SquadRoom Durable Object; clients obtain a short-lived, single-use ticket from /api/social/squad/chat/ticket before opening the WebSocket. The room revalidates membership on connection and before each broadcast. D1 schema additions are migrations 0015_squad_chat.sql and 0016_squad_chat_tickets.sql; the Durable Object class is introduced with Wrangler migration tag v1.
+
+
+CI validation branch for the online-world integration; no runtime behavior changes.
