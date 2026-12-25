@@ -27,6 +27,7 @@ test('online client is included without changing legacy save key', async ({ page
 
 test('Telegram migration exposes guarded server expedition methods', async ({ page }) => {
   await page.addInitScript(() => {
+    localStorage.setItem('vek-demo-save', JSON.stringify({ tutorialCompleted: true, tutorialStep: 0 }));
     window.VEK_API_BASE = 'https://api.vek.test';
     window.Telegram = { WebApp: { initData: 'signed-init-data' } };
   });
