@@ -66,6 +66,15 @@
       } catch (error) {
         online.combatUnavailableReason = error.message;
       }
+      if (online.cloudSave) {
+        try {
+          const active = await online.getActiveExpedition();
+          if (active.expedition && window.VEK_GAME_BRIDGE?.resumeServerExpedition) {
+            const cloud = await online.getCloudSave();
+            window.VEK_GAME_BRIDGE.resumeServerExpedition(active.expedition, cloud.snapshot);
+          }
+        } catch {}
+      }
       window.dispatchEvent(new CustomEvent('vek-online-ready', { detail: window.VEK_ONLINE }));
     } catch (error) {
       setStatus(error.message === 'server_not_configured' ? 'СЕТЬ: СЕРВЕР НЕ НАСТРОЕН' : 'СЕТЬ: ОФЛАЙН · ПРОГРЕСС ЛОКАЛЬНО', 'local');
