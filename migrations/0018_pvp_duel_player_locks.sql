@@ -54,4 +54,18 @@ AFTER UPDATE OF status ON pvp_duels
 WHEN NEW.status NOT IN ('pending','active')
 BEGIN
   DELETE FROM pvp_duel_player_locks WHERE duel_id = NEW.id;
+
+  -- Older installations may contain overlapping duels from before locks existed.
+  -- Keep each participant reserved by any remaining pending/active duel.
+  INSERT OR IGNORE INTO pvp_duel_player_locks (player_id, duel_id)
+  SELECT NEW.challenger_id, id FROM pvp_duels
+  WHERE status IN ('pending','active')
+    AND (challenger_id = NEW.challenger_id OR challenged_id = NEW.challenger_id)
+  ORDER BY updated_at ASC, id ASC LIMIT 1;
+
+  INSERT OR IGNORE INTO pvp_duel_player_locks (player_id, duel_id)
+  SELECT NEW.challenged_id, id FROM pvp_duels
+  WHERE status IN ('pending','active')
+    AND (challenger_id = NEW.challenged_id OR challenged_id = NEW.challenged_id)
+  ORDER BY updated_at ASC, id ASC LIMIT 1;
 END;
