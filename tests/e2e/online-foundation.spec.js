@@ -25,6 +25,7 @@ test('online client no longer exposes a local-save import control', async ({ pag
 
 
 test('Telegram session hydrates the UI from the server and ignores legacy browser progress', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.Telegram = window.Telegram || {};' }));
   await page.addInitScript(() => {
     localStorage.setItem('vek-demo-save', JSON.stringify({ level: 99, credits: 999999, skillPoints: 999 }));
     window.Telegram = { WebApp: { initData: 'signed-test-init-data', ready() {}, expand() {}, initDataUnsafe: { user: { first_name: 'Тест' } } } };
@@ -52,6 +53,7 @@ test('Telegram session hydrates the UI from the server and ignores legacy browse
 
 test('skill progression is submitted as a server command and uses the returned cloud state', async ({ page }) => {
   let submitted = null;
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.Telegram = window.Telegram || {};' }));
   await page.addInitScript(() => {
     window.Telegram = { WebApp: { initData: 'signed-test-init-data', ready() {}, expand() {}, initDataUnsafe: { user: { first_name: 'Тест' } } } };
   });
@@ -79,6 +81,7 @@ test('skill progression is submitted as a server command and uses the returned c
   });
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ');
+  await page.evaluate(() => show('profile'));
   await page.locator('#skillTree .skill-card button:not([disabled])').first().click();
   await expect.poll(() => submitted).toEqual({ skillId: 'power', expectedRevision: 6 });
   await expect(page.locator('#skillPoints')).toHaveText('0');
