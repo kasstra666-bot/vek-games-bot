@@ -1678,7 +1678,7 @@ async function submitServerCombatAction(action){
   if(Number.isFinite(Number(player.skillPoints)))state.skillPoints=Number(player.skillPoints);
   if(player.stats&&typeof player.stats==='object')f.serverStats=player.stats;
   if(Number.isFinite(Number(player.maxHealth)))f.serverMaxHealth=Number(player.maxHealth);
-  window.VEK_ONLINE?.acceptLocalState(state);
+  if(window.VEK_ONLINE?.combatReady)window.VEK_ONLINE.acceptLocalState(state);
   if(result.status!=='active')window.VEK_ONLINE?.disableCombat();
   if(result.status==='completed'){f.defeated=true;f.reward=result.reward||f.reward||{};f.notice=result.notice||'Противник повержен. Награда сохранена сервером.';f.effect='win';}
   else if(result.status==='abandoned'){f.lost=true;f.notice=result.notice||'Экспедиция завершена отступлением.';}
