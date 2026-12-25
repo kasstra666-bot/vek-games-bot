@@ -805,7 +805,7 @@ async function handle(request, env) {
     }
     const now=Math.floor(Date.now()/1000),nextSeq=seq+1,status=finished?"completed":"active",winner=finished?playerId:null;
     const publicResult={ok:true,duelId,status,action,notice,effect,actionSeq:nextSeq,yourTurn:!finished&&combat.turn===playerId,winner:winner?"you":null,combat:{round:combat.round,turn:combat.turn,players:Object.fromEntries(Object.entries(combat.players).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}};
-    const statements=[],finalSaveRevisions=[];
+    const statements=[],finalSaveRevisions=[],saveUpdates=[];
     if(finished){
       for(const id of [duel.challenger_id,duel.challenged_id]){
         const saved=await env.DB.prepare("SELECT snapshot_json,revision FROM player_saves WHERE player_id=?").bind(id).first();
@@ -813,17 +813,25 @@ async function handle(request, env) {
         let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
         const revision=Number(saved.revision);
         snapshot.health=Math.max(1,Math.min(combat.players[id].maxHealth,Number(combat.players[id].health)||1));
-        statements.push(env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=?").bind(JSON.stringify(snapshot),now,id,revision));
+        saveUpdates.push(env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM pvp_duels WHERE id=? AND status='completed' AND action_seq=? AND last_action_id=?)").bind(JSON.stringify(snapshot),now,id,revision,duelId,nextSeq,actionId));
         finalSaveRevisions.push({id,revision:revision+1});
       }
     }
-    let duelUpdate="UPDATE pvp_duels SET combat_json=?,action_seq=action_seq+1,status=?,winner_id=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND combat_json=?";
-    const duelBindings=[JSON.stringify(combat),status,winner,now,finished?now:null,duelId,seq,duel.combat_json];
+    let duelUpdate="UPDATE pvp_duels SET combat_json=?,action_seq=action_seq+1,last_action_id=?,status=?,winner_id=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND combat_json=?";
+    const duelBindings=[JSON.stringify(combat),actionId,status,winner,now,finished?now:null,duelId,seq,duel.combat_json];
     if(finished){
       duelUpdate+=" AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)";
-      duelBindings.push(finalSaveRevisions[0].id,finalSaveRevisions[0].revision,finalSaveRevisions[1].id,finalSaveRevisions[1].revision);
+      duelBindings.push(finalSaveRevisions[0].id,finalSaveRevisions[0].revision-1,finalSaveRevisions[1].id,finalSaveRevisions[1].revision-1);
     }
     statements.push(env.DB.prepare(duelUpdate).bind(...duelBindings));
+    statements.push(...saveUpdates);
+    let actionInsert="INSERT INTO pvp_duel_actions (action_id,duel_id,player_id,action_seq,result_json,created_at) SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM pvp_duels WHERE id=? AND status=? AND action_seq=? AND last_action_id=?)";
+    const actionBindings=[actionId,duelId,playerId,nextSeq,JSON.stringify(publicResult),now,duelId,status,nextSeq,actionId];
+    if(finished){
+      actionInsert+=" AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)";
+      actionBindings.push(finalSaveRevisions[0].id,finalSaveRevisions[0].revision,finalSaveRevisions[1].id,finalSaveRevisions[1].revision);
+    }
+    statements.push(env.DB.prepare(actionInsert).bind(...actionBindings));
     let ratingAward=null;
     if(finished){
       const winnerRow=await env.DB.prepare("SELECT rating FROM pvp_ratings WHERE player_id=?").bind(winner).first();
@@ -835,18 +843,12 @@ async function handle(request, env) {
       const winnerAfter=winnerBefore+winnerDelta,loserAfter=loserBefore+loserDelta;
       ratingAward={winner:{before:winnerBefore,after:winnerAfter,delta:winnerDelta},loser:{before:loserBefore,after:loserAfter,delta:loserDelta}};
       publicResult.rating=playerId===winner?{you:ratingAward.winner,opponent:ratingAward.loser}:{you:ratingAward.loser,opponent:ratingAward.winner};
-    }
-    statements.push(env.DB.prepare("INSERT INTO pvp_duel_actions (action_id,duel_id,player_id,action_seq,result_json,created_at) VALUES (?,?,?,?,?,?)").bind(actionId,duelId,playerId,nextSeq,JSON.stringify(publicResult),now));
-    if(finished){
-      const loserId=winner===duel.challenger_id?duel.challenged_id:duel.challenger_id;
-      statements.push(env.DB.prepare("INSERT INTO pvp_duel_results (duel_id,winner_id,loser_id,winner_rating_before,winner_rating_after,loser_rating_before,loser_rating_after,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(duelId,winner,loserId,ratingAward.winner.before,ratingAward.winner.after,ratingAward.loser.before,ratingAward.loser.after,now));
-      statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) VALUES (?,?,1,0,1,?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+(excluded.rating-1000)),wins=pvp_ratings.wins+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(winner,1000+ratingAward.winner.delta,now));
-      statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) VALUES (?,?,0,1,1,?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+(excluded.rating-1000)),losses=pvp_ratings.losses+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(loserId,1000+ratingAward.loser.delta,now));
+      statements.push(env.DB.prepare("INSERT INTO pvp_duel_results (duel_id,winner_id,loser_id,winner_rating_before,winner_rating_after,loser_rating_before,loser_rating_after,created_at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM pvp_duel_actions WHERE action_id=? AND duel_id=? AND action_seq=?)").bind(duelId,winner,loserId,ratingAward.winner.before,ratingAward.winner.after,ratingAward.loser.before,ratingAward.loser.after,now,actionId,duelId,nextSeq));
+      statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) SELECT ?,?,1,0,1,? WHERE EXISTS (SELECT 1 FROM pvp_duel_results WHERE duel_id=?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+(excluded.rating-1000)),wins=pvp_ratings.wins+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(winner,1000+ratingAward.winner.delta,now,duelId));
+      statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) SELECT ?,?,0,1,1,? WHERE EXISTS (SELECT 1 FROM pvp_duel_results WHERE duel_id=?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+(excluded.rating-1000)),losses=pvp_ratings.losses+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(loserId,1000+ratingAward.loser.delta,now,duelId));
     }
     const writes=await env.DB.batch(statements);
-    const offset=finished?2:0;
-    const expectedWrites=finished?5:2;
-    if(writes.slice(0,offset).some(item=>Number(item?.meta?.changes||0)!==1)||writes.slice(offset,offset+expectedWrites).some(item=>Number(item?.meta?.changes||0)!==1))return response({error:"pvp_action_conflict"},409);
+    if(writes.length!==statements.length||writes.some(item=>Number(item?.meta?.changes||0)!==1))return response({error:"pvp_action_conflict"},409);
     return response(publicResult);
   }
 
