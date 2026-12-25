@@ -379,6 +379,28 @@ async function handle(request, env) {
     } catch { return response({ error: "expedition_already_active" }, 409); }
     return response({ ok: true, runId, regionId, taskIndex, enemy, status: "active", serverAuthoritative: true }, 201);
   }
+  if (url.pathname === "/api/player/class" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const classId = String(body.classId || ""), expectedRevision = Number(body.expectedRevision);
+    if (!Object.prototype.hasOwnProperty.call(COMBAT_CLASSES,classId) || !Number.isInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_class_request" },400);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" },409);
+    if (Number(saved.revision) !== expectedRevision) return response({ error: "stale_save", revision:Number(saved.revision) },409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error:"save_corrupt" },409); }
+    const now = Date.now(), currentClass = COMBAT_CLASSES[snapshot.playerClass] ? snapshot.playerClass : "scout";
+    if (classId !== currentClass && snapshot.classChangedAt && now - Number(snapshot.classChangedAt) < 86400000) return response({ error:"class_change_cooldown", availableAt:Number(snapshot.classChangedAt)+86400000 },409);
+    const oldMax = combatMaxHealth(snapshot,combatPlayerStats(snapshot)), oldHealth = Math.max(0,Math.min(oldMax,Number(snapshot.health)||0));
+    if (classId !== currentClass) { snapshot.playerClass = classId; snapshot.classChangedAt = now; }
+    snapshot.classSelectionConfirmed = true;
+    const newMax = combatMaxHealth(snapshot,combatPlayerStats(snapshot));
+    snapshot.health = Math.max(1,Math.min(newMax,Math.round(newMax*(oldHealth/Math.max(1,oldMax)))));
+    const updatedAt = Math.floor(now/1000);
+    const write = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot),updatedAt,playerId,expectedRevision).run();
+    if (Number(write.meta?.changes || 0) !== 1) return response({ error:"stale_save" },409);
+    return response({ ok:true, snapshot, cloudSave:{schemaVersion:1,revision:expectedRevision+1,updatedAt} });
+  }
   if (url.pathname === "/api/player/gear" && request.method === "POST") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
