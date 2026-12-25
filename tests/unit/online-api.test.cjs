@@ -276,3 +276,18 @@ test('server rejects unknown classes and stale class selection revisions', async
   assert.equal(stale.status, 409);
   assert.equal(fixture.getSnapshot().playerClass, 'scout');
 });
+
+test('class selection preserves health ratio including equipped gear and vitality talents', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({
+    playerClass: 'scout', classChangedAt: null, health: 54,
+    equipment: { body: 'vest' }, skills: { vitality: 1 }, shelter: { medbay: 0 }
+  }, 9);
+  const response = await worker.fetch(new Request('https://api.example/api/player/class/select', {
+    method: 'POST', headers: { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ playerClass: 'soldier', expectedRevision: 9 })
+  }), fixture.env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.health, 64);
+});
