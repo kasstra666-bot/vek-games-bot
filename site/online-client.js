@@ -52,7 +52,15 @@
       this.activeExpedition=activeExpedition;
       return result;
     },
-    async resolveExpeditionEvent(runId,actionId,expectedSeq,choiceId) {\n      if(!session?.token)throw new Error('session_missing');\n      const result=await request('/api/expeditions/event/resolve',session.token,{runId,actionId,expectedSeq,choiceId,expectedRevision:this.cloudSave.revision});\n      if(result.snapshot){this.snapshot=result.snapshot;this.cloudSave=result.cloudSave;}\n      else {await this.refreshCloudSnapshot();}\n      if(activeExpedition?.runId===runId){activeExpedition=null;this.activeExpedition=null;}\n      return result;\n    },\n    async submitCombatAction(runId,actionId,expectedSeq,action) {
+    async resolveExpeditionEvent(runId,actionId,expectedSeq,choiceId) {
+      if(!session?.token)throw new Error('session_missing');
+      const result=await request('/api/expeditions/event/resolve',session.token,{runId,actionId,expectedSeq,choiceId,expectedRevision:this.cloudSave.revision});
+      if(result.snapshot){this.snapshot=result.snapshot;this.cloudSave=result.cloudSave;}
+      else {await this.refreshCloudSnapshot();}
+      if(activeExpedition?.runId===runId){activeExpedition=null;this.activeExpedition=null;}
+      return result;
+    },
+    async submitCombatAction(runId,actionId,expectedSeq,action) {
       if(!session?.token)throw new Error('session_missing');
       const result=await request('/api/expeditions/action',session.token,{runId,actionId,expectedSeq,action});
       if(activeExpedition?.runId===runId){activeExpedition.combat=result.combat;activeExpedition.actionSeq=result.actionSeq;}
