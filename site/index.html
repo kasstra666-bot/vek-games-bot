@@ -2223,7 +2223,7 @@ function showShopTab(tab){
 async function refreshPlayerMarket(){
  const online=window.VEK_ONLINE,el=document.getElementById('marketResult');
  if(!online?.ready){if(el)el.textContent='Общий рынок доступен после подключения серверного персонажа в Telegram.';return}
- try{await online.refreshMarket();renderPlayerMarket();if(el)el.textContent='Список предложений синхронизирован.';}
+ try{const snapshot=await online.refreshCloudSnapshot();applyOnlineSnapshot(snapshot);await online.refreshMarket();renderPlayerMarket();if(el)el.textContent='Список предложений и облачный баланс синхронизированы.';}
  catch(error){if(el)el.textContent='Не удалось загрузить общий рынок: '+error.message;}
 }
 function renderPlayerMarket(){
