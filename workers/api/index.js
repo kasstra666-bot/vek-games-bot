@@ -57,6 +57,21 @@ async function verifyTelegramInitData(initData, botToken) {
   if (!user || !Number.isSafeInteger(Number(user.id)) || Number(user.id) <= 0) throw new Error("telegram_user_invalid");
   return { id: String(user.id), username: typeof user.username === "string" ? user.username.slice(0, 64) : null, firstName: typeof user.first_name === "string" ? user.first_name.slice(0, 64) : "Выживший" };
 }
+async function verifyTelegramLoginWidget(payload, botToken) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) || !botToken) throw new Error("telegram_auth_missing");
+  const suppliedHash = typeof payload.hash === "string" ? payload.hash : "";
+  if (!/^[a-f0-9]{64}$/i.test(suppliedHash)) throw new Error("telegram_hash_invalid");
+  const entries = Object.entries(payload).filter(([key]) => key !== "hash");
+  if (!entries.length || entries.some(([key, value]) => !/^[a-z_]+$/.test(key) || !["string","number"].includes(typeof value) || String(value).length > 2048 || (typeof value === "number" && !Number.isFinite(value)))) throw new Error("telegram_payload_invalid");
+  const checkString = entries.sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => key + "=" + String(value)).join("\n");
+  const secret = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(botToken)));
+  const calculated = bytesToHex(await hmac(secret, checkString));
+  if (!safeEqual(calculated.toLowerCase(), suppliedHash.toLowerCase())) throw new Error("telegram_signature_invalid");
+  const now = Math.floor(Date.now() / 1000), authDate = Number(payload.auth_date), id = Number(payload.id);
+  if (!Number.isSafeInteger(authDate) || authDate > now + 60 || now - authDate > 600) throw new Error("telegram_auth_expired");
+  if (!Number.isSafeInteger(id) || id <= 0 || typeof payload.first_name !== "string" || !payload.first_name.trim()) throw new Error("telegram_user_invalid");
+  return { id: String(id), username: typeof payload.username === "string" ? payload.username.slice(0, 64) : null, firstName: payload.first_name.slice(0, 64) || "Выживший" };
+}
 function bearer(request) { const value = request.headers.get("Authorization") || ""; return value.startsWith("Bearer ") ? value.slice(7).trim() : ""; }
 async function requirePlayer(request, env) {
   const token = bearer(request); if (!token || token.length > 256) return null;
@@ -64,6 +79,16 @@ async function requirePlayer(request, env) {
   const row = await env.DB.prepare("SELECT player_id FROM sessions WHERE token_hash = ? AND expires_at > ?").bind(tokenHash, Math.floor(Date.now() / 1000)).first();
   return row ? String(row.player_id) : null;
 }
+async function createTelegramSession(user, env) {
+  const now = Math.floor(Date.now() / 1000);
+  const generatedPublicId = crypto.randomUUID().replaceAll("-", "").slice(0,12);
+  await env.DB.prepare("INSERT INTO players (telegram_id, username, first_name, created_at, updated_at, public_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name, updated_at=excluded.updated_at").bind(user.id, user.username, user.firstName, now, now, generatedPublicId).run();
+  const publicProfile = await env.DB.prepare("SELECT public_id FROM players WHERE telegram_id = ?").bind(user.id).first();
+  const token = crypto.randomUUID() + "." + crypto.randomUUID(), tokenHash = await sha256(token);
+  await env.DB.prepare("INSERT INTO sessions (token_hash, player_id, expires_at, created_at) VALUES (?, ?, ?, ?)").bind(tokenHash, user.id, now + SESSION_TTL, now).run();
+  return { ok: true, token, expiresAt: now + SESSION_TTL, player: { id: user.id, publicId:publicProfile?.public_id || null, username: user.username, firstName: user.firstName } };
+}
+
 const SERVER_REGION_EVENTS={
 station:[['common','Брошенный рюкзак','Платформа станции «Эхо»','У колонны забыли потёртый рюкзак. Внутри слышен тихий звон.'],['uncommon','Запертый вагон','Старый поезд в тоннеле','Двери вагона заклинило, но внутри видны ящики с припасами.'],['rare','Скрытая диспетчерская','Подземный пост управления','За стеновой панелью обнаружен работающий терминал управления путями.'],['epic','Поезд-призрак','Закрытая ветка метро','На пустой ветке сам собой включился состав. Внутри мерцает голубой свет.'],['legendary','Ядро последнего сигнала','Нулевая платформа','Под платформой найден передатчик, который продолжает посылать сигнал сквозь разрушенный город.']],
 market:[['common','Опустевший прилавок','Торговый ряд Неон-маркета','Под прилавком осталась герметичная коробка с батареями и деталями.'],['uncommon','Торговец в маске','Переулок за неоновой вывеской','Незнакомец предлагает обменять редкие детали на информацию о безопасных маршрутах.'],['rare','Чёрный терминал','Подпольная лавка','Терминал хранит список тайников и закрытых складов маркета.'],['epic','Аукцион последнего света','Секретный зал под рынком','На закрытом аукционе продают довоенные технологии. Один лот явно выделяется.'],['legendary','Хранилище Неон-маркета','Подземный торговый банк','За бронированной дверью обнаружен сейф с запасом довоенных энергоячеек.']],
@@ -661,13 +686,13 @@ async function handle(request, env) {
     if (!env.DB || !env.BOT_TOKEN) return response({ error: "server_not_configured" }, 503);
     let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
     let user; try { user = await verifyTelegramInitData(body.initData, env.BOT_TOKEN); } catch (error) { return response({ error: error.message || "telegram_auth_failed" }, 401); }
-    const now = Math.floor(Date.now() / 1000);
-    const generatedPublicId = crypto.randomUUID().replaceAll("-", "").slice(0,12);
-    await env.DB.prepare("INSERT INTO players (telegram_id, username, first_name, created_at, updated_at, public_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name, updated_at=excluded.updated_at").bind(user.id, user.username, user.firstName, now, now, generatedPublicId).run();
-    const publicProfile = await env.DB.prepare("SELECT public_id FROM players WHERE telegram_id = ?").bind(user.id).first();
-    const token = crypto.randomUUID() + "." + crypto.randomUUID(), tokenHash = await sha256(token);
-    await env.DB.prepare("INSERT INTO sessions (token_hash, player_id, expires_at, created_at) VALUES (?, ?, ?, ?)").bind(tokenHash, user.id, now + SESSION_TTL, now).run();
-    return response({ ok: true, token, expiresAt: now + SESSION_TTL, player: { id: user.id, publicId:publicProfile?.public_id || null, username: user.username, firstName: user.firstName } });
+    return response(await createTelegramSession(user, env));
+  }
+  if (url.pathname === "/api/auth/telegram-widget" && request.method === "POST") {
+    if (!env.DB || !env.BOT_TOKEN) return response({ error: "server_not_configured" }, 503);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    let user; try { user = await verifyTelegramLoginWidget(body, env.BOT_TOKEN); } catch (error) { return response({ error: error.message || "telegram_auth_failed" }, 401); }
+    return response(await createTelegramSession(user, env));
   }
 
   if (url.pathname === "/api/social/overview" && request.method === "GET") {
