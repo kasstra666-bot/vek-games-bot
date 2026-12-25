@@ -736,7 +736,8 @@ async function handle(request, env) {
     const profile=await env.DB.prepare("SELECT rating,wins,losses,draws FROM pvp_ratings WHERE player_id=?").bind(playerId).first();
     const challenges=await env.DB.prepare("SELECT c.id,c.status,c.expires_at,c.created_at,c.challenger_id,c.target_id,pc.first_name AS challenger_name,pt.first_name AS target_name,pc.public_id AS challenger_public_id,pt.public_id AS target_public_id FROM pvp_challenges c JOIN players pc ON pc.telegram_id=c.challenger_id JOIN players pt ON pt.telegram_id=c.target_id WHERE (c.challenger_id=? OR c.target_id=?) AND c.status='pending' ORDER BY c.created_at DESC LIMIT 20").bind(playerId,playerId).all();
     const active=await env.DB.prepare("SELECT * FROM pvp_matches WHERE (challenger_id=? OR opponent_id=?) AND status='active' ORDER BY updated_at DESC LIMIT 1").bind(playerId,playerId).first();
-    return response({ok:true,profile:profile||{rating:1000,wins:0,losses:0,draws:0},challenges:(challenges.results||[]).map(row=>({...row,direction:row.challenger_id===playerId?"outgoing":"incoming",challenger_id:undefined,target_id:undefined})),activeMatch:active?pvpPublicMatch(active,playerId):null});
+    const recent=await env.DB.prepare("SELECT * FROM pvp_matches WHERE (challenger_id=? OR opponent_id=?) AND status='completed' ORDER BY finished_at DESC LIMIT 5").bind(playerId,playerId).all();
+    return response({ok:true,profile:profile||{rating:1000,wins:0,losses:0,draws:0},challenges:(challenges.results||[]).map(row=>({...row,direction:row.challenger_id===playerId?"outgoing":"incoming",challenger_id:undefined,target_id:undefined})),activeMatch:active?pvpPublicMatch(active,playerId):null,recentMatches:(recent.results||[]).map(row=>pvpPublicMatch(row,playerId)).filter(Boolean)});
   }
 
   if(url.pathname==="/api/pvp/challenge"&&request.method==="POST"){
