@@ -256,3 +256,10 @@ Squad chat history is stored in D1 (squad_chat_messages) and is available throug
 ## Rating-aware PvP matchmaking
 
 The `/api/pvp/queue` endpoints maintain a short-lived D1 queue using the existing pvp_duels model. Match candidates are selected within a rating window that widens with wait time. A successful match creates a normal pending duel challenge, so both players use the existing accept/decline flow and the existing server-authoritative duel engine. Queue entries expire automatically and can be cancelled by their owner. The queue schema is migration 0017_pvp_duel_queue.sql; it does not introduce a second PvP match or rating system.
+
+
+## PvP engagement locks and stale invitation expiry
+
+- D1 migration `0018_pvp_duel_player_locks.sql` creates one unique engagement lock per player and backfills locks for existing pending/active duels without deleting duel or save rows.
+- Database triggers reserve both participants when a pending/active duel is inserted, reject a second concurrent duel even when requests race, and release both locks when a duel becomes terminal. The Worker maps lock conflicts to a retry/409 response rather than an internal error.
+- Queue join, manual challenge creation, and the player's PvP overview lazily expire pending invitations older than ten minutes. Expiry releases locks through the same database trigger.
