@@ -239,3 +239,69 @@ test('server rejects insufficient points, maxed skills, and stale revisions', as
   assert.equal((await conflict.json()).error, 'stale_save');
   assert.equal(stale.getSave().revision, 7);
 });
+
+
+async function playerCommand(fixture, path, body) {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  return worker.fetch(new Request('https://api.example' + path, {
+    method: 'POST', headers: { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  }), fixture.env);
+}
+
+test('server equipment command moves owned gear between inventory and its valid slot', async () => {
+  const fixture = makeSkillEnv({ snapshot: {
+    health: 100, playerClass: 'scout', shelter: { medbay: 0 }, skillPoints: 0, skills: {},
+    inventory: { jacket: 1 }, equipment: { head: null, body: null, legs: null, feet: null, hands: null, back: null }
+  }, revision: 4 });
+  const equipped = await playerCommand(fixture, '/api/player/gear', { action: 'equip', itemId: 'jacket', expectedRevision: 4 });
+  assert.equal(equipped.status, 200);
+  const afterEquip = await equipped.json();
+  assert.equal(afterEquip.snapshot.equipment.body, 'jacket');
+  assert.equal(afterEquip.snapshot.inventory.jacket, undefined);
+  assert.equal(afterEquip.cloudSave.revision, 5);
+
+  const removed = await playerCommand(fixture, '/api/player/gear', { action: 'unequip', slot: 'body', expectedRevision: 5 });
+  assert.equal(removed.status, 200);
+  const afterRemove = await removed.json();
+  assert.equal(afterRemove.snapshot.equipment.body, null);
+  assert.equal(afterRemove.snapshot.inventory.jacket, 1);
+  assert.equal(afterRemove.cloudSave.revision, 6);
+});
+
+test('server rejects equipment not owned and unknown client-supplied item ids', async () => {
+  const fixture = makeSkillEnv({ snapshot: { health: 100, inventory: {}, equipment: {} }, revision: 2 });
+  const missing = await playerCommand(fixture, '/api/player/gear', { action: 'equip', itemId: 'jacket', expectedRevision: 2 });
+  assert.equal(missing.status, 409);
+  assert.equal((await missing.json()).error, 'item_not_owned');
+  const unknown = await playerCommand(fixture, '/api/player/gear', { action: 'equip', itemId: 'adminSword', expectedRevision: 2 });
+  assert.equal(unknown.status, 400);
+  assert.equal((await unknown.json()).error, 'unknown_equipment');
+  assert.equal(fixture.getSave().revision, 2);
+});
+
+test('server healing consumes an owned item and calculates health restoration', async () => {
+  const fixture = makeSkillEnv({ snapshot: {
+    health: 50, playerClass: 'scout', shelter: { medbay: 0 }, skills: {},
+    inventory: { medkit: 1 }, equipment: {}
+  }, revision: 3 });
+  const response = await playerCommand(fixture, '/api/player/items/use', { itemId: 'medkit', expectedRevision: 3 });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.restored, 35);
+  assert.equal(result.snapshot.health, 85);
+  assert.equal(result.snapshot.inventory.medkit, undefined);
+  assert.equal(result.cloudSave.revision, 4);
+});
+
+test('server healing rejects a full health bar and items absent from the cloud inventory', async () => {
+  const full = makeSkillEnv({ snapshot: { health: 100, playerClass: 'scout', shelter: { medbay: 0 }, inventory: { medkit: 1 }, equipment: {} }, revision: 2 });
+  const fullResponse = await playerCommand(full, '/api/player/items/use', { itemId: 'medkit', expectedRevision: 2 });
+  assert.equal(fullResponse.status, 409);
+  assert.equal((await fullResponse.json()).error, 'health_full');
+
+  const missing = makeSkillEnv({ snapshot: { health: 50, playerClass: 'scout', shelter: { medbay: 0 }, inventory: {}, equipment: {} }, revision: 2 });
+  const missingResponse = await playerCommand(missing, '/api/player/items/use', { itemId: 'medkit', expectedRevision: 2 });
+  assert.equal(missingResponse.status, 409);
+  assert.equal((await missingResponse.json()).error, 'item_not_owned');
+});
