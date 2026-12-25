@@ -34,6 +34,23 @@
     connected:false, ready:false, combatReady:false, player:null, cloudSave:null, snapshot:null,
     activeExpedition:null,worldState:null,marketListings:[],
     request:(path,payload)=>request(path,session?.token,payload),
+    async connectSquadChat(onMessage) {
+      if(!session?.token)throw new Error('session_missing');
+      const issued=await request('/api/social/squad/chat/ticket',session.token,{});
+      const socketUrl=new URL(apiBase+'/api/social/squad/chat/socket',window.location.href);
+      socketUrl.protocol=socketUrl.protocol==='https:'?'wss:':'ws:';
+      socketUrl.searchParams.set('ticket',issued.ticket);
+      const socket=new WebSocket(socketUrl.toString());
+      socket.addEventListener('message',event=>{
+        try{const payload=JSON.parse(event.data);if(typeof onMessage==='function')onMessage(payload);}catch{}
+      });
+      await new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>{try{socket.close();}catch{}reject(new Error('realtime_connection_timeout'));},8000);
+        socket.addEventListener('open',()=>{clearTimeout(timeout);resolve();},{once:true});
+        socket.addEventListener('error',()=>{clearTimeout(timeout);reject(new Error('realtime_connection_failed'));},{once:true});
+      });
+      return socket;
+    },
     async getCloudSave() {
       const result=await request('/api/player/save',session.token);
       this.cloudSave={schemaVersion:result.schemaVersion,revision:result.revision,updatedAt:result.updatedAt};

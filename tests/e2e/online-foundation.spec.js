@@ -52,6 +52,7 @@ test('Telegram trading terminal can escrow and cancel a shared market listing', 
   await expect(page.locator('#playerMarketListings')).toContainText('ТВОЙ ЛОТ');
   await page.getByRole('button',{name:'СНЯТЬ'}).click();
   await expect.poll(()=>cancelPayload).toEqual({listingId:'market-listing-0001',expectedRevision:2});
+  await expect.poll(()=>page.evaluate(()=>state.inventory.scrap)).toBe(5);
   const final=await page.evaluate(()=>({scrap:state.inventory.scrap,revision:window.VEK_ONLINE.cloudSave.revision}));
   expect(final.scrap).toBe(5);
   expect(final.revision).toBe(3);
@@ -489,8 +490,10 @@ test('Telegram profile exposes a private contact code and supports sending frien
   const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
   await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
   await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
-  let sent=null;
+  let sent=null,pvpSent=null;
   await page.route('**/api/social/overview',route=>route.fulfill({json:{ok:true,profile:{publicId:'a1b2c3d4e5f6'},friends:[],incoming:[],outgoing:sent?[{publicId:'0f1e2d3c4b5a',firstName:'Сана'}]:[]}}));
+  await page.route('**/api/pvp/overview',route=>route.fulfill({json:{ok:true,profile:{rating:1000,wins:0,losses:0,draws:0},challenges:pvpSent?[{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',direction:'outgoing',target_name:'Сана',expires_at:Math.floor(Date.now()/1000)+240}]:[],activeMatch:null}}));
+  await page.route('**/api/pvp/challenge',async route=>{pvpSent=route.request().postDataJSON();await route.fulfill({status:201,json:{ok:true,challengeId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'}});});
   await page.route('**/api/social/friends/request',async route=>{sent=route.request().postDataJSON();await route.fulfill({status:201,json:{ok:true,status:'pending',publicId:sent.publicId}});});
   await page.goto('/');
   await page.getByRole('button',{name:'Пропустить'}).click();
@@ -502,6 +505,13 @@ test('Telegram profile exposes a private contact code and supports sending frien
   await expect(page.locator('#socialStatus')).toContainText('ЗАПРОС ОТПРАВЛЕН');
   expect(sent).toEqual({publicId:'0f1e2d3c4b5a'});
   await expect(page.locator('#socialOutgoing')).toContainText('Сана');
+  await expect(page.locator('#pvpPanel')).toContainText('Вызов на дуэль');
+  await expect(page.locator('#pvpRating')).toContainText('РЕЙТИНГ 1000');
+  await page.locator('#pvpTargetCode').fill('0f1e2d3c4b5a');
+  await page.locator('#pvpChallengeButton').click();
+  await expect(page.locator('#pvpStatus')).toContainText('ВЫЗОВ ОТПРАВЛЕН');
+  expect(pvpSent).toEqual({targetPublicId:'0f1e2d3c4b5a'});
+  await expect(page.locator('#pvpChallenges')).toContainText('Сана');
 });
 
 
@@ -553,4 +563,44 @@ test('Telegram squad panel starts a shared assault and submits a server-authorit
   await page.getByRole('button',{name:/ПРОВЕРИТЬ/}).click();
   await expect.poll(()=>eventPayload).toMatchObject({runId:'squad-run-0001',expectedSeq:2,choiceId:'careful'});
   await expect(page.locator('#squadAssaultContent')).toContainText('ЭТАП ЗАВЕРШЁН');
+});
+
+
+test('Telegram squad radio sends and reloads persistent member-only messages',async({page})=>{
+  await page.route('https://telegram.org/js/telegram-web-app.js',route=>route.fulfill({contentType:'application/javascript',body:'window.Telegram = { WebApp: { initData: "signed-squad-chat-data", ready() {}, expand() {} } };'}));
+  await page.route('**/api/auth/telegram',route=>route.fulfill({json:{ok:true,token:'squad-chat-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'chat-player'}}}));
+  const snapshot={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
+  const squad={id:7,name:'Пепел',leader:true,members:[{publicId:'aaaaaaaaaaaa',firstName:'Командир',role:'leader',level:1,playerClass:'scout'}]};
+  let messages=[],nextId=1,posted=null;
+  await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot}}));
+  await page.route('**/api/player/save',route=>route.fulfill({json:{ok:true,schemaVersion:1,revision:1,updatedAt:1,snapshot}}));
+  await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
+  await page.route('**/api/social/overview',route=>route.fulfill({json:{ok:true,profile:{publicId:'aaaaaaaaaaaa'},friends:[],incoming:[],outgoing:[]}}));
+  await page.route('**/api/social/squad',route=>route.fulfill({json:{ok:true,squad,invitations:[]}}));
+  await page.route('**/api/social/squad/assault',route=>route.fulfill({json:{ok:true,assault:null}}));
+  await page.route('**/api/social/squad/chat/ticket',route=>route.fulfill({json:{ok:true,ticket:'e2e-one-time-squad-chat-ticket'}}));
+  await page.routeWebSocket(/\/api\/social\/squad\/chat\/socket/,socket=>{
+    socket.send(JSON.stringify({type:'ready'}));
+  });
+  await page.route('**/api/social/squad/chat**',async route=>{
+    if(new URL(route.request().url()).pathname.endsWith('/ticket'))return route.fulfill({json:{ok:true,ticket:'e2e-one-time-squad-chat-ticket'}});
+    if(route.request().method()==='POST'){
+      posted=route.request().postDataJSON();
+      const row={id:nextId++,displayName:'Командир',message:posted.message,createdAt:Math.floor(Date.now()/1000),self:true};messages.push(row);
+      await route.fulfill({status:201,json:{ok:true,message:row}});
+    }else{
+      const url=new URL(route.request().url()),after=Number(url.searchParams.get('after')||0);
+      await route.fulfill({json:{ok:true,messages:messages.filter(row=>row.id>after),nextCursor:messages.at(-1)?.id||after}});
+    }
+  });
+  await page.goto('/');
+  await page.getByRole('button',{name:'Пропустить'}).click();
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="profile"]').click();
+  await expect(page.locator('#squadChatMessages')).toContainText('КАНАЛ ОЖИДАЕТ СООБЩЕНИЙ');
+  await page.locator('#squadChatInput').fill('Сектор чист. Продолжаю движение.');
+  await page.getByRole('button',{name:'ПЕРЕДАТЬ'}).click();
+  await expect(page.locator('#squadChatMessages')).toContainText('Сектор чист. Продолжаю движение.');
+  expect(posted).toMatchObject({message:'Сектор чист. Продолжаю движение.'});
+  expect(posted.actionId).toMatch(/^[a-f0-9-]{36}$/i);
 });

@@ -7,5 +7,13 @@ binding = "DB"
 database_name = "vek-games-online"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 migrations_dir = "migrations"
+
+[[durable_objects.bindings]]
+name = "SQUAD_ROOMS"
+class_name = "SquadRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SquadRoom"]
 [vars]
 ALLOWED_ORIGINS = "https://vek-games-bot.kasstra666.workers.dev"
