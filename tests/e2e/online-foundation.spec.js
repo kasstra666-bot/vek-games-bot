@@ -554,3 +554,16 @@ test('Telegram squad panel starts a shared assault and submits a server-authorit
   await expect.poll(()=>eventPayload).toMatchObject({runId:'squad-run-0001',expectedSeq:2,choiceId:'careful'});
   await expect(page.locator('#squadAssaultContent')).toContainText('ЭТАП ЗАВЕРШЁН');
 });
+
+test('production browser entry is blocked until Telegram online authentication', async ({ page }) => {
+  await page.route('https://telegram.org/**', route => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript',
+    body: ''
+  }));
+  await page.goto('/');
+  await expect(page.locator('#onlineGate')).toBeVisible();
+  await expect(page.locator('#onlineGate')).toContainText('локальная игра отключена');
+  await expect(page.locator('#onlineGate a')).toHaveAttribute('href', 'https://t.me/Vekgame_bot');
+  await expect(page.locator('#onlineStatus')).toContainText('ОЖИДАНИЕ TELEGRAM');
+});
