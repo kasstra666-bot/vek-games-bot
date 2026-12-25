@@ -52,6 +52,7 @@ test('Telegram trading terminal can escrow and cancel a shared market listing', 
   await expect(page.locator('#playerMarketListings')).toContainText('ТВОЙ ЛОТ');
   await page.getByRole('button',{name:'СНЯТЬ'}).click();
   await expect.poll(()=>cancelPayload).toEqual({listingId:'market-listing-0001',expectedRevision:2});
+  await expect.poll(()=>page.evaluate(()=>state.inventory.scrap)).toBe(5);
   const final=await page.evaluate(()=>({scrap:state.inventory.scrap,revision:window.VEK_ONLINE.cloudSave.revision}));
   expect(final.scrap).toBe(5);
   expect(final.revision).toBe(3);
