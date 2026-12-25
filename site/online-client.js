@@ -5,7 +5,10 @@
   const tg = window.Telegram?.WebApp, storageKey = 'vek-online-session-v1';
   const status = document.createElement('div');
   status.id = 'onlineStatus'; status.className = 'online-status'; status.textContent = 'СЕТЬ: ЛОКАЛЬНЫЙ РЕЖИМ';
-  const top = document.querySelector('.top'); if (top) top.appendChild(status);
+  const top = document.querySelector('.top');
+  const importButton = document.createElement('button');
+  importButton.type = 'button'; importButton.className = 'online-import-btn'; importButton.textContent = 'ИМПОРТ ПРОГРЕССА'; importButton.hidden = true;
+  if (top) top.append(status, importButton);
   const setStatus = (text, mode) => { status.textContent = text; status.dataset.mode = mode || 'local'; };
   async function request(path, token, payload) {
     const headers = { 'content-type': 'application/json' }; if (token) headers.authorization = 'Bearer ' + token;
