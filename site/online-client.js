@@ -48,11 +48,11 @@
     async startExpedition(regionId,taskIndex) {
       if(!this.combatReady) throw new Error('server_combat_not_ready');
       const result=await request('/api/expeditions/start',session.token,{regionId,taskIndex});
-      activeExpedition={runId:result.runId,regionId:result.regionId,taskIndex:result.taskIndex,enemy:result.enemy,combat:null,actionSeq:0};
+      activeExpedition={runId:result.runId,regionId:result.regionId,taskIndex:result.taskIndex,enemy:result.enemy,event:result.event||null,combat:null,actionSeq:0};
       this.activeExpedition=activeExpedition;
       return result;
     },
-    async submitCombatAction(runId,actionId,expectedSeq,action) {
+    async resolveExpeditionEvent(runId,actionId,expectedSeq,choiceId) {\n      if(!session?.token)throw new Error('session_missing');\n      const result=await request('/api/expeditions/event/resolve',session.token,{runId,actionId,expectedSeq,choiceId,expectedRevision:this.cloudSave.revision});\n      if(result.snapshot){this.snapshot=result.snapshot;this.cloudSave=result.cloudSave;}\n      else {await this.refreshCloudSnapshot();}\n      if(activeExpedition?.runId===runId){activeExpedition=null;this.activeExpedition=null;}\n      return result;\n    },\n    async submitCombatAction(runId,actionId,expectedSeq,action) {
       if(!session?.token)throw new Error('session_missing');
       const result=await request('/api/expeditions/action',session.token,{runId,actionId,expectedSeq,action});
       if(activeExpedition?.runId===runId){activeExpedition.combat=result.combat;activeExpedition.actionSeq=result.actionSeq;}
