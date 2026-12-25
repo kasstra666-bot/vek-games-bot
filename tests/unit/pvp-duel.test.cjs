@@ -175,7 +175,7 @@ test('PvP history is authenticated and returns no private Telegram identifiers',
 });
 
 
-function queueFixture({candidate=null,busy=false}={}){
+function queueFixture({candidate=null,busy=false,lockConflict=false}={}){
   const calls=[],playerId=challenger,now=Math.floor(Date.now()/1000),duelId='33333333-3333-4333-8333-333333333333';
   let queued={rating:1030,joined_at:now,expires_at:now+1800};
   const DB={prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
@@ -187,6 +187,7 @@ function queueFixture({candidate=null,busy=false}={}){
       if(sql.includes('SELECT rating FROM pvp_ratings'))return {rating:1030};
       if(sql.includes('SELECT joined_at FROM pvp_duel_queue'))return {joined_at:now};
       if(sql.includes('SELECT q.player_id,q.rating,p.first_name,s.snapshot_json FROM pvp_duel_queue'))return candidate;
+      if(lockConflict&&sql.includes('INSERT OR IGNORE INTO pvp_duels'))throw new Error('pvp_player_engaged');
       if(sql.includes('INSERT OR IGNORE INTO pvp_duels'))return candidate?{id:duelId}:null;
       if(sql.includes('SELECT rating,joined_at,expires_at FROM pvp_duel_queue'))return queued;
       if(sql.includes('SELECT COUNT(*) AS total,SUM'))return {total:1,position:1};
@@ -271,4 +272,15 @@ test('PvP matchmaking skips defeated and corrupt candidate saves',async()=>{
     assert.equal(f.calls.some(call=>call.kind==='first'&&call.sql.includes('INSERT OR IGNORE INTO pvp_duels')),false);
     assert.ok(f.calls.some(call=>call.kind==='run'&&call.sql.includes('DELETE FROM pvp_duel_queue WHERE player_id=?')));
   }
+});
+
+
+test('PvP matchmaking handles a concurrent player-lock conflict without creating a duel',async()=>{
+  const f=queueFixture({candidate:{player_id:challenged,rating:1010,first_name:'Сталкер',snapshot_json:'{"health":90}'},lockConflict:true});
+  const r=await queueCall(f,'/api/pvp/queue/join',{regionId:'factory'});
+  assert.equal(r.status,200);
+  const result=await r.json();
+  assert.equal(result.status,'queued');
+  assert.equal(result.matchmakingRetry,true);
+  assert.equal(f.calls.some(call=>call.kind==='run'&&call.sql.includes('DELETE FROM pvp_duel_queue WHERE player_id IN (?,?)')),false);
 });
