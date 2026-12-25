@@ -1432,7 +1432,7 @@ function makeSquadAssaultFixture({playerId='424242',membership={id:9,leader_id:'
     {player_id:'424242',public_id:'aaaaaaaaaaaa',first_name:'Лидер',status:'active',contribution:0,member_state_json:JSON.stringify({energy:6,playerStatuses:{}}),snapshot_json:JSON.stringify({health:100,level:5,xp:0,credits:100,skillPoints:0,playerClass:'soldier',inventory:{},artifacts:[{uid:'core-1',rarity:'legendary'}],equippedArtifact:'core-1'}),revision:1,schema_version:1},
     {player_id:'222222',public_id:'bbbbbbbbbbbb',first_name:'Союзник',status:'active',contribution:0,member_state_json:JSON.stringify({energy:6,playerStatuses:{}}),snapshot_json:JSON.stringify({health:100,level:3,xp:0,credits:50,skillPoints:0,playerClass:'scout',inventory:{},artifacts:[]}),revision:4,schema_version:1}
   ];
-  const activeRun=run||{id:'squad-run-0001',squad_id:9,region_id:'station',task_index:0,combat_json:JSON.stringify({name:'Тестовый мародёр',hp:1,maxHp:1,attack:1,baseAttack:1,agility:1,skill:'ambush',rarity:'common',energy:6,maxEnergy:6,turns:0,enemyStatuses:{},defeated:false,lost:false}),action_seq:0,last_action_id:null,last_action_player_id:null,last_result_json:null,status:'active'};
+  const activeRun=run||{id:'squad-run-0001',squad_id:9,leader_id:'424242',region_id:'station',task_index:0,stage_type:'combat',event_json:null,combat_json:JSON.stringify({name:'Тестовый мародёр',hp:1,maxHp:1,attack:1,baseAttack:1,agility:1,skill:'ambush',rarity:'common',energy:6,maxEnergy:6,turns:0,enemyStatuses:{},defeated:false,lost:false}),action_seq:0,last_action_id:null,last_action_player_id:null,last_result_json:null,status:'active'};
   const DB={
     prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
       async first(){
@@ -1440,16 +1440,19 @@ function makeSquadAssaultFixture({playerId='424242',membership={id:9,leader_id:'
         if(sql.includes('SELECT player_id FROM sessions'))return {player_id:playerId};
         if(sql.includes('SELECT s.id,s.leader_id,m.role FROM player_squad_members'))return membership;
         if(sql.includes('INSERT INTO squad_expeditions'))return {id:'squad-run-0001'};
-        if(sql.includes('SELECT id,squad_id,region_id,combat_json,action_seq,last_action_id,last_action_player_id,last_result_json,status FROM squad_expeditions'))return activeRun;
+        if(sql.includes('SELECT id,squad_id,region_id,task_index,combat_json,event_json,stage_type,action_seq,last_action_id,last_action_player_id,last_result_json,status FROM squad_expeditions'))return activeRun;
+        if(sql.includes('SELECT id,squad_id,leader_id,region_id,task_index,action_seq,stage_type,status FROM squad_expeditions'))return activeRun;
+        if(sql.includes('SELECT id,squad_id,region_id,task_index,event_json,stage_type,action_seq,status FROM squad_expeditions'))return activeRun;
         if(sql.includes('FROM squad_expedition_actions WHERE action_id'))return previousAction;
         if(sql.includes('SELECT squad_id FROM player_squad_members WHERE player_id'))return {squad_id:9};
-        if(sql.includes('SELECT id,squad_id,region_id,task_index,combat_json,action_seq,status,created_at,updated_at,finished_at FROM squad_expeditions'))return activeRun;
+        if(sql.includes('SELECT id,squad_id,region_id,task_index,combat_json,event_json,stage_type,action_seq,status,created_at,updated_at,finished_at FROM squad_expeditions'))return activeRun;
         return null;
       },
       async all(){
         calls.push({kind:'all',sql,values:this.values});
         if(sql.includes('SELECT sm.player_id,ps.snapshot_json FROM player_squad_members'))return {results:memberRows.map(row=>({player_id:row.player_id,snapshot_json:row.snapshot_json}))};
         if(sql.includes('SELECT m.player_id,m.member_state_json,m.status,m.contribution,s.snapshot_json,s.revision,s.schema_version,p.public_id,p.first_name FROM squad_expedition_members'))return {results:memberRows};
+        if(sql.includes('SELECT s.snapshot_json FROM squad_expedition_members m JOIN player_saves s'))return {results:memberRows.map(row=>({snapshot_json:row.snapshot_json}))};
         if(sql.includes('SELECT m.player_id,m.member_state_json,m.status,m.contribution,p.public_id,p.username,p.first_name,s.snapshot_json FROM squad_expedition_members'))return {results:memberRows};
         return {results:[]};
       },
@@ -1497,9 +1500,12 @@ test('squad assault action shares victory XP and credits with every member and r
   });
   assert.equal(response.status,200);
   const payload=await response.json();
-  assert.equal(payload.status,'completed');
+  assert.equal(payload.status,'active');
+  assert.equal(payload.stageType,'intermission');
   assert.ok(payload.reward.xpPerMember>0);
   assert.ok(payload.reward.creditsPerMember>0);
+  assert.equal(payload.snapshot.xp,payload.reward.xpPerMember+payload.reward.actorBonusXp);
+  assert.equal(payload.snapshot.credits,100+payload.reward.creditsPerMember+payload.reward.actorBonusCredits);
   assert.equal(payload.cloudSave.revision,2);
   const batch=fixture.calls.find(call=>call.kind==='batch');
   assert.equal(batch.statements.length,5,'run CAS, both player saves, member state and action receipt are atomic');
@@ -1536,4 +1542,49 @@ test('squad members can load the shared assault state without exposing Telegram 
   assert.equal(payload.assault.members[0].self,true);
   assert.equal(payload.assault.members[0].publicId,'aaaaaaaaaaaa');
   assert.equal(Object.prototype.hasOwnProperty.call(payload.assault.members[0],'player_id'),false);
+});
+
+
+test('squad leader advances a completed stage into a shared event with a durable action receipt',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const run={...makeSquadAssaultFixture().activeRun,stage_type:'intermission',task_index:0,action_seq:2};
+  const fixture=makeSquadAssaultFixture({run});
+  const original=globalThis.crypto.getRandomValues;
+  globalThis.crypto.getRandomValues=array=>{array.fill(0xffffffff);return array;};
+  let response;
+  try{response=await squadRequest(fixture,'/api/social/squad/assault/advance',{runId:'squad-run-0001',actionId:'squad-advance-0001',expectedSeq:2});}
+  finally{globalThis.crypto.getRandomValues=original;}
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.assault.stageType,'event');
+  assert.equal(payload.assault.taskIndex,1);
+  assert.ok(payload.assault.event.title);
+  const batch=fixture.calls.find(call=>call.kind==='batch');
+  assert.equal(batch.statements.length,2);
+  assert.ok(batch.statements[0].sql.includes("stage_type=?"));
+  assert.ok(batch.statements[1].sql.includes('INSERT INTO squad_expedition_actions'));
+  const nonLeader=makeSquadAssaultFixture({playerId:'222222',run});
+  const denied=await squadRequest(nonLeader,'/api/social/squad/assault/advance',{runId:'squad-run-0001',actionId:'squad-advance-0002',expectedSeq:2});
+  assert.equal(denied.status,403);
+});
+
+test('shared squad event resolves once and splits experience and credits across the roster',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const run={...makeSquadAssaultFixture().activeRun,stage_type:'event',event_json:JSON.stringify({rarity:'common',title:'Проверка находки'}),task_index:1,action_seq:3};
+  const fixture=makeSquadAssaultFixture({run});
+  const response=await squadRequest(fixture,'/api/social/squad/assault/event/resolve',{
+    runId:'squad-run-0001',actionId:'squad-event-0001',expectedSeq:3,choiceId:'careful'
+  });
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.stageType,'intermission');
+  assert.equal(payload.status,'active');
+  assert.ok(payload.reward.xpPerMember>0);
+  assert.ok(payload.reward.creditsPerMember>0);
+  assert.equal(payload.snapshot.xp,Math.ceil(payload.outcome.xp/2));
+  assert.equal(payload.snapshot.credits,100+Math.ceil(payload.outcome.coins/2));
+  const batch=fixture.calls.find(call=>call.kind==='batch');
+  assert.equal(batch.statements.length,7);
+  assert.ok(batch.statements.some(statement=>statement.sql.includes('INSERT INTO world_region_history')));
+  assert.ok(batch.statements.at(-1).sql.includes('INSERT INTO squad_expedition_actions'));
 });
