@@ -1854,3 +1854,41 @@ test('squad Durable Object refuses non-WebSocket public room access',async()=>{
   const result=await room.fetch(new Request('https://room.internal/connect'));
   assert.equal(result.status,426);
 });
+
+
+test('retrying a craft after a lost response cannot consume materials or grant a second item', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSkillEnv({inventory:{fabric:2,scrap:1},credits:100,log:[]},4);
+  const send=()=>worker.fetch(new Request('https://api.example/api/player/craft',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({recipeId:'cap',expectedRevision:4})
+  }),fixture.env);
+  const first=await send();
+  assert.equal(first.status,200);
+  const afterFirst=fixture.getSnapshot();
+  const retry=await send();
+  assert.equal(retry.status,409);
+  assert.equal((await retry.json()).error,'cloud_save_conflict');
+  assert.deepEqual(fixture.getSnapshot(),afterFirst);
+  assert.equal(fixture.getRevision(),5);
+});
+
+test('retrying a shop purchase with the old revision after a lost response cannot charge twice', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const hour=Math.floor(Date.now()/3600000);
+  const stock=[["helmet",45],["chest",100],["pants",55],["boots",85],["gloves",60],["backpack",140],["medkit",25],["bandage",14],["cell",35],["fabric",12],["scrap",10],["circuit",45],["cap",30],["vest",55],["cargo",42],["trackers",48],["grips",52],["fieldpack",75]]
+    .map(([id,price],i)=>({id,price,rank:((hour*9301+i*49297+233280)%233280)})).sort((a,b)=>a.rank-b.rank).slice(0,12);
+  const item=stock[0],fixture=makeSkillEnv({credits:500,inventory:{},shopHour:hour,shopPurchases:{}},2);
+  const send=()=>worker.fetch(new Request('https://api.example/api/player/shop/buy',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:item.id,expectedRevision:2})
+  }),fixture.env);
+  const first=await send();
+  assert.equal(first.status,200);
+  const afterFirst=fixture.getSnapshot();
+  const retry=await send();
+  assert.equal(retry.status,409);
+  assert.equal((await retry.json()).error,'cloud_save_conflict');
+  assert.deepEqual(fixture.getSnapshot(),afterFirst);
+  assert.equal(fixture.getRevision(),3);
+});
