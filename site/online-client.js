@@ -16,6 +16,7 @@
     if (!result.ok) throw new Error(data.error || 'network_error');
     return data;
   }
+  let activeSession = null;
   async function connect() {
     if (!tg?.initData) {
       setStatus('СЕТЬ: ОЖИДАНИЕ TELEGRAM', 'pending');
@@ -30,9 +31,10 @@
         session = await request('/api/auth/telegram', null, { initData: tg.initData });
         sessionStorage.setItem(storageKey, JSON.stringify(session));
       }
+      activeSession = session;
       const me = await request('/api/player/me', session.token);
       if (!me.snapshot || typeof me.snapshot !== 'object' || Array.isArray(me.snapshot)) throw new Error('server_character_missing');
-      window.VEK_ONLINE = { connected: true, ready: true, player: session.player, cloudSave: me.cloudSave, snapshot: me.snapshot };
+      window.VEK_ONLINE = { connected: true, ready: true, player: session.player, cloudSave: me.cloudSave, snapshot: me.snapshot, command: async (path, payload) => {\n        if (!activeSession?.token) throw new Error('online_session_missing');\n        const result = await request(path, activeSession.token, payload);\n        if (result.snapshot) window.VEK_ONLINE.snapshot = result.snapshot;\n        if (result.cloudSave) window.VEK_ONLINE.cloudSave = result.cloudSave;\n        window.dispatchEvent(new CustomEvent('vek-online-state', { detail: result }));\n        return result;\n      } };
       setStatus('СЕТЬ: СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН', 'online');
       window.dispatchEvent(new CustomEvent('vek-online-ready', { detail: window.VEK_ONLINE }));
     } catch (error) {
