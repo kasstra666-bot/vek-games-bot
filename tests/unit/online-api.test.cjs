@@ -1523,3 +1523,17 @@ test('squad assault action rejects retreat and replays an earlier action receipt
   assert.equal(response.status,200);
   assert.equal((await response.json()).replayed,true);
 });
+
+
+test('squad members can load the shared assault state without exposing Telegram identifiers',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSquadAssaultFixture();
+  const response=await squadRequest(fixture,'/api/social/squad/assault');
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.assault.runId,'squad-run-0001');
+  assert.equal(payload.assault.members.length,2);
+  assert.equal(payload.assault.members[0].self,true);
+  assert.equal(payload.assault.members[0].publicId,'aaaaaaaaaaaa');
+  assert.equal(Object.prototype.hasOwnProperty.call(payload.assault.members[0],'player_id'),false);
+});
