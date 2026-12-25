@@ -152,7 +152,9 @@ test('existing cloud character is never overwritten by starter initialization', 
   const result = await response.json();
   assert.equal(result.snapshot.level, 7);
   assert.equal(result.snapshot.credits, 999);
-  assert.equal(result.cloudSave.revision, 8);
+  assert.equal(result.cloudSave.revision, 9);
+  assert.deepEqual(result.snapshot.miniTaskBaselines,{runs_1:0});
+  assert.equal(fixture.getSave().revision,9);
   assert.equal(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT OR IGNORE INTO player_saves')), true);
 });
 
