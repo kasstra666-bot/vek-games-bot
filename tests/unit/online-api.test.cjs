@@ -1257,3 +1257,21 @@ test('squad invitation can be declined only by its invited player', async () => 
   assert.equal((await declined.json()).status,'declined');
   assert.ok(fixture.calls.some(call=>call.kind==='run'&&call.sql.includes("status='declined'")));
 });
+
+
+test('players without a squad can still load and accept incoming invitations', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const invite={id:12,name:'Пепел',leader_id:'111111',public_id:'abcdef123456',username:'leader',first_name:'Командир'};
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};return null;},
+    async all(){return {results:sql.includes('FROM player_squad_invites')?[invite]:[]};},
+    async run(){return {meta:{changes:1}};}
+  };}};
+  const fixture={env:{DB}};
+  const loaded=await squadRequest(fixture,'/api/social/squad');
+  assert.equal(loaded.status,200);
+  const data=await loaded.json();
+  assert.equal(data.squad,null);
+  assert.equal(data.invitations.length,1);
+  assert.equal(data.invitations[0].id,12);
+});
