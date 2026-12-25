@@ -375,3 +375,81 @@ test('gear command requires a numeric safe cloud revision', async () => {
   }),fixture.env);
   assert.equal(response.status,400);
 });
+
+
+test('server heals from an owned consumable and persists health and inventory', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({ playerClass:'scout',health:50,inventory:{medkit:1},skills:{},equipment:{},shelter:{medbay:0} },4);
+  const response = await worker.fetch(new Request('https://api.example/api/player/heal', {
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'medkit',expectedRevision:4})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const result = await response.json();
+  assert.equal(result.restored,35);
+  assert.equal(result.consumed,true);
+  assert.equal(result.snapshot.health,85);
+  assert.equal(result.snapshot.inventory.medkit,undefined);
+  assert.equal(result.cloudSave.revision,5);
+  assert.equal(fixture.getRevision(),5);
+});
+
+test('server applies medic class, recruited medic rank and triage healing bonuses', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({
+    playerClass:'medic',health:20,inventory:{bandage:2},equipment:{},
+    shelter:{medbay:0},shelterStaff:{medic:true},
+    shelterStaffProgress:{medic:{progress:1,rank:1}},
+    shelterStaffStories:{medic:{choice:'triage'}}
+  },2);
+  const response = await worker.fetch(new Request('https://api.example/api/player/heal', {
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'bandage',expectedRevision:2})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const result = await response.json();
+  assert.equal(result.restored,31);
+  assert.equal(result.snapshot.health,51);
+  assert.equal(result.snapshot.inventory.bandage,1);
+  assert.equal(result.snapshot.shelterStaffProgress.medic.progress,2);
+});
+
+test('server refuses healing when health is full or the item is not owned', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const full = makeSkillEnv({playerClass:'scout',health:100,inventory:{medkit:1},equipment:{},shelter:{medbay:0}},1);
+  const fullResponse = await worker.fetch(new Request('https://api.example/api/player/heal', {
+    method:'POST',headers:{authorization:'Bearer '+full.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'medkit',expectedRevision:1})
+  }),full.env);
+  assert.equal(fullResponse.status,409);
+  assert.equal((await fullResponse.json()).error,'health_full');
+  assert.equal(full.getSnapshot().inventory.medkit,1);
+  const missing = makeSkillEnv({playerClass:'scout',health:40,inventory:{},equipment:{},shelter:{medbay:0}},1);
+  const missingResponse = await worker.fetch(new Request('https://api.example/api/player/heal', {
+    method:'POST',headers:{authorization:'Bearer '+missing.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'medkit',expectedRevision:1})
+  }),missing.env);
+  assert.equal(missingResponse.status,409);
+  assert.equal((await missingResponse.json()).error,'healing_item_not_owned');
+});
+
+test('server rejects invalid consumables, stale revisions and string revisions', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({playerClass:'scout',health:40,inventory:{medkit:1},equipment:{},shelter:{medbay:0}},3);
+  const invalid = await worker.fetch(new Request('https://api.example/api/player/heal', {
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'cell',expectedRevision:3})
+  }),fixture.env);
+  assert.equal(invalid.status,400);
+  const stale = await worker.fetch(new Request('https://api.example/api/player/heal', {
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'medkit',expectedRevision:2})
+  }),fixture.env);
+  assert.equal(stale.status,409);
+  const stringRevision = await worker.fetch(new Request('https://api.example/api/player/heal', {
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'medkit',expectedRevision:'3'})
+  }),fixture.env);
+  assert.equal(stringRevision.status,400);
+  assert.equal(fixture.getRevision(),3);
+});

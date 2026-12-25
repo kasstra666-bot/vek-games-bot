@@ -1851,7 +1851,30 @@ function resolveEvent(choice){
 }
 function clearMissionSelection(){activeRun=null;selectedTaskIndex=null;renderRegionMissions()}
 function leaveMission(){if(!activeRun){clearMissionSelection();return}const abandon=()=>clearMissionSelection(),message='Покинуть текущую экспедицию? Незавершённый прогресс и награда за эту точку будут потеряны.';if(tg&&typeof tg.showConfirm==='function'){tg.showConfirm(message,confirmed=>{if(confirmed)abandon()});return}if(typeof window.confirm==='function'&&window.confirm(message))abandon()}
-function useItem(id){const qty=state.inventory[id]||0;if(qty<1)return;const effects={medkit:{heal:35,label:'Аптечка'},bandage:{heal:20,label:'Полевой бинт'},herb:{heal:12,label:'Лечебные травы'},water:{heal:8,label:'Вода'}};const effect=effects[id];if(!effect)return;if(state.health>=maxHealth()){const el=document.getElementById('inventoryList');if(el)el.insertAdjacentHTML('afterbegin','<p class="notice">Здоровье уже полностью восстановлено.</p>');return}const staffHealing=state.shelterStaff?.medic?1.15+shelterStaffRank('medic')*.05+(state.shelterStaffStories?.medic?.choice==='triage' ? .10 : 0):1;const restored=Math.min(Math.round(classHealing(effect.heal)*staffHealing),maxHealth()-state.health);state.health+=restored;const preserveKit=state.shelterStaffStories?.medic?.choice==='fieldkits'&&Math.random()<.10;if(!preserveKit)state.inventory[id]--;if(state.shelterStaff?.medic)advanceShelterStaff('medic');const message=effect.label+' использованы: +'+restored+' здоровья.';state.log.unshift(message);state.log=state.log.slice(0,6);refresh();}
+async function useItem(id){
+ const qty=state.inventory[id]||0;if(qty<1)return;
+ const effects={medkit:{heal:35,label:'Аптечка'},bandage:{heal:20,label:'Полевой бинт'},herb:{heal:12,label:'Лечебные травы'},water:{heal:8,label:'Вода'}};
+ const effect=effects[id];if(!effect)return;
+ if(state.health>=maxHealth()){const el=document.getElementById('inventoryList');if(el)el.insertAdjacentHTML('afterbegin','<p class="notice">Здоровье уже полностью восстановлено.</p>');return}
+ if(window.Telegram?.WebApp?.initData){
+  const online=window.VEK_ONLINE;
+  if(!online?.ready||typeof online.request!=='function'){alert('Серверный персонаж ещё не загружен. Лечение временно недоступно.');return}
+  try{
+   const result=await online.request('/api/player/heal',{itemId:id,expectedRevision:online.cloudSave.revision});
+   online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;
+   applyOnlineSnapshot(result.snapshot);refresh();
+  }catch(error){alert('Сервер отклонил лечение: '+error.message)}
+  return;
+ }
+ const staffHealing=state.shelterStaff?.medic?1.15+shelterStaffRank('medic')*.05+(state.shelterStaffStories?.medic?.choice==='triage' ? .10 : 0):1;
+ const restored=Math.min(Math.round(classHealing(effect.heal)*staffHealing),maxHealth()-state.health);
+ state.health+=restored;
+ const preserveKit=state.shelterStaffStories?.medic?.choice==='fieldkits'&&Math.random()<.10;
+ if(!preserveKit)state.inventory[id]--;
+ if(state.shelterStaff?.medic)advanceShelterStaff('medic');
+ const message=effect.label+' использованы: +'+restored+' здоровья.';
+ state.log.unshift(message);state.log=state.log.slice(0,6);refresh();
+}
 const shopProducts=[{id:'helmet',price:45},{id:'chest',price:100},{id:'pants',price:55},{id:'boots',price:85},{id:'gloves',price:60},{id:'backpack',price:140},{id:'medkit',price:25},{id:'bandage',price:14},{id:'cell',price:35},{id:'fabric',price:12},{id:'scrap',price:10},{id:'circuit',price:45},{id:'cap',price:30},{id:'vest',price:55},{id:'cargo',price:42},{id:'trackers',price:48},{id:'grips',price:52},{id:'fieldpack',price:75}];
 const SHOP_HOURLY_LIMIT=2,SHOP_VISIBLE_COUNT=12;
 function shopHourKey(){return Math.floor(Date.now()/3600000)}
