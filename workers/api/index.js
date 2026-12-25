@@ -1104,8 +1104,8 @@ async function handle(request, env) {
     const size=await env.DB.prepare("SELECT COUNT(*) AS total FROM player_squad_members WHERE squad_id=?").bind(body.squadId).first();
     if (Number(size?.total||0)>=4) return response({ error:"squad_full" },409);
     const writes=await env.DB.batch([
-      env.DB.prepare("INSERT INTO player_squad_members (squad_id,player_id,role,joined_at) SELECT ?,?,'member',? WHERE EXISTS (SELECT 1 FROM player_squad_invites WHERE squad_id=? AND player_id=? AND status='pending') AND (SELECT COUNT(*) FROM player_squad_members WHERE squad_id=?)<4 AND NOT EXISTS (SELECT 1 FROM player_squad_members WHERE player_id=?)").bind(body.squadId,playerId,now,body.squadId,playerId,body.squadId,playerId),
-      env.DB.prepare("UPDATE player_squad_invites SET status='accepted',updated_at=? WHERE squad_id=? AND player_id=? AND status='pending' AND EXISTS (SELECT 1 FROM player_squad_members WHERE squad_id=? AND player_id=?)").bind(now,body.squadId,playerId,body.squadId,playerId)
+      env.DB.prepare("INSERT INTO player_squad_members (squad_id,player_id,role,joined_at) SELECT ?,?,'member',? WHERE EXISTS (SELECT 1 FROM player_squad_invites WHERE squad_id=? AND player_id=? AND status='pending') AND (SELECT COUNT(*) FROM player_squad_members WHERE squad_id=?)<4 AND NOT EXISTS (SELECT 1 FROM player_squad_members WHERE player_id=?) AND NOT EXISTS (SELECT 1 FROM squad_expeditions WHERE squad_id=? AND status='active')").bind(body.squadId,playerId,now,body.squadId,playerId,body.squadId,playerId,body.squadId),
+      env.DB.prepare("UPDATE player_squad_invites SET status='accepted',updated_at=? WHERE squad_id=? AND player_id=? AND status='pending' AND EXISTS (SELECT 1 FROM player_squad_members WHERE squad_id=? AND player_id=?) AND NOT EXISTS (SELECT 1 FROM squad_expeditions WHERE squad_id=? AND status='active')").bind(now,body.squadId,playerId,body.squadId,playerId,body.squadId)
     ]);
     if (Number(writes?.[0]?.meta?.changes||0)!==1 || Number(writes?.[1]?.meta?.changes||0)!==1) return response({ error:"squad_join_conflict" },409);
     return response({ ok:true,status:"accepted",squad:{id:invite.squad_id,name:invite.name} });
@@ -1117,14 +1117,16 @@ async function handle(request, env) {
     const membership=await env.DB.prepare("SELECT squad_id,role FROM player_squad_members WHERE player_id=?").bind(playerId).first();
     if (!membership) return response({ error:"not_in_squad" },404);
     if (membership.role==="leader") {
-      await env.DB.batch([
-        env.DB.prepare("DELETE FROM player_squad_invites WHERE squad_id=?").bind(membership.squad_id),
-        env.DB.prepare("DELETE FROM player_squad_members WHERE squad_id=?").bind(membership.squad_id),
-        env.DB.prepare("DELETE FROM player_squads WHERE id=?").bind(membership.squad_id)
+      const writes=await env.DB.batch([
+        env.DB.prepare("DELETE FROM player_squad_invites WHERE squad_id=? AND NOT EXISTS (SELECT 1 FROM squad_expeditions WHERE squad_id=? AND status='active')").bind(membership.squad_id,membership.squad_id),
+        env.DB.prepare("DELETE FROM player_squad_members WHERE squad_id=? AND NOT EXISTS (SELECT 1 FROM squad_expeditions WHERE squad_id=? AND status='active')").bind(membership.squad_id,membership.squad_id),
+        env.DB.prepare("DELETE FROM player_squads WHERE id=? AND NOT EXISTS (SELECT 1 FROM squad_expeditions WHERE squad_id=? AND status='active')").bind(membership.squad_id,membership.squad_id)
       ]);
+      if(Number(writes?.[1]?.meta?.changes||0)<1||Number(writes?.[2]?.meta?.changes||0)!==1)return response({error:"squad_assault_active"},409);
       return response({ ok:true,status:"disbanded" });
     }
-    await env.DB.prepare("DELETE FROM player_squad_members WHERE squad_id=? AND player_id=?").bind(membership.squad_id,playerId).run();
+    const removed=await env.DB.prepare("DELETE FROM player_squad_members WHERE squad_id=? AND player_id=? AND NOT EXISTS (SELECT 1 FROM squad_expeditions WHERE squad_id=? AND status='active')").bind(membership.squad_id,playerId,membership.squad_id).run();
+    if(Number(removed.meta?.changes||0)!==1)return response({error:"squad_assault_active"},409);
     return response({ ok:true,status:"left" });
   }
 
