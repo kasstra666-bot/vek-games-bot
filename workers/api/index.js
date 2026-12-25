@@ -897,6 +897,7 @@ async function handle(request, env) {
     if(actor.status!=="active")return response({error:"squad_member_down"},409);
     let sharedCombat;try{sharedCombat=JSON.parse(run.combat_json||"{}");}catch{return response({error:"squad_assault_state_corrupt"},409);}
     const actorCombat={...sharedCombat,...actor.memberState,lost:false};
+    const actorBefore=JSON.parse(JSON.stringify(actor.snapshot));
     const result=resolveServerCombatAction(actor.snapshot,actorCombat,action,run.region_id);
     if(result.error)return response({error:result.error,required:result.required,energy:result.energy},result.error==="invalid_combat_action"?400:409);
     const nextCombat={...sharedCombat};
@@ -911,12 +912,12 @@ async function handle(request, env) {
     const now=Math.floor(Date.now()/1000),nextSeq=currentSeq+1;
     let reward=null;
     const snapshotsToSave=[];
-    if(status==="completed"&&result.combat.reward){
+    if(stageCompleted&&result.combat.reward){
       const rewardData=result.combat.reward,count=entries.length,xpBase=Math.floor((Number(rewardData.xp)||0)/count),coinBase=Math.floor((Number(rewardData.coins)||0)/count);
       for(const entry of entries){
         let snapshot=entry.player_id===playerId?result.snapshot:entry.snapshot;
         if(entry.player_id===playerId){
-          snapshot.xp=Number(entry.snapshot.xp)||0;snapshot.level=Math.max(1,Number(entry.snapshot.level)||1);snapshot.skillPoints=Number(entry.snapshot.skillPoints)||0;snapshot.credits=Number(entry.snapshot.credits)||0;
+          snapshot.xp=Number(actorBefore.xp)||0;snapshot.level=Math.max(1,Number(actorBefore.level)||1);snapshot.skillPoints=Number(actorBefore.skillPoints)||0;snapshot.credits=Number(actorBefore.credits)||0;
         }
         const xpShare=xpBase+(entry.player_id===playerId?(Number(rewardData.xp)||0)-xpBase*count:0);
         const coinShare=coinBase+(entry.player_id===playerId?(Number(rewardData.coins)||0)-coinBase*count:0);
@@ -998,12 +999,12 @@ async function handle(request, env) {
     const entries=[];for(const row of rows){try{entries.push({...row,memberState:JSON.parse(row.member_state_json||"{}"),snapshot:JSON.parse(row.snapshot_json||"{}")});}catch{return response({error:"squad_assault_state_corrupt"},409);}}
     const actor=entries.find(entry=>entry.player_id===playerId);if(!actor)return response({error:"squad_assault_member_required"},403);if(actor.status!=="active")return response({error:"squad_member_down"},409);
     let event;try{event=JSON.parse(run.event_json||"null");}catch{return response({error:"squad_event_state_corrupt"},409);}if(!event)return response({error:"squad_event_missing"},409);
-    const now=Math.floor(Date.now()/1000),world=await getWorldRegion(env,run.region_id,now),outcome=resolveServerEvent(actor.snapshot,{...run,event,world},choiceId);
+    const now=Math.floor(Date.now()/1000),world=await getWorldRegion(env,run.region_id,now),actorBefore=JSON.parse(JSON.stringify(actor.snapshot)),outcome=resolveServerEvent(actor.snapshot,{...run,event,world},choiceId);
     if(outcome.error)return response({error:outcome.error},400);
     const count=entries.length,xpBase=Math.floor((Number(outcome.xp)||0)/count),coinBase=Math.floor((Number(outcome.coins)||0)/count),snapshotsToSave=[];
     for(const entry of entries){
       const snapshot=entry.player_id===playerId?actor.snapshot:entry.snapshot;
-      if(entry.player_id===playerId){snapshot.xp=Number(entry.snapshot.xp)||0;snapshot.level=Math.max(1,Number(entry.snapshot.level)||1);snapshot.skillPoints=Number(entry.snapshot.skillPoints)||0;snapshot.credits=Number(entry.snapshot.credits)||0;}
+      if(entry.player_id===playerId){snapshot.xp=Number(actorBefore.xp)||0;snapshot.level=Math.max(1,Number(actorBefore.level)||1);snapshot.skillPoints=Number(actorBefore.skillPoints)||0;snapshot.credits=Number(actorBefore.credits)||0;}
       const xpShare=xpBase+(entry.player_id===playerId?(Number(outcome.xp)||0)-xpBase*count:0),coinShare=coinBase+(entry.player_id===playerId?(Number(outcome.coins)||0)-coinBase*count:0);
       addServerXp(snapshot,xpShare);snapshot.credits=(Number(snapshot.credits)||0)+coinShare;
       snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Отрядная вылазка: доля события +"+xpShare+" XP, +"+coinShare+" ₡.");snapshot.log=snapshot.log.slice(0,6);
@@ -1129,6 +1130,8 @@ async function handle(request, env) {
     // is preserved in the snapshot and must not permanently block future online expeditions.
     const active = await env.DB.prepare("SELECT id FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
     if (active) return response({ error: "expedition_already_active" }, 409);
+    const squadActive=await env.DB.prepare("SELECT se.id FROM squad_expedition_members sm JOIN squad_expeditions se ON se.id=sm.run_id WHERE sm.player_id=? AND se.status='active' LIMIT 1").bind(playerId).first();
+    if(squadActive)return response({error:"squad_expedition_active"},409);
     const health = Number(snapshot.health), level = Math.max(1, Math.floor(Number(snapshot.level) || 1));
     if (!Number.isFinite(health) || health <= 0) return response({ error: "insufficient_health" }, 409);
     const scale=enemyScale(level),now=Math.floor(Date.now()/1000),runId=crypto.randomUUID();
