@@ -19,3 +19,11 @@ migrations_dir = "migrations"
 
 [vars]
 ALLOWED_ORIGINS = "https://vek-games-bot.kasstra666.workers.dev"
+
+[[durable_objects.bindings]]
+name = "SQUAD_ROOMS"
+class_name = "SquadRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SquadRoom"]
