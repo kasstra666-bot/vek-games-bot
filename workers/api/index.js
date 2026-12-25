@@ -784,6 +784,10 @@ async function handle(request, env) {
     ]);
     const match=await env.DB.prepare("SELECT * FROM pvp_matches WHERE id=? AND status='active'").bind(matchId).first();
     if(match)return response({ok:true,status:"matched",match:pvpPublicMatch(match,playerId)},201);
+    // A concurrent search may have paired this player using another request's
+    // matchId. Recover that match instead of returning a false queue conflict.
+    const racedMatch=await env.DB.prepare("SELECT * FROM pvp_matches WHERE status='active' AND (challenger_id=? OR opponent_id=?) ORDER BY updated_at DESC LIMIT 1").bind(playerId,playerId).first();
+    if(racedMatch)return response({ok:true,status:"matched",match:pvpPublicMatch(racedMatch,playerId),replayed:true});
     const stillQueued=await env.DB.prepare("SELECT player_id FROM pvp_matchmaking_queue WHERE player_id=? AND expires_at>?").bind(playerId,now).first();
     return stillQueued?response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,position:1}):response({error:"matchmaking_conflict"},409);
   }
