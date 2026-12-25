@@ -7,7 +7,10 @@
   status.id = 'onlineStatus'; status.className = 'online-status'; status.textContent = 'СЕТЬ: ЛОКАЛЬНЫЙ РЕЖИМ';
   const top = document.querySelector('.top'); if (top) top.appendChild(status);
   const setStatus = (text, mode) => { status.textContent = text; status.dataset.mode = mode || 'local'; };
-  let session = null, combatReady = false, activeExpedition = null;
+  let session = null, combatReady = false, activeExpedition = null, baselineState = null;
+  const baselineKey = 'vek-online-baseline-v1';
+  function playerState(snapshot) { const value = { ...(snapshot || {}) }; delete value.chosenRegion; delete value.activeRun; delete value.selectedTaskIndex; return value; }
+  function storeBaseline(snapshot) { baselineState = JSON.stringify(playerState(snapshot)); try { sessionStorage.setItem(baselineKey, baselineState); } catch {} }
   async function request(path, token, payload) {
     const headers = { 'content-type': 'application/json' }; if (token) headers.authorization = 'Bearer ' + token;
     const result = await fetch(apiBase + path, { method: payload ? 'POST' : 'GET', headers, body: payload ? JSON.stringify(payload) : undefined });
@@ -40,6 +43,8 @@
       return result;
     },
     disableCombat() { combatReady = false; if (window.VEK_ONLINE) window.VEK_ONLINE.combatReady = false; },
+    matchesBaseline(snapshot) { return !baselineState || JSON.stringify(snapshot || {}) === baselineState; },
+    acceptLocalState(snapshot) { storeBaseline(snapshot); },
     getActiveExpedition: () => api.getActiveExpedition()
   };
   async function connect() {
@@ -58,13 +63,16 @@
         if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
           const migration = await request('/api/player/migrate', session.token, { schemaVersion: 1, snapshot: legacy });
           migratedNow = !!migration.migrated;
+          if (migratedNow) storeBaseline(legacy);
           setStatus(migratedNow ? 'СЕТЬ: ПРОГРЕСС СКОПИРОВАН' : 'СЕТЬ: ОБЛАЧНАЯ КОПИЯ УЖЕ ЕСТЬ', 'online');
         } else setStatus('СЕТЬ: АККАУНТ СОЗДАН', 'online');
       } else setStatus('СЕТЬ: ОБЛАЧНАЯ КОПИЯ НАЙДЕНА', 'online');
       try { activeExpedition = await api.getActiveExpedition(); } catch { activeExpedition = null; }
       const local = (() => { try { return JSON.parse(localStorage.getItem('vek-demo-save') || 'null'); } catch { return null; } })();
-      const resumable = !!(activeExpedition && local?.activeRun?.serverRunId === activeExpedition.runId);
-      combatReady = migratedNow || resumable;
+      if (!baselineState) { try { baselineState = sessionStorage.getItem(baselineKey); } catch {} }
+      const localMatchesBaseline = !!(baselineState && local && JSON.stringify(playerState(local)) === baselineState);
+      const resumable = !!(activeExpedition && local?.activeRun?.serverRunId === activeExpedition.runId && localMatchesBaseline);
+      combatReady = (migratedNow && !local?.activeRun) || resumable;
       if (resumable) setStatus('СЕТЬ: СЕРВЕРНЫЙ БОЙ ВОССТАНОВЛЕН', 'online');
       window.VEK_ONLINE = { ...api, connected: true, combatReady, player: session.player, cloudSave: me.cloudSave || null, activeExpedition };
       window.dispatchEvent(new CustomEvent('vek-online-ready', { detail: window.VEK_ONLINE }));
