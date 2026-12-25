@@ -523,3 +523,105 @@ test('server rejects unknown shelter facilities, insufficient resources and inva
   }),fixture.env);
   assert.equal(stringRevision.status,400);
 });
+
+
+test('server crafts allowlisted recipes and charges only server-defined materials', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSkillEnv({inventory:{fabric:2,scrap:1},credits:100,log:[]},4);
+  const response=await worker.fetch(new Request('https://api.example/api/player/craft',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({recipeId:'cap',expectedRevision:4})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.snapshot.inventory.cap,1);
+  assert.equal(result.snapshot.inventory.fabric,undefined);
+  assert.equal(result.snapshot.inventory.scrap,undefined);
+  assert.equal(result.snapshot.credits,100);
+  assert.equal(result.cloudSave.revision,5);
+});
+
+test('server enforces engineer rank and refuses unknown or unaffordable recipes', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const locked=makeSkillEnv({inventory:{scrap:20,circuit:5},shelterStaff:{engineer:true},shelterStaffProgress:{engineer:{rank:0}}});
+  const lockedResponse=await worker.fetch(new Request('https://api.example/api/player/craft',{
+    method:'POST',headers:{authorization:'Bearer '+locked.token,'content-type':'application/json'},
+    body:JSON.stringify({recipeId:'alloy',expectedRevision:1})
+  }),locked.env);
+  assert.equal(lockedResponse.status,403);
+  assert.equal((await lockedResponse.json()).error,'craft_staff_locked');
+  const poor=makeSkillEnv({inventory:{fabric:1}});
+  const poorResponse=await worker.fetch(new Request('https://api.example/api/player/craft',{
+    method:'POST',headers:{authorization:'Bearer '+poor.token,'content-type':'application/json'},
+    body:JSON.stringify({recipeId:'cap',expectedRevision:1})
+  }),poor.env);
+  assert.equal(poorResponse.status,409);
+  assert.equal((await poorResponse.json()).error,'insufficient_craft_materials');
+  const unknown=await worker.fetch(new Request('https://api.example/api/player/craft',{
+    method:'POST',headers:{authorization:'Bearer '+poor.token,'content-type':'application/json'},
+    body:JSON.stringify({recipeId:'admin_sword',expectedRevision:1})
+  }),poor.env);
+  assert.equal(unknown.status,400);
+});
+
+test('server shop uses rotating stock, hourly limits and authoritative credits', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const hour=Math.floor(Date.now()/3600000);
+  const stock=[["helmet",45],["chest",100],["pants",55],["boots",85],["gloves",60],["backpack",140],["medkit",25],["bandage",14],["cell",35],["fabric",12],["scrap",10],["circuit",45],["cap",30],["vest",55],["cargo",42],["trackers",48],["grips",52],["fieldpack",75]]
+    .map(([id,price],i)=>({id,price,rank:((hour*9301+i*49297+233280)%233280)})).sort((a,b)=>a.rank-b.rank).slice(0,12);
+  const fixture=makeSkillEnv({credits:500,inventory:{},shopHour:hour,shopPurchases:{}},2);
+  const item=stock[0];
+  const first=await worker.fetch(new Request('https://api.example/api/player/shop/buy',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:item.id,expectedRevision:2})
+  }),fixture.env);
+  assert.equal(first.status,200);
+  assert.equal(fixture.getSnapshot().credits,500-item.price);
+  assert.equal(fixture.getSnapshot().inventory[item.id],1);
+  const second=await worker.fetch(new Request('https://api.example/api/player/shop/buy',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:item.id,expectedRevision:3})
+  }),fixture.env);
+  assert.equal(second.status,200);
+  const third=await worker.fetch(new Request('https://api.example/api/player/shop/buy',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:item.id,expectedRevision:4})
+  }),fixture.env);
+  assert.equal(third.status,409);
+  assert.equal((await third.json()).error,'shop_hourly_limit');
+});
+
+test('server resets shop limit by hour and sells only allowlisted resources owned by player', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSkillEnv({credits:0,inventory:{scrap:2,helmet:1},shopHour:0,shopPurchases:{scrap:2}},8);
+  const sale=await worker.fetch(new Request('https://api.example/api/player/shop/sell',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'scrap',expectedRevision:8})
+  }),fixture.env);
+  assert.equal(sale.status,200);
+  assert.equal((await sale.json()).price,4);
+  assert.equal(fixture.getSnapshot().credits,4);
+  assert.equal(fixture.getSnapshot().inventory.scrap,1);
+  const secondSale=await worker.fetch(new Request('https://api.example/api/player/shop/sell',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'scrap',expectedRevision:9})
+  }),fixture.env);
+  assert.equal(secondSale.status,200);
+  assert.equal(fixture.getSnapshot().inventory.scrap,undefined);
+  const notOwned=await worker.fetch(new Request('https://api.example/api/player/shop/sell',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'scrap',expectedRevision:10})
+  }),fixture.env);
+  assert.equal(notOwned.status,409);
+  assert.equal((await notOwned.json()).error,'sale_item_not_owned');
+  const arbitrary=await worker.fetch(new Request('https://api.example/api/player/shop/sell',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'helmet',expectedRevision:10})
+  }),fixture.env);
+  assert.equal(arbitrary.status,400);
+  const prototypeKey=await worker.fetch(new Request('https://api.example/api/player/shop/sell',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'__proto__',expectedRevision:10})
+  }),fixture.env);
+  assert.equal(prototypeKey.status,400);
+});

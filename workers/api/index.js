@@ -96,6 +96,32 @@ const SERVER_SHELTER_UPGRADES = {
   radio:[{credits:90,scrap:6,circuit:3},{credits:155,scrap:10,circuit:6,cell:2},{credits:245,scrap:16,circuit:10,cell:4}],
   workshop:[{credits:95,scrap:10,alloy:2},{credits:160,scrap:16,alloy:5,circuit:2},{credits:250,scrap:24,alloy:8,circuit:4}]
 };
+const SERVER_CRAFT_RECIPES = {
+ cap:{cost:{fabric:2,scrap:1}},vest:{cost:{scrap:3,fabric:2}},cargo:{cost:{fabric:3,scrap:1}},
+ trackers:{cost:{fabric:2,cell:1}},grips:{cost:{scrap:2,fabric:1,circuit:1}},fieldpack:{cost:{scrap:3,fabric:3,circuit:1}},
+ helmet:{cost:{scrap:4,fabric:1,circuit:1}},chest:{cost:{scrap:6,fabric:3,circuit:1}},pants:{cost:{scrap:3,fabric:3}},
+ boots:{cost:{scrap:3,fabric:2,cell:1}},gloves:{cost:{scrap:4,fabric:1}},backpack:{cost:{scrap:5,fabric:4,circuit:2,cell:1}},
+ echo_visor:{cost:{signalCrystal:2,phaseCoil:1,circuit:2,scrap:5}},
+ neon_carapace:{cost:{holoChip:2,blackPass:1,neonDiamond:1,synthFiber:3}},
+ bio_frame:{cost:{bioSample:2,moonPetal:1,heartwood:1,resin:3}},
+ omega_grips:{cost:{servoMotor:2,reactorGlass:2,singularityCore:1,ceramicPlate:4}},
+ medkit:{cost:{fabric:2,herb:2,scrap:1}},bandage:{cost:{fabric:1,herb:1}},
+ alloy:{cost:{scrap:5,circuit:1},staff:"engineer",rank:1},
+ circuit:{cost:{scrap:3,cell:1},staff:"engineer",rank:3}
+};
+const SERVER_SHOP_PRODUCTS = [
+ ["helmet",45],["chest",100],["pants",55],["boots",85],["gloves",60],["backpack",140],
+ ["medkit",25],["bandage",14],["cell",35],["fabric",12],["scrap",10],["circuit",45],
+ ["cap",30],["vest",55],["cargo",42],["trackers",48],["grips",52],["fieldpack",75]
+];
+const SERVER_SHOP_LIMIT = 2;
+const SERVER_RESOURCE_SELL_PRICES = {
+ scrap:4,fabric:3,cell:8,circuit:12,core:30,herb:2,water:1,seed:12,alloy:10,relic:50,
+ subwayCopper:5,transitToken:9,signalCrystal:22,phaseCoil:42,echoRelic:85,
+ marketSpice:4,synthFiber:10,holoChip:24,blackPass:46,neonDiamond:95,
+ wildMushroom:4,resin:9,bioSample:23,moonPetal:44,heartwood:90,
+ steelBearing:5,ceramicPlate:11,servoMotor:26,reactorGlass:49,singularityCore:110
+};
 const SERVER_GEAR_SLOTS = { jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back" };
 const COMBAT_GEAR = {
   jacket:{defense:2},cap:{agility:1},vest:{defense:3,health:3},cargo:{agility:2},trackers:{agility:2},grips:{defense:2,strength:1},
@@ -392,6 +418,103 @@ async function handle(request, env) {
     const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
     if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
     return response({ ok: true, action, slot: targetSlot, snapshot, cloudSave: { schemaVersion: Number(saved.schema_version) || 1, revision: expectedRevision + 1, updatedAt: now } });
+  }
+
+  if (url.pathname === "/api/player/craft" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const recipeId = typeof body.recipeId === "string" ? body.recipeId : "";
+    const expectedRevision = body.expectedRevision;
+    const recipe = Object.prototype.hasOwnProperty.call(SERVER_CRAFT_RECIPES, recipeId) ? SERVER_CRAFT_RECIPES[recipeId] : null;
+    if (!recipe || typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_craft_request" }, 400);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" }, 404);
+    if (Number(saved.revision) !== expectedRevision) return response({ error: "cloud_save_conflict", revision: Number(saved.revision) }, 409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
+    if (recipe.staff) {
+      const rank = Math.max(0, Math.min(3, Number(snapshot.shelterStaffProgress?.[recipe.staff]?.rank) || 0));
+      if (!snapshot.shelterStaff?.[recipe.staff] || rank < recipe.rank) return response({ error: "craft_staff_locked", staff: recipe.staff, requiredRank: recipe.rank }, 403);
+    }
+    for (const [itemId, amount] of Object.entries(recipe.cost)) {
+      const owned = Number(snapshot.inventory[itemId]) || 0;
+      if (!Number.isSafeInteger(owned) || owned < amount) return response({ error: "insufficient_craft_materials", resource: itemId }, 409);
+    }
+    for (const [itemId, amount] of Object.entries(recipe.cost)) {
+      snapshot.inventory[itemId] = Number(snapshot.inventory[itemId]) - amount;
+      if (snapshot.inventory[itemId] <= 0) delete snapshot.inventory[itemId];
+    }
+    snapshot.inventory[recipeId] = (Number(snapshot.inventory[recipeId]) || 0) + 1;
+    snapshot.log = Array.isArray(snapshot.log) ? snapshot.log : [];
+    snapshot.log.unshift("Изготовлено: " + recipeId + ".");
+    snapshot.log = snapshot.log.slice(0, 6);
+    const now = Math.floor(Date.now() / 1000);
+    const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
+    if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
+    return response({ ok:true, recipeId, snapshot, cloudSave:{ schemaVersion:Number(saved.schema_version)||1, revision:expectedRevision+1, updatedAt:now } });
+  }
+
+  if (url.pathname === "/api/player/shop/buy" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const itemId = typeof body.itemId === "string" ? body.itemId : "";
+    const expectedRevision = body.expectedRevision;
+    if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_shop_request" }, 400);
+    const hour = Math.floor(Date.now() / 3600000);
+    const products = SERVER_SHOP_PRODUCTS.map(([id,price],i)=>({id,price,rank:((hour*9301+i*49297+233280)%233280)})).sort((a,b)=>a.rank-b.rank).slice(0,12);
+    const product = products.find(p=>p.id===itemId);
+    if (!product) return response({ error: "shop_product_unavailable" }, 404);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" }, 404);
+    if (Number(saved.revision) !== expectedRevision) return response({ error: "cloud_save_conflict", revision: Number(saved.revision) }, 409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
+    const purchases = snapshot.shopPurchases && typeof snapshot.shopPurchases === "object" && !Array.isArray(snapshot.shopPurchases) ? snapshot.shopPurchases : {};
+    if (Number(snapshot.shopHour) !== hour) { snapshot.shopHour = hour; snapshot.shopPurchases = {}; }
+    else snapshot.shopPurchases = purchases;
+    const bought = Number(snapshot.shopPurchases[itemId]) || 0;
+    if (!Number.isSafeInteger(bought) || bought >= SERVER_SHOP_LIMIT) return response({ error: "shop_hourly_limit" }, 409);
+    const credits = Number(snapshot.credits) || 0;
+    if (credits < product.price) return response({ error: "insufficient_credits" }, 409);
+    snapshot.credits = credits - product.price;
+    snapshot.inventory[itemId] = (Number(snapshot.inventory[itemId]) || 0) + 1;
+    snapshot.shopPurchases[itemId] = bought + 1;
+    snapshot.log = Array.isArray(snapshot.log) ? snapshot.log : [];
+    snapshot.log.unshift("Покупка: " + itemId + " за " + product.price + " кредитов.");
+    snapshot.log = snapshot.log.slice(0, 6);
+    const now = Math.floor(Date.now() / 1000);
+    const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
+    if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
+    return response({ ok:true, itemId, price:product.price, snapshot, cloudSave:{ schemaVersion:Number(saved.schema_version)||1, revision:expectedRevision+1, updatedAt:now } });
+  }
+
+  if (url.pathname === "/api/player/shop/sell" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const itemId = typeof body.itemId === "string" ? body.itemId : "";
+    const expectedRevision = body.expectedRevision;
+    const price = Object.prototype.hasOwnProperty.call(SERVER_RESOURCE_SELL_PRICES, itemId) ? SERVER_RESOURCE_SELL_PRICES[itemId] : 0;
+    if (!price || typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_sale_request" }, 400);
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" }, 404);
+    if (Number(saved.revision) !== expectedRevision) return response({ error: "cloud_save_conflict", revision: Number(saved.revision) }, 409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
+    const owned = Number(snapshot.inventory[itemId]) || 0;
+    if (!Number.isSafeInteger(owned) || owned < 1) return response({ error: "sale_item_not_owned" }, 409);
+    snapshot.inventory[itemId] = owned - 1;
+    if (!snapshot.inventory[itemId]) delete snapshot.inventory[itemId];
+    snapshot.credits = (Number(snapshot.credits) || 0) + price;
+    snapshot.log = Array.isArray(snapshot.log) ? snapshot.log : [];
+    snapshot.log.unshift("Продано: " + itemId + " за " + price + " кредитов.");
+    snapshot.log = snapshot.log.slice(0, 6);
+    const now = Math.floor(Date.now() / 1000);
+    const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?").bind(JSON.stringify(snapshot), now, playerId, expectedRevision).run();
+    if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
+    return response({ ok:true, itemId, price, snapshot, cloudSave:{ schemaVersion:Number(saved.schema_version)||1, revision:expectedRevision+1, updatedAt:now } });
   }
 
   if (url.pathname === "/api/player/shelter/upgrade" && request.method === "POST") {
