@@ -32,7 +32,7 @@
   }
   const api = {
     connected:false, ready:false, combatReady:false, player:null, cloudSave:null, snapshot:null,
-    activeExpedition:null,
+    activeExpedition:null,worldState:null,
     request:(path,payload)=>request(path,session?.token,payload),
     async getCloudSave() {
       const result=await request('/api/player/save',session.token);
@@ -44,6 +44,12 @@
       const result=await this.getCloudSave();
       this.snapshot=result.snapshot;
       return result.snapshot;
+    },
+    async refreshWorldState() {
+      if(!session?.token)throw new Error('session_missing');
+      const result=await request('/api/world/state',session.token);
+      this.worldState=result;
+      return result;
     },
     async storyAction(action,choiceId) {
       if(!session?.token||!this.cloudSave)throw new Error('session_missing');
@@ -64,6 +70,7 @@
       if(result.snapshot){this.snapshot=result.snapshot;this.cloudSave=result.cloudSave;}
       else {await this.refreshCloudSnapshot();}
       if(activeExpedition?.runId===runId){activeExpedition=null;this.activeExpedition=null;}
+      try{await this.refreshWorldState();}catch{}
       return result;
     },
     async submitCombatAction(runId,actionId,expectedSeq,action) {
@@ -108,6 +115,7 @@
       Object.assign(api,{connected:true,ready:true,player:session.player,cloudSave:me.cloudSave,snapshot:me.snapshot});
       window.VEK_ONLINE=api;
       try { await api.getActiveExpedition(); } catch { activeExpedition=null;api.activeExpedition=null; }
+      try { await api.refreshWorldState(); } catch { api.worldState=null; }
       setStatus('СЕТЬ: СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН','online');
       window.dispatchEvent(new CustomEvent('vek-online-ready',{detail:{...api,snapshot:me.snapshot,activeExpedition}}));
     } catch(error) {
