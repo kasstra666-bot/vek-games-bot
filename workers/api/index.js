@@ -831,7 +831,6 @@ async function handle(request, env) {
       actionInsert+=" AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)";
       actionBindings.push(finalSaveRevisions[0].id,finalSaveRevisions[0].revision,finalSaveRevisions[1].id,finalSaveRevisions[1].revision);
     }
-    statements.push(env.DB.prepare(actionInsert).bind(...actionBindings));
     let ratingAward=null;
     if(finished){
       const winnerRow=await env.DB.prepare("SELECT rating FROM pvp_ratings WHERE player_id=?").bind(winner).first();
@@ -843,6 +842,10 @@ async function handle(request, env) {
       const winnerAfter=winnerBefore+winnerDelta,loserAfter=loserBefore+loserDelta;
       ratingAward={winner:{before:winnerBefore,after:winnerAfter,delta:winnerDelta},loser:{before:loserBefore,after:loserAfter,delta:loserDelta}};
       publicResult.rating=playerId===winner?{you:ratingAward.winner,opponent:ratingAward.loser}:{you:ratingAward.loser,opponent:ratingAward.winner};
+    }
+    statements.push(env.DB.prepare(actionInsert).bind(...actionBindings.slice(0,4),JSON.stringify(publicResult),...actionBindings.slice(5)));
+    if(finished){
+      const loserId=winner===duel.challenger_id?duel.challenged_id:duel.challenger_id;
       statements.push(env.DB.prepare("INSERT INTO pvp_duel_results (duel_id,winner_id,loser_id,winner_rating_before,winner_rating_after,loser_rating_before,loser_rating_after,created_at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM pvp_duel_actions WHERE action_id=? AND duel_id=? AND action_seq=?)").bind(duelId,winner,loserId,ratingAward.winner.before,ratingAward.winner.after,ratingAward.loser.before,ratingAward.loser.after,now,actionId,duelId,nextSeq));
       statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) SELECT ?,?,1,0,1,? WHERE EXISTS (SELECT 1 FROM pvp_duel_results WHERE duel_id=?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+(excluded.rating-1000)),wins=pvp_ratings.wins+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(winner,1000+ratingAward.winner.delta,now,duelId));
       statements.push(env.DB.prepare("INSERT INTO pvp_ratings (player_id,rating,wins,losses,played,updated_at) SELECT ?,?,0,1,1,? WHERE EXISTS (SELECT 1 FROM pvp_duel_results WHERE duel_id=?) ON CONFLICT(player_id) DO UPDATE SET rating=MAX(0,pvp_ratings.rating+(excluded.rating-1000)),losses=pvp_ratings.losses+1,played=pvp_ratings.played+1,updated_at=excluded.updated_at").bind(loserId,1000+ratingAward.loser.delta,now,duelId));
