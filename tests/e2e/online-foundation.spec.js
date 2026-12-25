@@ -11,6 +11,35 @@ test('online bootstrap waits for Telegram and does not expose a local-import pat
   expect(pageErrors).toEqual([]);
 });
 
+
+test('Telegram survivor objective reward is claimed and hydrated from the server', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-objective-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'objective-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'objective-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
+    artifacts:[],runs:1,bossesDefeated:0,claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},
+    story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false},log:[]};
+  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:3,updatedAt:1},snapshot:starter}}));
+  let claimPayload=null;
+  await page.route('**/api/player/objectives/claim', async route => {
+    claimPayload=route.request().postDataJSON();
+    await route.fulfill({json:{ok:true,objective:{id:'runs_1',number:1,title:'Следопыт руин · этап 1',coins:8,xp:2,skillPoints:0,milestone:false,final:false},
+      revision:4,updatedAt:2,cloudSave:{schemaVersion:1,revision:4,updatedAt:2},
+      snapshot:{...starter,credits:108,xp:2,claimedMiniTasks:['runs_1'],miniTaskBaselines:{runs_2:1},log:['Мини-задание 1/100 выполнено']}}});
+  });
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await page.evaluate(async()=>{await claimMiniTask('runs_1')});
+  await expect.poll(()=>claimPayload).toEqual({taskId:'runs_1',expectedRevision:3});
+  await expect(page.locator('#credits')).toHaveText('108');
+  await expect(page.locator('#homeMiniCount')).toContainText('1 / 100');
+});
+
 test('online client no longer exposes a local-save import control', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(() => ({
