@@ -311,3 +311,67 @@ test('server requires numeric cloud revisions for class and skill commands', asy
   assert.equal(skillResponse.status, 400);
   assert.equal(skillFixture.getRevision(), 3);
 });
+
+
+test('server equips owned gear and persists inventory, equipment and revision', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({ playerClass:'scout', health:100, inventory:{cap:1}, equipment:{head:null} }, 4);
+  const response = await worker.fetch(new Request('https://api.example/api/player/gear', {
+    method:'POST', headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({action:'equip',itemId:'cap',expectedRevision:4})
+  }), fixture.env);
+  assert.equal(response.status,200);
+  const result = await response.json();
+  assert.equal(result.revision,undefined);
+  assert.equal(result.cloudSave.revision,5);
+  assert.equal(result.snapshot.equipment.head,'cap');
+  assert.equal(result.snapshot.inventory.cap,undefined);
+  assert.equal(fixture.getSnapshot().equipment.head,'cap');
+  assert.equal(fixture.getRevision(),5);
+});
+
+test('server returns replaced gear to inventory and rejects gear not owned', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({health:100,inventory:{helmet:1,cap:2},equipment:{head:'cap'}},2);
+  const response = await worker.fetch(new Request('https://api.example/api/player/gear', {
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({action:'equip',itemId:'helmet',expectedRevision:2})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  assert.equal(fixture.getSnapshot().equipment.head,'helmet');
+  assert.equal(fixture.getSnapshot().inventory.cap,3);
+  const denied = await worker.fetch(new Request('https://api.example/api/player/gear', {
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({action:'equip',itemId:'backpack',expectedRevision:3})
+  }),fixture.env);
+  assert.equal(denied.status,409);
+  assert.equal((await denied.json()).error,'item_not_owned');
+});
+
+test('server unequips gear only from a valid occupied slot', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({health:100,inventory:{},equipment:{body:'vest'}},6);
+  const response = await worker.fetch(new Request('https://api.example/api/player/gear', {
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({action:'unequip',slot:'body',expectedRevision:6})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  assert.equal(fixture.getSnapshot().equipment.body,null);
+  assert.equal(fixture.getSnapshot().inventory.vest,1);
+  const invalid = await worker.fetch(new Request('https://api.example/api/player/gear', {
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({action:'unequip',slot:'body',expectedRevision:7})
+  }),fixture.env);
+  assert.equal(invalid.status,409);
+  assert.equal((await invalid.json()).error,'equipment_slot_empty');
+});
+
+test('gear command requires a numeric safe cloud revision', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({inventory:{cap:1},equipment:{}},1);
+  const response = await worker.fetch(new Request('https://api.example/api/player/gear', {
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({action:'equip',itemId:'cap',expectedRevision:'1'})
+  }),fixture.env);
+  assert.equal(response.status,400);
+});
