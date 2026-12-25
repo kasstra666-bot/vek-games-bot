@@ -167,7 +167,7 @@ Worker и D1 ещё не развёрнуты/не настроены: `wrangler
 - Contributions, the player's reward/save and expedition completion are committed in one D1 batch. The Telegram map displays the shared regional state and current global events.
 
 ### Shared player market
-- D1 migration `0007_player_market.sql` creates escrowed player listings and idempotent trade records.
+- D1 migration `0008_player_market.sql` creates escrowed player listings and idempotent trade records.
 - The Worker allowlists tradable inventory resources and equipment, limits each seller to ten active listings, and validates quantity and unit price.
 - Creating a listing removes the offered items from the seller's inventory into market escrow. Cancelling returns only the unsold remainder.
 - Buying transfers items to the buyer, credits to the seller, and updates both player snapshots plus the listing in one guarded D1 batch. A unique action ID and stored result prevent duplicate purchases.
