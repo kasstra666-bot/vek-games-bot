@@ -1483,6 +1483,7 @@ function resumeServerExpedition(expedition){
  const savedCombat=expedition.combat||null;
  activeRun={regionId,task:r.tasks[index],variant:index%3,event:expedition.event||null,serverRunId:expedition.runId,serverAuthoritative:true,serverEvent:!!expedition.event,combat:expedition.enemy?{
   ...enemy,...(savedCombat||{}),name:enemy.name,artIndex,enemySkill:savedCombat?.skill||enemy.skill,
+  boss:!!enemy.boss,bossRegion:enemy.bossRegion||null,baseAttack:enemy.baseAttack||enemy.attack,phase:savedCombat?.phase||enemy.phase||1,
   pending:!savedCombat,serverAuthoritative:true,actionSeq:Number(expedition.actionSeq)||0,
   defeated:!!savedCombat?.defeated,lost:!!savedCombat?.lost
  }:null};
@@ -1877,19 +1878,19 @@ async function startMission(index){
  if(state.health<=0){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Недостаточно здоровья для экспедиции. Восстанови здоровье серверным лечением и попробуй снова.';area.appendChild(note)}return}
  const chapter=state.story&&state.story.chapter>=1&&state.story.chapter<=4?storyChapters[state.story.chapter-1]:null;
  const storyBoss=!!(chapter&&state.story.step===3&&chapter.region===regionId&&index===(chapter.taskIndices?chapter.taskIndices[2]:2));
- if(storyBoss){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Сюжетные боссы и активные способности артефактов пока не подключены к серверному бою. Эта встреча временно недоступна в облачном режиме.';area.appendChild(note)}return}
  try{
   const expedition=await online.startExpedition(regionId,index);
   if(!expedition.enemy&&!expedition.event){await online.abandonExpedition(expedition.runId);throw new Error('server_encounter_missing')}
-  if(expedition.enemy&&getEquippedArtifact()){await online.abandonExpedition(expedition.runId);if(area){const note=document.createElement('p');note.className='notice';note.textContent='Серверный бой с активным артефактом пока не поддерживается. Событие или бой без экипированного артефакта доступны.';area.appendChild(note)}return}
+  if(expedition.enemy&&getEquippedArtifact()&&!expedition.enemy.boss){await online.abandonExpedition(expedition.runId);if(area){const note=document.createElement('p');note.className='notice';note.textContent='Серверный бой с активным артефактом пока не поддерживается. Событие или бой без экипированного артефакта доступны.';area.appendChild(note)}return}
   const names={station:['Туннельный мародёр','Бродячий дрон','Сборщик металлолома'],market:['Неоновый рейдер','Охотник за головами','Боевой дрон'],park:['Одичавший мутант','Заражённый охотник','Панцирный зверь'],factory:['Заводской ликвидатор','Тяжёлый охранный робот','Экспериментальный мутант']};
   const artBase={station:0,market:4,park:8,factory:12}[regionId]||0;
   const artIndex=artBase+Math.max(0,(names[regionId]||[]).indexOf(expedition.enemy?.name));
   selectedTaskIndex=index;
   activeRun={regionId,task:r.tasks[index],variant:index%3,event:expedition.event||null,serverRunId:expedition.runId,serverAuthoritative:true,serverEvent:!!expedition.event,combat:expedition.enemy?{
    name:expedition.enemy.name,hp:expedition.enemy.hp,maxHp:expedition.enemy.maxHp,attack:expedition.enemy.attack,agility:expedition.enemy.agility,
-   enemySkill:expedition.enemy.skill,rarity:expedition.enemy.rarity,artIndex,energy:2,maxEnergy:6,turns:0,pending:true,defending:false,
-   defeated:false,lost:false,avoided:false,serverAuthoritative:true,actionSeq:0
+   enemySkill:expedition.enemy.skill,rarity:expedition.enemy.rarity,artIndex,boss:!!expedition.enemy.boss,bossRegion:expedition.enemy.bossRegion||null,
+   baseAttack:expedition.enemy.baseAttack||expedition.enemy.attack,phase:expedition.enemy.phase||1,statusResistances:expedition.enemy.statusResistances||{},
+   energy:2,maxEnergy:6,turns:0,pending:true,defending:false,defeated:false,lost:false,avoided:false,serverAuthoritative:true,actionSeq:0
   }:null};
   renderRegionMissions();
  }catch(error){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Сервер не разрешил экспедицию ('+(error.message||'ошибка')+'). Локальный бой не запускался.';area.appendChild(note)}}
