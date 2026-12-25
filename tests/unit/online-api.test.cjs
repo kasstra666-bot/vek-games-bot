@@ -1209,7 +1209,9 @@ test('squad creation requires a session and creates a leader membership', async 
   const created=await squadRequest(fixture,'/api/social/squad/create',{name:'Пепел'});
   assert.equal(created.status,201);
   assert.equal((await created.json()).squad.id,7);
-  assert.ok(fixture.calls.some(call=>call.kind==='run'&&call.sql.includes('INSERT INTO player_squad_members')));
+  assert.ok(fixture.calls.some(call=>call.kind==='first'&&call.sql.includes('INSERT INTO player_squads')));
+  assert.equal(fixture.calls.some(call=>call.kind==='run'&&call.sql.includes('INSERT INTO player_squad_members')),false,
+    'leader membership is created by the migration trigger in the same statement');
 });
 
 test('squad creation rejects invalid names and existing membership', async () => {
