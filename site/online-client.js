@@ -1,4 +1,4 @@
-/* VEK GAMES ONLINE — Telegram identity and server-authored character bootstrap. */
+/* VEK GAMES ONLINE — clean server character and guarded PvE combat bridge. */
 (function () {
   'use strict';
   const apiBase = String(window.VEK_API_BASE || '').replace(/\/$/, '');
@@ -8,6 +8,7 @@
   const top = document.querySelector('.top');
   if (top) top.append(status);
   const setStatus = (text, mode) => { status.textContent = text; status.dataset.mode = mode || 'pending'; };
+  let session = null, baseline = null, activeExpedition = null, combatReady = false;
   async function request(path, token, payload) {
     const headers = { 'content-type': 'application/json' };
     if (token) headers.authorization = 'Bearer ' + token;
@@ -16,29 +17,89 @@
     if (!result.ok) throw new Error(data.error || 'network_error');
     return data;
   }
+  function profile(value) {
+    const source = value || {};
+    const sort = item => Array.isArray(item) ? item.map(sort) : item && typeof item === 'object'
+      ? Object.fromEntries(Object.keys(item).sort().map(key => [key, sort(item[key])])) : item;
+    return JSON.stringify(sort({
+      health:Number(source.health)||0, level:Number(source.level)||1, xp:Number(source.xp)||0,
+      credits:Number(source.credits)||0, playerClass:source.playerClass||'scout',
+      skills:source.skills||{}, equipment:source.equipment||{}, inventory:source.inventory||{},
+      shelter:source.shelter||{}, artifacts:source.artifacts||[],
+      equippedArtifact:source.equippedArtifact||null,
+      shelterStaffProgress:source.shelterStaffProgress||{}
+    }));
+  }
+  const api = {
+    connected:false, ready:false, combatReady:false, player:null, cloudSave:null, snapshot:null,
+    activeExpedition:null,
+    request:(path,payload)=>request(path,session?.token,payload),
+    async getCloudSave() {
+      const result=await request('/api/player/save',session.token);
+      this.cloudSave={schemaVersion:result.schemaVersion,revision:result.revision,updatedAt:result.updatedAt};
+      this.snapshot=result.snapshot;
+      return result;
+    },
+    async refreshCloudSnapshot() {
+      const result=await this.getCloudSave();
+      this.snapshot=result.snapshot;
+      return result.snapshot;
+    },
+    async startExpedition(regionId,taskIndex) {
+      if(!this.combatReady||!this.matchesBaseline(window.VEK_GAME_STATE?.()||{})) throw new Error('cloud_profile_changed');
+      const result=await request('/api/expeditions/start',session.token,{regionId,taskIndex});
+      activeExpedition={runId:result.runId,regionId:result.regionId,taskIndex:result.taskIndex,enemy:result.enemy,combat:null,actionSeq:0};
+      this.activeExpedition=activeExpedition;
+      return result;
+    },
+    async submitCombatAction(runId,actionId,expectedSeq,action) {
+      if(!session?.token)throw new Error('session_missing');
+      const result=await request('/api/expeditions/action',session.token,{runId,actionId,expectedSeq,action});
+      if(activeExpedition?.runId===runId){activeExpedition.combat=result.combat;activeExpedition.actionSeq=result.actionSeq;}
+      if(result.status!=='active'){activeExpedition=null;this.activeExpedition=null;}
+      return result;
+    },
+    async getActiveExpedition() {
+      const result=await request('/api/expeditions/active',session.token);
+      activeExpedition=result.expedition||null;this.activeExpedition=activeExpedition;
+      return activeExpedition;
+    },
+    async abandonExpedition(runId) {
+      const result=await request('/api/expeditions/abandon',session.token,{runId});
+      if(activeExpedition?.runId===runId){activeExpedition=null;this.activeExpedition=null;}
+      return result;
+    },
+    acceptLocalState(snapshot) {
+      baseline=profile(snapshot);combatReady=true;this.combatReady=true;
+    },
+    matchesBaseline(snapshot) { return !!baseline && profile(snapshot)===baseline; },
+    disableCombat() { combatReady=false;this.combatReady=false; },
+    setStatus
+  };
   async function connect() {
-    if (!tg?.initData) {
-      setStatus('СЕТЬ: ОЖИДАНИЕ TELEGRAM', 'pending');
-      window.VEK_ONLINE = { connected: false, ready: false, error: 'telegram_required' };
+    if(!tg?.initData) {
+      setStatus('СЕТЬ: ОЖИДАНИЕ TELEGRAM','pending');
+      window.VEK_ONLINE={connected:false,ready:false,combatReady:false,error:'telegram_required'};
       return;
     }
-    setStatus('СЕТЬ: ПРОВЕРКА ДОСТУПА', 'pending');
+    setStatus('СЕТЬ: ПРОВЕРКА ДОСТУПА','pending');
     try {
-      let session = null;
-      try { session = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch {}
-      if (!session?.token || Number(session.expiresAt) <= Math.floor(Date.now() / 1000)) {
-        session = await request('/api/auth/telegram', null, { initData: tg.initData });
-        sessionStorage.setItem(storageKey, JSON.stringify(session));
+      try { session=JSON.parse(sessionStorage.getItem(storageKey)||'null'); } catch {}
+      if(!session?.token||Number(session.expiresAt)<=Math.floor(Date.now()/1000)) {
+        session=await request('/api/auth/telegram',null,{initData:tg.initData});
+        sessionStorage.setItem(storageKey,JSON.stringify(session));
       }
-      const me = await request('/api/player/me', session.token);
-      if (!me.snapshot || typeof me.snapshot !== 'object' || Array.isArray(me.snapshot)) throw new Error('server_character_missing');
-      window.VEK_ONLINE = { connected: true, ready: true, player: session.player, cloudSave: me.cloudSave, snapshot: me.snapshot, request: (path, payload) => request(path, session.token, payload) };
-      setStatus('СЕТЬ: СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН', 'online');
-      window.dispatchEvent(new CustomEvent('vek-online-ready', { detail: window.VEK_ONLINE }));
-    } catch (error) {
-      window.VEK_ONLINE = { connected: false, ready: false, error: error.message };
-      setStatus(error.message === 'server_not_configured' ? 'СЕТЬ: СЕРВЕР НЕ НАСТРОЕН' : 'СЕТЬ: НЕТ СВЯЗИ С СЕРВЕРОМ', 'error');
-      window.dispatchEvent(new CustomEvent('vek-online-error', { detail: { error: error.message } }));
+      const me=await request('/api/player/me',session.token);
+      if(!me.snapshot||typeof me.snapshot!=='object'||Array.isArray(me.snapshot))throw new Error('server_character_missing');
+      Object.assign(api,{connected:true,ready:true,player:session.player,cloudSave:me.cloudSave,snapshot:me.snapshot});
+      window.VEK_ONLINE=api;
+      try { await api.getActiveExpedition(); } catch { activeExpedition=null;api.activeExpedition=null; }
+      setStatus('СЕТЬ: СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН','online');
+      window.dispatchEvent(new CustomEvent('vek-online-ready',{detail:{...api,snapshot:me.snapshot,activeExpedition}}));
+    } catch(error) {
+      window.VEK_ONLINE={connected:false,ready:false,combatReady:false,error:error.message};
+      setStatus(error.message==='server_not_configured'?'СЕТЬ: СЕРВЕР НЕ НАСТРОЕН':'СЕТЬ: НЕТ СВЯЗИ С СЕРВЕРОМ','error');
+      window.dispatchEvent(new CustomEvent('vek-online-error',{detail:{error:error.message}}));
     }
   }
   connect();
