@@ -82,3 +82,41 @@ test('PvP leaderboard returns public profiles only and clamps its limit',async()
   assert.equal(result.me.rank,1);
   assert.equal(JSON.stringify(result).includes(challenger),false);
 });
+
+test('PvP completion awards Elo once and stores the rating in the replay receipt',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const combat={turn:challenger,round:1,players:{
+    [challenger]:{health:100,maxHealth:100,energy:6,stats:{strength:100,defense:0,agility:5}},
+    [challenged]:{health:1,maxHealth:100,energy:6,stats:{strength:1,defense:0,agility:5}}
+  }};
+  const duel={id:'22222222-2222-4222-8222-222222222222',challenger_id:challenger,challenged_id:challenged,status:'active',combat_json:JSON.stringify(combat),action_seq:0};
+  let batchSql=[];
+  const DB={prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
+      if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return null;
+      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels'))return {...duel};
+      if(sql.includes('SELECT snapshot_json,revision FROM player_saves'))return {snapshot_json:'{"health":100}',revision:1};
+      if(sql.includes('SELECT rating FROM pvp_ratings'))return null;
+      return null;
+    }};return q;
+  },async batch(statements){batchSql=statements;return statements.map(()=>({meta:{changes:1}}));}};
+  const original=globalThis.crypto.getRandomValues;
+  globalThis.crypto.getRandomValues=function(bytes){bytes[0]=0;return bytes;};
+  try{
+    const r=await worker.fetch(new Request('https://api.example/api/pvp/action',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({duelId:duel.id,actionId:'pvp-final-action-01',expectedSeq:0,action:'attack'})}),{DB});
+    assert.equal(r.status,200);
+    const result=await r.json();
+    assert.equal(result.status,'completed');
+    assert.equal(result.rating.you.before,1000);
+    assert.equal(result.rating.you.after,1016);
+    assert.equal(result.rating.opponent.after,984);
+    assert.equal(batchSql.length,7);
+    assert.match(batchSql[0].sql,/last_action_id/);
+    assert.match(batchSql[3].sql,/EXISTS/);
+    assert.equal(JSON.parse(batchSql[3].values[4]).rating.you.after,1016);
+    assert.match(batchSql[4].sql,/pvp_duel_actions/);
+    assert.match(batchSql[5].sql,/ON CONFLICT/);
+    assert.match(batchSql[6].sql,/ON CONFLICT/);
+  }finally{globalThis.crypto.getRandomValues=original;}
+});
