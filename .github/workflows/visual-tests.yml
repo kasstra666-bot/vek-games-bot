@@ -39,6 +39,8 @@ jobs:
 
       - name: Test authoritative server combat
         run: npm run test:combat
+      - name: Test server-authoritative PvP duel turns
+        run: npm run test:pvp
 
       - name: Install test dependencies
         run: npm install --no-package-lock
