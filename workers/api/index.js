@@ -847,7 +847,7 @@ async function handle(request, env) {
     if(!playerId)return response({error:"unauthorized"},401);
     let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
     const actionId=typeof body.actionId==="string"?body.actionId:"";
-    const message=typeof body.message==="string"?body.message.replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim():"";
+    const message=typeof body.message==="string"?body.message.replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim():"";
     if(!/^[a-zA-Z0-9-]{16,64}$/.test(actionId)||!message||message.length>500)return response({error:"invalid_chat_message"},400);
     const membership=await env.DB.prepare("SELECT sm.squad_id,p.first_name,p.username FROM player_squad_members sm JOIN players p ON p.telegram_id=sm.player_id WHERE sm.player_id=?").bind(playerId).first();
     if(!membership)return response({error:"squad_required"},403);
