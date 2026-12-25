@@ -799,8 +799,14 @@ test('server epic artifact shield absorbs enemy damage and pending effects', asy
   assert.equal(result.response.status,200);
   assert.equal(result.snapshot.health,100);
   assert.ok(result.payload.combat.artifactShield===true||result.payload.notice.includes('полностью поглощает'));
-  assert.equal(result.payload.combat.pendingPlayerStatus,null);
-  assert.match(result.payload.notice,/Фазовый щит/);
+  if(result.payload.combat.artifactShield){
+    assert.deepEqual(result.payload.combat.pendingPlayerStatus,{type:'bleed',turns:2,damage:4},
+      'a dodged enemy turn leaves the shield and its pending effect for the next actual hit');
+  }else{
+    assert.equal(result.payload.combat.pendingPlayerStatus,null,
+      'when the shield absorbs the hit, it also cancels the pending status effect');
+    assert.match(result.payload.notice,/Фазовый щит/);
+  }
 });
 
 test('server legendary artifact deals damage and restores seventeen percent health', async () => {
@@ -1181,4 +1187,117 @@ test('social friend requests reject self-adds and malformed public codes', async
   }),env);
   const malformed=await send('not-a-code');assert.equal(malformed.status,400);
   const self=await send('abcdef123456');assert.equal(self.status,400);assert.equal((await self.json()).error,'cannot_friend_self');
+});
+
+
+function makeSquadTestEnv({ playerId='424242', first=()=>null, run=()=>({meta:{changes:1}}) }={}) {
+  const calls=[];
+  const DB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){calls.push({kind:'first',sql,values:this.values});if(sql.includes('SELECT player_id FROM sessions'))return {player_id:playerId};return first(sql,this.values);},
+    async run(){calls.push({kind:'run',sql,values:this.values});return run(sql,this.values);}
+  };}};
+  return {env:{DB},calls};
+}
+function squadRequest(fixture,path,body,token='squad-session-token') {
+  return worker.fetch(new Request('https://api.example'+path,{method:body===undefined?'GET':'POST',
+    headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    ...(body===undefined?{}:{body:JSON.stringify(body)})}),fixture.env);
+}
+
+test('squad creation requires a session and creates a leader membership', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const unauthorized=await worker.fetch(new Request('https://api.example/api/social/squad/create',{
+    method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'Пепел'})
+  }),{DB:{}});
+  assert.equal(unauthorized.status,401);
+  const fixture=makeSquadTestEnv({first:sql=>sql.includes('SELECT squad_id FROM player_squad_members')?null:
+    sql.includes('INSERT INTO player_squads')?{id:7}:null});
+  const created=await squadRequest(fixture,'/api/social/squad/create',{name:'Пепел'});
+  assert.equal(created.status,201);
+  assert.equal((await created.json()).squad.id,7);
+  assert.ok(fixture.calls.some(call=>call.kind==='first'&&call.sql.includes('INSERT INTO player_squads')));
+  assert.equal(fixture.calls.some(call=>call.kind==='run'&&call.sql.includes('INSERT INTO player_squad_members')),false,
+    'leader membership is created by the migration trigger in the same statement');
+});
+
+test('squad creation rejects invalid names and existing membership', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const invalid=makeSquadTestEnv();
+  const bad=await squadRequest(invalid,'/api/social/squad/create',{name:'x'});
+  assert.equal(bad.status,400);
+  const occupied=makeSquadTestEnv({first:sql=>sql.includes('SELECT squad_id FROM player_squad_members')?{squad_id:3}:null});
+  const conflict=await squadRequest(occupied,'/api/social/squad/create',{name:'Новый отряд'});
+  assert.equal(conflict.status,409);
+  assert.equal((await conflict.json()).error,'already_in_squad');
+});
+
+test('squad invitations require a leader and an accepted friend', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const malformed=makeSquadTestEnv();
+  const bad=await squadRequest(malformed,'/api/social/squad/invite',{publicId:'bad'});
+  assert.equal(bad.status,400);
+  const notLeader=makeSquadTestEnv({first:sql=>sql.includes('JOIN player_squad_members')?null:null});
+  const denied=await squadRequest(notLeader,'/api/social/squad/invite',{publicId:'abcdef123456'});
+  assert.equal(denied.status,403);
+  const notFriend=makeSquadTestEnv({first:sql=>{
+    if(sql.includes('JOIN player_squad_members'))return {id:9};
+    if(sql.includes('SELECT telegram_id FROM players'))return {telegram_id:'777777'};
+    if(sql.includes('FROM player_friends'))return null;
+    return null;
+  }});
+  const friendDenied=await squadRequest(notFriend,'/api/social/squad/invite',{publicId:'abcdef123456'});
+  assert.equal(friendDenied.status,403);
+  assert.equal((await friendDenied.json()).error,'squad_invite_requires_friend');
+});
+
+test('squad invitation can be declined only by its invited player', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSquadTestEnv({first:sql=>sql.includes('FROM player_squad_invites i JOIN player_squads')?
+    {squad_id:5,name:'Пепел'}:null});
+  const declined=await squadRequest(fixture,'/api/social/squad/respond',{squadId:5,accept:false});
+  assert.equal(declined.status,200);
+  assert.equal((await declined.json()).status,'declined');
+  assert.ok(fixture.calls.some(call=>call.kind==='run'&&call.sql.includes("status='declined'")));
+});
+
+
+test('players without a squad can still load and accept incoming invitations', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const invite={id:12,name:'Пепел',leader_id:'111111',public_id:'abcdef123456',username:'leader',first_name:'Командир'};
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};return null;},
+    async all(){return {results:sql.includes('FROM player_squad_invites')?[invite]:[]};},
+    async run(){return {meta:{changes:1}};}
+  };}};
+  const fixture={env:{DB}};
+  const loaded=await squadRequest(fixture,'/api/social/squad');
+  assert.equal(loaded.status,200);
+  const data=await loaded.json();
+  assert.equal(data.squad,null);
+  assert.equal(data.invitations.length,1);
+  assert.equal(data.invitations[0].id,12);
+});
+
+
+test('accepting a squad invitation inserts membership and closes the invite in one batch', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const calls=[];
+  const DB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('FROM player_squad_invites i JOIN player_squads'))return {squad_id:12,name:'Пепел'};
+      if(sql.includes('SELECT squad_id FROM player_squad_members WHERE player_id'))return null;
+      if(sql.includes('SELECT COUNT(*) AS total FROM player_squad_members'))return {total:1};
+      return null;
+    },
+    async run(){return {meta:{changes:1}};}
+  };},async batch(statements){calls.push({kind:'batch',statements});return [{meta:{changes:1}},{meta:{changes:1}}];}};
+  const fixture={env:{DB}};
+  const response=await squadRequest(fixture,'/api/social/squad/respond',{squadId:12,accept:true});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).status,'accepted');
+  const batch=calls.find(call=>call.kind==='batch');
+  assert.equal(batch.statements.length,2);
+  assert.ok(batch.statements[0].sql.includes('INSERT INTO player_squad_members'));
+  assert.ok(batch.statements[1].sql.includes("status='accepted'"));
 });
