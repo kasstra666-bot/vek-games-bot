@@ -625,3 +625,70 @@ test('server resets shop limit by hour and sells only allowlisted resources owne
   }),fixture.env);
   assert.equal(prototypeKey.status,400);
 });
+
+
+test('server awards survivor objectives from server-owned metrics and initializes the next baseline', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSkillEnv({runs:1,credits:100,xp:0,level:1,skillPoints:0,claimedMiniTasks:[],miniTaskBaselines:{}},4);
+  const response=await worker.fetch(new Request('https://api.example/api/player/tasks/claim',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({taskId:'runs_1',expectedRevision:4,metric:999999,coins:999999})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.task.coins,8);
+  assert.equal(result.task.xp,2);
+  assert.equal(result.snapshot.credits,108);
+  assert.equal(result.snapshot.xp,2);
+  assert.deepEqual(result.snapshot.claimedMiniTasks,['runs_1']);
+  assert.equal(result.snapshot.miniTaskBaselines.runs_2,1);
+  assert.equal(result.cloudSave.revision,5);
+});
+
+test('server refuses incomplete, out-of-order and forged survivor objectives without rewards', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeSkillEnv({runs:0,credits:100,claimedMiniTasks:[],miniTaskBaselines:{}},2);
+  const incomplete=await worker.fetch(new Request('https://api.example/api/player/tasks/claim',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({taskId:'runs_1',expectedRevision:2,metric:999999})
+  }),fixture.env);
+  assert.equal(incomplete.status,409);
+  assert.equal((await incomplete.json()).error,'task_not_complete');
+  const wrongOrder=await worker.fetch(new Request('https://api.example/api/player/tasks/claim',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({taskId:'runs_2',expectedRevision:2})
+  }),fixture.env);
+  assert.equal(wrongOrder.status,409);
+  assert.equal((await wrongOrder.json()).error,'task_not_next');
+  assert.equal(fixture.getSnapshot().credits,100);
+  assert.equal(fixture.getRevision(),2);
+});
+
+test('server awards survivor milestone skill points and rejects stale or string revisions', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const claimed=Array.from({length:9},(_,i)=>'runs_'+(i+1));
+  const fixture=makeSkillEnv({runs:40,credits:0,xp:0,level:1,skillPoints:0,claimedMiniTasks:claimed,miniTaskBaselines:{runs_10:30}},7);
+  const stringRevision=await worker.fetch(new Request('https://api.example/api/player/tasks/claim',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({taskId:'runs_10',expectedRevision:'7'})
+  }),fixture.env);
+  assert.equal(stringRevision.status,400);
+  const stale=await worker.fetch(new Request('https://api.example/api/player/tasks/claim',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({taskId:'runs_10',expectedRevision:6})
+  }),fixture.env);
+  assert.equal(stale.status,409);
+  assert.equal(fixture.getRevision(),7);
+  const response=await worker.fetch(new Request('https://api.example/api/player/tasks/claim',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({taskId:'runs_10',expectedRevision:7})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.task.coins,90);
+  assert.equal(result.task.xp,22);
+  assert.equal(result.task.skillPoints,1);
+  assert.equal(result.snapshot.credits,90);
+  assert.equal(result.snapshot.skillPoints,1);
+  assert.equal(result.cloudSave.revision,8);
+});
