@@ -180,6 +180,8 @@ function combatPlayerStats(snapshot) {
   for (const id of Object.values(snapshot.equipment || {})) {
     const bonus = COMBAT_GEAR[id]; if (bonus) for (const [key,value] of Object.entries(bonus)) stats[key] = (stats[key] || 0) + value;
   }
+  const equippedArtifact=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact);
+  for(const [key,value] of Object.entries(equippedArtifact?.bonus||{}))stats[key]=(stats[key]||0)+(Number(value)||0);
   const levels = snapshot.skills || {};
   const statSkills = {power:["strength",1],combat:["strength",2],mastery:["strength",2],legend:["all",1],guard:["defense",1],fortress:["defense",2],ironBlood:["health",8],survivor:["health",12],agile:["agility",1],reflex:["agility",2],vitality:["health",5]};
   for (const [id,[stat,amount]] of Object.entries(statSkills)) {
