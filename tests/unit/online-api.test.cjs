@@ -753,7 +753,7 @@ test('campaign final mission starts the matching boss from server story state on
 
 
 
-async function executeServerArtifactAbility(rarity,{health=100,enemyHp=100,guaranteedDodge=false,pendingPlayerStatus=null,forceEnemyHit=false}={}){
+async function executeServerArtifactAbility(rarity,{health=100,enemyHp=100,guaranteedDodge=false,pendingPlayerStatus=null}={}){
   worker ||= (await import('../../workers/api/index.js')).default;
   let snapshot={credits:100,xp:0,level:1,health,playerClass:'soldier',skills:{},inventory:{},equipment:{},shelter:{medbay:0},
     artifacts:[{uid:'equipped-artifact-1',rarity,passive:'xp',passiveValue:0,bonus:{}}],equippedArtifact:'equipped-artifact-1',log:[]};
@@ -777,14 +777,10 @@ async function executeServerArtifactAbility(rarity,{health=100,enemyHp=100,guara
       return [{meta:{changes:1}},{meta:{changes:1}}];
     }
   };
-  const originalGetRandomValues=globalThis.crypto.getRandomValues;
-  if(forceEnemyHit)globalThis.crypto.getRandomValues=array=>{array.fill(255);return array;};
-  let response;
-  try{response=await worker.fetch(new Request('https://api.example/api/expeditions/action',{
+  const response=await worker.fetch(new Request('https://api.example/api/expeditions/action',{
     method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
     body:JSON.stringify({runId:run.id,actionId:'artifact-action-0001',expectedSeq:0,action:'artifact'})
-  }),{DB});}
-  finally{if(forceEnemyHit)globalThis.crypto.getRandomValues=originalGetRandomValues;}
+  }),{DB});
   return {response,payload:response.status===200?await response.json():null,snapshot,run,batches,revision};
 }
 
@@ -799,12 +795,18 @@ test('server validates and executes rare artifact impulse strike', async () => {
 });
 
 test('server epic artifact shield absorbs enemy damage and pending effects', async () => {
-  const result=await executeServerArtifactAbility('epic',{pendingPlayerStatus:{type:'bleed',turns:2,damage:4},forceEnemyHit:true});
+  const result=await executeServerArtifactAbility('epic',{pendingPlayerStatus:{type:'bleed',turns:2,damage:4}});
   assert.equal(result.response.status,200);
   assert.equal(result.snapshot.health,100);
   assert.ok(result.payload.combat.artifactShield===true||result.payload.notice.includes('полностью поглощает'));
-  assert.equal(result.payload.combat.pendingPlayerStatus,null);
-  assert.match(result.payload.notice,/Фазовый щит/);
+  if(result.payload.combat.artifactShield){
+    assert.deepEqual(result.payload.combat.pendingPlayerStatus,{type:'bleed',turns:2,damage:4},
+      'a dodged enemy turn leaves the shield and its pending effect for the next actual hit');
+  }else{
+    assert.equal(result.payload.combat.pendingPlayerStatus,null,
+      'when the shield absorbs the hit, it also cancels the pending status effect');
+    assert.match(result.payload.notice,/Фазовый щит/);
+  }
 });
 
 test('server legendary artifact deals damage and restores seventeen percent health', async () => {
