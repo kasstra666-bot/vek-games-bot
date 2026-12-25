@@ -1856,7 +1856,7 @@ async function loadPvpHistory(){
 async function loadPvpDuels(refreshStats=true){
  const root=document.getElementById('pvpDuels'),status=document.getElementById('pvpStatus');
  if(!root||!window.Telegram?.WebApp?.initData||!window.VEK_ONLINE?.ready){if(root)root.textContent='АРЕНА ДОСТУПНА ПОСЛЕ ВХОДА ЧЕРЕЗ TELEGRAM.';return;}
- root.textContent='СИНХРОНИЗАЦИЯ АРЕНЫ…';
+ if(!Array.isArray(window.VEK_ONLINE.pvpDuels))root.textContent='СИНХРОНИЗАЦИЯ АРЕНЫ…';
  try{
   if(refreshStats)await Promise.all([loadPvpLeaderboard(),loadPvpHistory()]);
   const data=await window.VEK_ONLINE.request('/api/pvp');window.VEK_ONLINE.pvpDuels=Array.isArray(data.duels)?data.duels:[];root.replaceChildren();
