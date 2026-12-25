@@ -944,6 +944,8 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
  button{transition:none}
 }
 
+
+.online-status{margin-left:auto;max-width:180px;padding:7px 9px;border:1px solid #3b5369;border-radius:10px;background:#142438;color:#a8b6cb;font-size:9px;font-weight:850;letter-spacing:.5px;text-align:center}.online-status[data-mode="online"]{border-color:#477c69;color:#9ce4b8;background:#142b25}.online-status[data-mode="pending"]{border-color:#7d7047;color:#f1d58d;background:#2a2519}@media(max-width:420px){.online-status{max-width:130px;font-size:8px;padding:6px 7px}}
 </style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
@@ -2040,5 +2042,6 @@ function toggleMoreNav(force){
 document.addEventListener('keydown',event=>{if(event.key==='Escape')toggleMoreNav(false)});
 document.addEventListener('click',event=>{const menu=document.getElementById('moreNav'),trigger=document.querySelector('.more-nav-trigger');if(menu&&menu.classList.contains('open')&&!menu.contains(event.target)&&!trigger?.contains(event.target))toggleMoreNav(false)});
 
-</script><script src="./world-system.js"></script>
+</script><script src="./online-client.js"></script>
+<script src="./world-system.js"></script>
 </body></html>

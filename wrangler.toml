@@ -1,0 +1,11 @@
+name = "vek-games-online-api"
+main = "workers/api/index.js"
+compatibility_date = "2026-12-25"
+workers_dev = true
+[[d1_databases]]
+binding = "DB"
+database_name = "vek-games-online"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+[vars]
+ALLOWED_ORIGINS = "https://vek-games-bot.kasstra666.workers.dev"
