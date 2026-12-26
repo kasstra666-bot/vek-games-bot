@@ -2055,6 +2055,31 @@ async function handle(request, env) {
     return response({ok:true,objective:{id:next.id,number:next.number,title:next.title,coins:next.coins,xp:next.xp,skillPoints:next.skillPoints,milestone:next.milestone,final:next.final},
       snapshot,revision:revision+1,updatedAt:now,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:revision+1,updatedAt:now}});
   }
+  if (url.pathname === "/api/player/tutorial" && request.method === "POST") {
+    const playerId = await requirePlayer(request, env);
+    if (!playerId) return response({ error: "unauthorized" }, 401);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const expectedRevision = body.expectedRevision;
+    if (body.completed !== true || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
+      return response({ error: "invalid_tutorial_request" }, 400);
+    }
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    if (!saved) return response({ error: "player_save_unavailable" }, 404);
+    const revision = Number(saved.revision) || 1;
+    if (revision !== expectedRevision) return response({ error: "cloud_save_conflict", revision }, 409);
+    let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    if (snapshot.tutorialCompleted === true) {
+      return response({ ok: true, tutorialCompleted: true, snapshot, revision, cloudSave: { schemaVersion: 1, revision, updatedAt: Math.floor(Date.now() / 1000) } });
+    }
+    snapshot.tutorialCompleted = true;
+    snapshot.tutorialStep = 0;
+    const now = Math.floor(Date.now() / 1000);
+    const update = await env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ?")
+      .bind(JSON.stringify(snapshot), now, playerId, revision).run();
+    if (Number(update.meta?.changes || 0) !== 1) return response({ error: "cloud_save_conflict" }, 409);
+    return response({ ok: true, tutorialCompleted: true, snapshot, revision: revision + 1, cloudSave: { schemaVersion: 1, revision: revision + 1, updatedAt: now } });
+  }
+
   if (url.pathname === "/api/player/save" && request.method === "GET") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);

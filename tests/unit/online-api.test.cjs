@@ -192,6 +192,41 @@ function makeSkillEnv(snapshot, revision = 1) {
   return { env: { DB }, calls, token, getSnapshot: () => JSON.parse(stored), getRevision: () => currentRevision };
 }
 
+test('tutorial completion is saved to the online player snapshot exactly once', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({ tutorialCompleted: false, tutorialStep: 4, credits: 100 }, 7);
+  const send = expectedRevision => worker.fetch(new Request('https://api.example/api/player/tutorial', {
+    method: 'POST', headers: { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ completed: true, expectedRevision })
+  }), fixture.env);
+  const first = await send(7);
+  assert.equal(first.status, 200);
+  const result = await first.json();
+  assert.equal(result.tutorialCompleted, true);
+  assert.equal(result.snapshot.tutorialCompleted, true);
+  assert.equal(result.snapshot.tutorialStep, 0);
+  assert.equal(result.cloudSave.revision, 8);
+  assert.equal(fixture.getRevision(), 8);
+  const retry = await send(8);
+  assert.equal(retry.status, 200);
+  assert.equal((await retry.json()).snapshot.tutorialCompleted, true);
+  assert.equal(fixture.getRevision(), 8, 'repeating completion must not create another save revision');
+});
+
+test('tutorial completion rejects stale revisions without overwriting player progress', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makeSkillEnv({ tutorialCompleted: false, credits: 250 }, 9);
+  const response = await worker.fetch(new Request('https://api.example/api/player/tutorial', {
+    method: 'POST', headers: { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ completed: true, expectedRevision: 8 })
+  }), fixture.env);
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, 'cloud_save_conflict');
+  assert.equal(fixture.getSnapshot().tutorialCompleted, false);
+  assert.equal(fixture.getSnapshot().credits, 250);
+  assert.equal(fixture.getRevision(), 9);
+});
+
 test('server awards skill upgrades only after validating points and prerequisites', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const fixture = makeSkillEnv({ skillPoints: 3, skills: { power: 1 } }, 4);
