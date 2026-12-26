@@ -1558,7 +1558,11 @@ function resumeServerExpedition(expedition){
 }
 window.addEventListener('vek-online-ready',event=>{
  const snapshot=event.detail?.snapshot;if(!snapshot)return;
- applyOnlineSnapshot(snapshot);refresh();renderClass();renderSkillTree();window.VEK_ONLINE?.acceptLocalState(state);if(event.detail?.activeExpedition)resumeServerExpedition(event.detail.activeExpedition);
+ applyOnlineSnapshot(snapshot);refresh();renderClass();renderSkillTree();window.VEK_ONLINE?.acceptLocalState(state);
+ const tutorialRoot=document.getElementById('tutorialOverlay');
+ if(state.tutorialCompleted){tutorialRoot?.remove();}
+ else{if(!tutorialRoot){const root=document.createElement('div');root.id='tutorialOverlay';root.className='tutorial-overlay';document.body.appendChild(root);}renderTutorialOverlay();}
+ if(event.detail?.activeExpedition)resumeServerExpedition(event.detail.activeExpedition);
 });
 window.addEventListener('vek-online-conflict',event=>{
  const snapshot=event.detail?.snapshot;if(!snapshot)return;
@@ -2896,7 +2900,7 @@ function normalizeSavedState(){
 applyShelterScoutRoutes();
 normalizeSavedState();
 refresh();
-if(!state.tutorialCompleted){const tutorialRoot=document.createElement('div');tutorialRoot.id='tutorialOverlay';tutorialRoot.className='tutorial-overlay';document.body.appendChild(tutorialRoot);renderTutorialOverlay()}
+if(VEK_TEST_MODE&&!state.tutorialCompleted){const tutorialRoot=document.createElement('div');tutorialRoot.id='tutorialOverlay';tutorialRoot.className='tutorial-overlay';document.body.appendChild(tutorialRoot);renderTutorialOverlay()}
 if(chosen)renderRegionMissions();
 updateShopClock();setInterval(updateShopClock,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshSocialRealtime(true)});
