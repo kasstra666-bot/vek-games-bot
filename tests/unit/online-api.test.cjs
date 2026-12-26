@@ -112,7 +112,7 @@ function makePlayerEnv(existingSave = null) {
         async first() {
           calls.push({ kind: 'first', sql: this.sql, values: this.values });
           if (this.sql.includes('SELECT player_id FROM sessions')) return { player_id: '424242' };
-          if (this.sql.includes('SELECT schema_version, revision, updated_at, snapshot_json FROM player_saves')) return save;
+          if (this.sql.includes('FROM player_saves')) return save;
           return null;
         },
         async run() {
@@ -127,6 +127,30 @@ function makePlayerEnv(existingSave = null) {
   };
   return { env: { DB }, calls, token, getSave: () => save };
 }
+
+test('tutorial completion is persisted in the authenticated cloud save and is idempotent', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makePlayerEnv({ schema_version: 1, revision: 4, updated_at: 100, snapshot_json: JSON.stringify({ tutorialCompleted: false, tutorialStep: 3, credits: 777 }) });
+  const headers = { authorization: 'Bearer ' + fixture.token, 'content-type': 'application/json' };
+  const first = await worker.fetch(new Request('https://api.example/api/player/tutorial/complete', {
+    method: 'POST', headers, body: JSON.stringify({ expectedRevision: 4 })
+  }), fixture.env);
+  assert.equal(first.status, 200);
+  const result = await first.json();
+  assert.equal(result.snapshot.tutorialCompleted, true);
+  assert.equal(result.snapshot.tutorialStep, 0);
+  assert.equal(result.snapshot.credits, 777);
+  assert.equal(result.cloudSave.revision, 5);
+  const writesAfterFirst = fixture.calls.filter(call => call.kind === 'run' && call.sql.includes('UPDATE player_saves SET snapshot_json')).length;
+  const second = await worker.fetch(new Request('https://api.example/api/player/tutorial/complete', {
+    method: 'POST', headers, body: JSON.stringify({ expectedRevision: 5 })
+  }), fixture.env);
+  assert.equal(second.status, 200);
+  const replay = await second.json();
+  assert.equal(replay.snapshot.tutorialCompleted, true);
+  assert.equal(replay.cloudSave.revision, 5);
+  assert.equal(fixture.calls.filter(call => call.kind === 'run' && call.sql.includes('UPDATE player_saves SET snapshot_json')).length, writesAfterFirst);
+});
 
 test('first authenticated player load creates a server-authored clean starter character', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
