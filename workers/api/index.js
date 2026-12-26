@@ -1439,7 +1439,7 @@ async function handle(request, env) {
     if (run.status !== "active") return response({ error: "expedition_not_active" }, 409);
     const currentSeq = Number(run.action_seq)||0;
     if (expectedSeq !== currentSeq) return response({ error: "stale_action", actionSeq: currentSeq }, 409);
-    const saved = await env.DB.prepare("SELECT schema_version, snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!saved) return response({ error: "save_not_migrated" }, 409);
     let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
     const enemy = run.encounter_json ? JSON.parse(run.encounter_json) : null;
