@@ -273,6 +273,8 @@ test('Telegram skill upgrades use the server snapshot and revision', async ({ pa
 
 
 test('clean-start Telegram player gets server combat without importing any local save', async ({ page }) => {
+  const pageErrors=[];
+  page.on('pageerror',error=>pageErrors.push(error.message));
   await page.addInitScript(() => {
     localStorage.setItem('vek-demo-save', JSON.stringify({ credits: 999999, level: 99, inventory: { core: 999 } }));
   });
@@ -303,6 +305,7 @@ test('clean-start Telegram player gets server combat without importing any local
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
   await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
+  await expect(page.locator('#tutorialOverlay')).toBeVisible();
   await page.getByRole('button',{name:'Пропустить'}).click();
   await expect(page.locator('#tutorialOverlay')).toBeHidden();
   await page.locator('.nav button[data-page="worldmap"]').click();
@@ -320,6 +323,7 @@ test('clean-start Telegram player gets server combat without importing any local
   expect(result).toEqual({credits:'108',health:93,revision:2});
   const legacy=await page.evaluate(()=>JSON.parse(localStorage.getItem('vek-demo-save')));
   expect(legacy.credits).toBe(999999);
+  expect(pageErrors).toEqual([]);
 });
 
 
