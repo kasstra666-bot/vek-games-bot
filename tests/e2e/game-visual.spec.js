@@ -49,6 +49,7 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
   page.on('pageerror', error => pageErrors.push(error.message));
 
   await page.goto('/');
+  const viewport=page.viewportSize();
   await expect(page.locator('.nav button')).toHaveCount(5);
   await expect(page.locator('#moreNav button[data-page]')).toHaveCount(5);
 
