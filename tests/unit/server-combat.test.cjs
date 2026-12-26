@@ -20,7 +20,7 @@ function combatFixture() {
         async first() {
           if (sql.includes('SELECT player_id FROM sessions')) return {player_id:playerId};
           if (sql.includes('SELECT id, region_id, encounter_json, combat_json')) return run.id===statement.values[0] ? {...run} : null;
-          if (sql.includes('SELECT schema_version, snapshot_json, revision')) return {schema_version:1,snapshot_json:JSON.stringify(state),revision};
+          if (sql.includes('SELECT snapshot_json, revision')) return {snapshot_json:JSON.stringify(state),revision};
           return null;
         },
         async run(){return {meta:{changes:1}};}
