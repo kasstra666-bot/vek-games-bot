@@ -1210,6 +1210,8 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 
 /* Keep the command dashboard hidden when another game panel is selected. */
 .panel.command-home:not(.active){display:none}
+.nav button{flex:1 1 0;min-width:0;max-width:210px;white-space:normal}
+@media(max-width:760px){.nav{justify-content:space-around;gap:2px}.nav button{flex:1 1 0;max-width:none}}
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
