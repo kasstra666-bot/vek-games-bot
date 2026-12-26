@@ -69,9 +69,14 @@
         }
         throw error;
       }
-      if (data.cloudSave && Number.isSafeInteger(Number(data.cloudSave.revision))) api.cloudSave = data.cloudSave;
-      else if (Number.isSafeInteger(data.revision) && api.cloudSave) api.cloudSave = { ...api.cloudSave, revision: data.revision };
-      if (data.snapshot && typeof data.snapshot === 'object') api.snapshot = data.snapshot;
+      const incomingRevision=Number(data.cloudSave?.revision ?? data.revision);
+      const currentRevision=Number(api.cloudSave?.revision);
+      const staleSnapshot=Number.isSafeInteger(incomingRevision)&&Number.isSafeInteger(currentRevision)&&incomingRevision<currentRevision;
+      if(!staleSnapshot){
+        if (data.cloudSave && Number.isSafeInteger(incomingRevision)) api.cloudSave = data.cloudSave;
+        else if (Number.isSafeInteger(data.revision) && api.cloudSave) api.cloudSave = { ...api.cloudSave, revision: data.revision };
+        if (data.snapshot && typeof data.snapshot === 'object') api.snapshot = data.snapshot;
+      }
       return data;
     };
     if (!payload) return perform();
@@ -98,6 +103,10 @@
     request:(path,payload)=>request(path,session?.token,payload),
     async getCloudSave() {
       const result=await request('/api/player/save',session.token);
+      const currentRevision=Number(this.cloudSave?.revision),incomingRevision=Number(result.revision);
+      if(Number.isSafeInteger(currentRevision)&&Number.isSafeInteger(incomingRevision)&&incomingRevision<currentRevision){
+        return {...result,schemaVersion:this.cloudSave.schemaVersion??result.schemaVersion,revision:currentRevision,updatedAt:this.cloudSave.updatedAt??result.updatedAt,snapshot:this.snapshot,stale:true};
+      }
       this.cloudSave={schemaVersion:result.schemaVersion,revision:result.revision,updatedAt:result.updatedAt};
       this.snapshot=result.snapshot;
       return result;
