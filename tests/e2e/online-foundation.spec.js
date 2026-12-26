@@ -281,7 +281,7 @@ test('Telegram skill upgrades use the server snapshot and revision', async ({ pa
 });
 
 
-test('clean-start Telegram player gets server combat without importing any local save', async ({ page }) => {
+test('clean-start Telegram player gets server combat without importing any local save', async ({ page }, testInfo) => {
   const pageErrors=[];
   page.on('pageerror',error=>pageErrors.push(error.message));
   await page.addInitScript(() => {
@@ -297,14 +297,15 @@ test('clean-start Telegram player gets server combat without importing any local
   const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},artifacts:[],shelterStaffProgress:{}};
   await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
   await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
-  let migrationCalls=0, actionPayload=null;
+  let migrationCalls=0, actionPayload=null, actionCalls=0;
   await page.route('**/api/player/migrate', route => { migrationCalls++; return route.fulfill({status:404,json:{error:'not_found'}}); });
   await page.route('**/api/expeditions/start', route => route.fulfill({json:{
     ok:true,runId:'run-clean-0001',regionId:'station',taskIndex:0,
     enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,agility:8,skill:'ambush',rarity:'common'}
   }}));
   await page.route('**/api/expeditions/action', async route => {
-    actionPayload=route.request().postDataJSON();
+    actionCalls++;actionPayload=route.request().postDataJSON();
+    await new Promise(resolve=>setTimeout(resolve,120));
     await route.fulfill({json:{ok:true,action:'attack',actionSeq:1,status:'completed',notice:'Победа: +23 XP, +8 ₡.',reward:{xp:23,coins:8,drop:'scrap',qty:1},
       combat:{name:'Туннельный мародёр',hp:0,maxHp:40,attack:7,agility:8,skill:'ambush',energy:3,maxEnergy:6,turns:1,defeated:true,reward:{xp:23,coins:8,drop:'scrap',qty:1},enemyStatuses:{},playerStatuses:{}},
       player:{health:93,maxHealth:100,xp:23,level:1,credits:108,inventory:{...starter.inventory,scrap:5}}}});
@@ -321,9 +322,13 @@ test('clean-start Telegram player gets server combat without importing any local
   await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
   await page.locator('#missionArea .mission-option').first().click();
   await page.getByRole('button',{name:/Вступить в бой/}).click();
-  await page.getByRole('button',{name:/Обычная атака/}).click();
+  await page.locator('#missionArea').screenshot({path:testInfo.outputPath('combat-before-turn.png'),animations:'disabled'});
+  const attackButton=page.getByRole('button',{name:/Обычная атака/});
+  await attackButton.evaluate(button=>{button.click();button.click();});
   await expect(page.locator('#missionArea')).toContainText('Противник повержен!');
+  expect(actionCalls).toBe(1);
   expect(actionPayload).toMatchObject({runId:'run-clean-0001',expectedSeq:0,action:'attack'});
+  await page.locator('#missionArea').screenshot({path:testInfo.outputPath('combat-victory.png'),animations:'disabled'});
   await page.getByRole('button',{name:/Продолжить исследование/}).click();
   await expect(page.locator('#missionArea .mission-options')).toBeVisible();
   await expect(page.locator('#missionArea .event-box')).toHaveCount(0);
