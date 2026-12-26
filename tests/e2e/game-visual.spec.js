@@ -51,6 +51,14 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
   await page.goto('/');
   const viewport=page.viewportSize();
   await expect(page.locator('.nav button')).toHaveCount(5);
+  const navGeometry=await page.locator('.nav button').evaluateAll(buttons=>buttons.map(button=>{
+    const rect=button.getBoundingClientRect();
+    return {left:rect.left,right:rect.right,clientWidth:button.clientWidth,scrollWidth:button.scrollWidth};
+  }));
+  for(let i=0;i<navGeometry.length;i++){
+    expect(navGeometry[i].scrollWidth, 'navigation label must fit its button').toBeLessThanOrEqual(navGeometry[i].clientWidth+1);
+    if(i>0)expect(navGeometry[i-1].right, 'navigation buttons must not overlap').toBeLessThanOrEqual(navGeometry[i].left+1);
+  }
   await expect(page.locator('#moreNav button[data-page]')).toHaveCount(5);
 
   const screenshotDir = testInfo.outputPath('screenshots');
