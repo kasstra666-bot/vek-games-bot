@@ -295,7 +295,14 @@ test('clean-start Telegram player gets server combat without importing any local
     json:{ok:true,token:'clean-start-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'clean-player'}}
   }));
   const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},artifacts:[],shelterStaffProgress:{}};
-  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
+  let tutorialCompleted=false;
+  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:{...starter,tutorialCompleted}}}));
+  await page.route('**/api/player/tutorial/complete', async route => {
+    tutorialCompleted=true;
+    const payload=route.request().postDataJSON()||{};
+    await route.fulfill({json:{ok:true,snapshot:{...starter,tutorialCompleted:true,tutorialStep:0},
+      cloudSave:{schemaVersion:1,revision:Number(payload.expectedRevision)||1,updatedAt:1}}});
+  });
   await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
   let migrationCalls=0, actionPayload=null, actionCalls=0;
   await page.route('**/api/player/migrate', route => { migrationCalls++; return route.fulfill({status:404,json:{error:'not_found'}}); });
@@ -318,6 +325,9 @@ test('clean-start Telegram player gets server combat without importing any local
   await expect(page.locator('#tutorialOverlay')).toBeVisible();
   await page.getByRole('button',{name:'Пропустить'}).click();
   await expect(page.locator('#tutorialOverlay')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await expect(page.locator('#tutorialOverlay')).toHaveCount(0);
   await page.locator('.nav button[data-page="worldmap"]').click();
   await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
   await page.locator('#missionArea .mission-option').first().click();
