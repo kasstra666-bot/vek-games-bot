@@ -1,5 +1,17 @@
 const { test, expect } = require('@playwright/test');
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/player/tutorial/complete', async route => {
+    const payload = route.request().postDataJSON() || {};
+    const snapshot = await page.evaluate(() => ({ ...state, tutorialCompleted: true, tutorialStep: 0 }));
+    await route.fulfill({ json: {
+      ok: true,
+      snapshot,
+      cloudSave: { schemaVersion: 1, revision: Number(payload.expectedRevision) || 1, updatedAt: 1 }
+    }});
+  });
+});
+
 test('online bootstrap waits for Telegram and does not expose a local-import path', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
