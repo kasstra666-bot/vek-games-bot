@@ -66,6 +66,10 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
     const panel = page.locator(`#${id}`);
     await expect(panel).toHaveClass(/active/);
     await expect(panel).toBeVisible();
+    const visiblePanels = await page.locator('.panel').evaluateAll(nodes =>
+      nodes.filter(node => getComputedStyle(node).display !== 'none').map(node => node.id)
+    );
+    expect(visiblePanels, `only the selected panel should be visible after opening "${id}"`).toEqual([id]);
 
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
@@ -87,6 +91,10 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
   await page.locator('.nav button[data-page="worldmap"]').click();
   await page.getByRole('button', { name: /Открыть экспедиции: Станция/ }).click();
   await expect(page.locator('#adventure')).toHaveClass(/active/);
+  const visibleAfterExpeditionOpen = await page.locator('.panel').evaluateAll(nodes =>
+    nodes.filter(node => getComputedStyle(node).display !== 'none').map(node => node.id)
+  );
+  expect(visibleAfterExpeditionOpen).toEqual(['adventure']);
   await expect(page.locator('#missionArea')).toContainText(/Станция|ОЖИДАНИЕ ВЫБОРА МАРШРУТА/);
   await page.screenshot({
     path: path.join(screenshotDir, 'adventure.png'),
