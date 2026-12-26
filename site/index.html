@@ -1562,7 +1562,7 @@ window.addEventListener('vek-online-ready',event=>{
 });
 window.addEventListener('vek-online-conflict',event=>{
  const snapshot=event.detail?.snapshot;if(!snapshot)return;
- applyOnlineSnapshot(snapshot);refresh();renderClass();renderSkillTree();
+ applyOnlineSnapshot(snapshot);refresh();renderClass();renderSkillTree();syncTutorialOverlay();
  const notice=document.getElementById('onlineStatus');
  if(notice){notice.textContent='СЕТЬ: ДАННЫЕ ОБНОВЛЕНЫ ПОСЛЕ КОНФЛИКТА';notice.dataset.mode='online';}
 });
