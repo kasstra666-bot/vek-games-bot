@@ -70,6 +70,15 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
       nodes.filter(node => getComputedStyle(node).display !== 'none').map(node => node.id)
     );
     expect(visiblePanels, `only the selected panel should be visible after opening "${id}"`).toEqual([id]);
+    if(id==='home' && viewport.width>=900){
+      const geometry=await page.evaluate(()=>{
+        const story=document.querySelector('.story-home-gateway').getBoundingClientRect();
+        const actions=document.querySelector('.command-home-actions').getBoundingClientRect();
+        return {storyRight:story.right,actionsLeft:actions.left,storyTop:story.top,actionsTop:actions.top};
+      });
+      expect(geometry.storyRight, 'desktop story card must not overlap quick actions').toBeLessThanOrEqual(geometry.actionsLeft+1);
+      expect(Math.abs(geometry.storyTop-geometry.actionsTop)).toBeLessThanOrEqual(2);
+    }
 
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
