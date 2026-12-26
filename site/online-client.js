@@ -40,28 +40,49 @@
   }
   const setStatus = (text, mode) => { status.textContent = text; status.dataset.mode = mode || 'pending'; };
   let session = null, baseline = null, activeExpedition = null, combatReady = false, connecting = false, widgetLoaded = false;
+  let mutationQueue = Promise.resolve();
   async function request(path, token, payload) {
-    const headers = { 'content-type': 'application/json' };
-    if (token) headers.authorization = 'Bearer ' + token;
-    const result = await fetch(apiBase + path, { method: payload ? 'POST' : 'GET', headers, body: payload ? JSON.stringify(payload) : undefined, cache: 'no-store' });
-    const data = await result.json().catch(() => ({}));
-    if (!result.ok) {
-      const error = new Error(data.error || 'network_error');
-      error.status = result.status;
-      if (result.status === 409 && token && path !== '/api/player/save' &&
-          (path.startsWith('/api/player/') || path.startsWith('/api/market/') || path === '/api/story/action' || path === '/api/expeditions/event/resolve')) {
-        try {
-          const fresh = await request('/api/player/save', token);
-          api.snapshot = fresh.snapshot;
-          api.cloudSave = { schemaVersion: fresh.schemaVersion, revision: fresh.revision, updatedAt: fresh.updatedAt };
-          window.dispatchEvent(new CustomEvent('vek-online-conflict', { detail: {
-            snapshot: fresh.snapshot, cloudSave: api.cloudSave, path, reason: data.error || 'revision_conflict'
-          }}));
-        } catch {}
+    const perform = async () => {
+      let bodyPayload = payload;
+      if (payload && typeof payload === 'object' && Number.isSafeInteger(payload.expectedRevision) &&
+          Number.isSafeInteger(api.cloudSave?.revision)) {
+        bodyPayload = { ...payload, expectedRevision: api.cloudSave.revision };
       }
-      throw error;
-    }
-    return data;
+      const headers = { 'content-type': 'application/json' };
+      if (token) headers.authorization = 'Bearer ' + token;
+      const result = await fetch(apiBase + path, { method: bodyPayload ? 'POST' : 'GET', headers, body: bodyPayload ? JSON.stringify(bodyPayload) : undefined, cache: 'no-store' });
+      const data = await result.json().catch(() => ({}));
+      if (!result.ok) {
+        const error = new Error(data.error || 'network_error');
+        error.status = result.status;
+        if (result.status === 409 && token && path !== '/api/player/save' &&
+            (path.startsWith('/api/player/') || path.startsWith('/api/market/') || path === '/api/story/action' ||
+             path === '/api/expeditions/event/resolve' || path === '/api/expeditions/action')) {
+          try {
+            const fresh = await request('/api/player/save', token);
+            api.snapshot = fresh.snapshot;
+            api.cloudSave = { schemaVersion: fresh.schemaVersion, revision: fresh.revision, updatedAt: fresh.updatedAt };
+            window.dispatchEvent(new CustomEvent('vek-online-conflict', { detail: {
+              snapshot: fresh.snapshot, cloudSave: api.cloudSave, path, reason: data.error || 'revision_conflict'
+            }}));
+          } catch {}
+        }
+        throw error;
+      }
+      const incomingRevision=Number(data.cloudSave?.revision ?? data.revision);
+      const currentRevision=Number(api.cloudSave?.revision);
+      const staleSnapshot=Number.isSafeInteger(incomingRevision)&&Number.isSafeInteger(currentRevision)&&incomingRevision<currentRevision;
+      if(!staleSnapshot){
+        if (data.cloudSave && Number.isSafeInteger(incomingRevision)) api.cloudSave = data.cloudSave;
+        else if (Number.isSafeInteger(data.revision) && api.cloudSave) api.cloudSave = { ...api.cloudSave, revision: data.revision };
+        if (data.snapshot && typeof data.snapshot === 'object') api.snapshot = data.snapshot;
+      }
+      return data;
+    };
+    if (!payload) return perform();
+    const operation = mutationQueue.then(perform, perform);
+    mutationQueue = operation.then(() => undefined, () => undefined);
+    return operation;
   }
   function profile(value) {
     const source = value || {};
@@ -82,6 +103,10 @@
     request:(path,payload)=>request(path,session?.token,payload),
     async getCloudSave() {
       const result=await request('/api/player/save',session.token);
+      const currentRevision=Number(this.cloudSave?.revision),incomingRevision=Number(result.revision);
+      if(Number.isSafeInteger(currentRevision)&&Number.isSafeInteger(incomingRevision)&&incomingRevision<currentRevision){
+        return {...result,schemaVersion:this.cloudSave.schemaVersion??result.schemaVersion,revision:currentRevision,updatedAt:this.cloudSave.updatedAt??result.updatedAt,snapshot:this.snapshot,stale:true};
+      }
       this.cloudSave={schemaVersion:result.schemaVersion,revision:result.revision,updatedAt:result.updatedAt};
       this.snapshot=result.snapshot;
       return result;
@@ -128,6 +153,7 @@
     async submitCombatAction(runId,actionId,expectedSeq,action) {
       if(!session?.token)throw new Error('session_missing');
       const result=await request('/api/expeditions/action',session.token,{runId,actionId,expectedSeq,action});
+      if(result.cloudSave)this.cloudSave=result.cloudSave;
       if(activeExpedition?.runId===runId){activeExpedition.combat=result.combat;activeExpedition.actionSeq=result.actionSeq;}
       if(result.status!=='active'){activeExpedition=null;this.activeExpedition=null;}
       return result;

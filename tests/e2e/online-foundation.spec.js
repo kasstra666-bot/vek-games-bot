@@ -1,5 +1,17 @@
 const { test, expect } = require('@playwright/test');
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/player/tutorial/complete', async route => {
+    const payload = route.request().postDataJSON() || {};
+    const snapshot = await page.evaluate(() => ({ ...state, tutorialCompleted: true, tutorialStep: 0 }));
+    await route.fulfill({ json: {
+      ok: true,
+      snapshot,
+      cloudSave: { schemaVersion: 1, revision: Number(payload.expectedRevision) || 1, updatedAt: 1 }
+    }});
+  });
+});
+
 test('online bootstrap waits for Telegram and does not expose a local-import path', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -29,7 +41,13 @@ test('Telegram trading terminal can escrow and cancel a shared market listing', 
     artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},
     story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
   await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision,updatedAt:1},snapshot}}));
-  await page.route('**/api/player/save', route => route.fulfill({json:{ok:true,schemaVersion:1,revision,updatedAt:revision,snapshot}}));
+  let releaseStaleSave,staleSaveStarted=false;
+  const staleSaveGate=new Promise(resolve=>{releaseStaleSave=resolve;});
+  await page.route('**/api/player/save', async route => {
+    staleSaveStarted=true;
+    await staleSaveGate;
+    await route.fulfill({json:{ok:true,schemaVersion:1,revision:1,updatedAt:1,snapshot:{...snapshot,inventory:{...snapshot.inventory,scrap:3}}}});
+  });
   await page.route('**/api/market/listings', route => route.fulfill({json:{ok:true,listings:listed&&!cancelled?[{id:'market-listing-0001',itemId:'scrap',quantity:2,unitPrice:15,sellerTag:'ОПЕРАТИВНИК-AB123',mine:true}]:[],maxActiveListings:10,maxQuantity:99,maxUnitPrice:100000}}));
   let createPayload=null,cancelPayload=null;
   await page.route('**/api/market/listings/create', async route => {
@@ -44,6 +62,7 @@ test('Telegram trading terminal can escrow and cancel a shared market listing', 
   await page.getByRole('button',{name:'Пропустить'}).click();
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
   await page.evaluate(()=>{show('shop');showShopTab('market')});
+  await expect.poll(()=>staleSaveStarted).toBe(true);
   await page.locator('#marketItemId').selectOption('scrap');
   await page.locator('#marketQuantity').fill('2');
   await page.locator('#marketUnitPrice').fill('15');
@@ -52,6 +71,8 @@ test('Telegram trading terminal can escrow and cancel a shared market listing', 
   await expect(page.locator('#playerMarketListings')).toContainText('ТВОЙ ЛОТ');
   await page.getByRole('button',{name:'СНЯТЬ'}).click();
   await expect.poll(()=>cancelPayload).toEqual({listingId:'market-listing-0001',expectedRevision:2});
+  releaseStaleSave();
+  await expect(page.locator('#marketResult')).toContainText('Список предложений и облачный баланс синхронизированы.');
   const final=await page.evaluate(()=>({scrap:state.inventory.scrap,revision:window.VEK_ONLINE.cloudSave.revision}));
   expect(final.scrap).toBe(5);
   expect(final.revision).toBe(3);
@@ -260,7 +281,9 @@ test('Telegram skill upgrades use the server snapshot and revision', async ({ pa
 });
 
 
-test('clean-start Telegram player gets server combat without importing any local save', async ({ page }) => {
+test('clean-start Telegram player gets server combat without importing any local save', async ({ page }, testInfo) => {
+  const pageErrors=[];
+  page.on('pageerror',error=>pageErrors.push(error.message));
   await page.addInitScript(() => {
     localStorage.setItem('vek-demo-save', JSON.stringify({ credits: 999999, level: 99, inventory: { core: 999 } }));
   });
@@ -272,16 +295,24 @@ test('clean-start Telegram player gets server combat without importing any local
     json:{ok:true,token:'clean-start-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'clean-player'}}
   }));
   const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},artifacts:[],shelterStaffProgress:{}};
-  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
+  let tutorialCompleted=false;
+  await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:{...starter,tutorialCompleted}}}));
+  await page.route('**/api/player/tutorial/complete', async route => {
+    tutorialCompleted=true;
+    const payload=route.request().postDataJSON()||{};
+    await route.fulfill({json:{ok:true,snapshot:{...starter,tutorialCompleted:true,tutorialStep:0},
+      cloudSave:{schemaVersion:1,revision:Number(payload.expectedRevision)||1,updatedAt:1}}});
+  });
   await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
-  let migrationCalls=0, actionPayload=null;
+  let migrationCalls=0, actionPayload=null, actionCalls=0;
   await page.route('**/api/player/migrate', route => { migrationCalls++; return route.fulfill({status:404,json:{error:'not_found'}}); });
   await page.route('**/api/expeditions/start', route => route.fulfill({json:{
     ok:true,runId:'run-clean-0001',regionId:'station',taskIndex:0,
     enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,agility:8,skill:'ambush',rarity:'common'}
   }}));
   await page.route('**/api/expeditions/action', async route => {
-    actionPayload=route.request().postDataJSON();
+    actionCalls++;actionPayload=route.request().postDataJSON();
+    await new Promise(resolve=>setTimeout(resolve,120));
     await route.fulfill({json:{ok:true,action:'attack',actionSeq:1,status:'completed',notice:'Победа: +23 XP, +8 ₡.',reward:{xp:23,coins:8,drop:'scrap',qty:1},
       combat:{name:'Туннельный мародёр',hp:0,maxHp:40,attack:7,agility:8,skill:'ambush',energy:3,maxEnergy:6,turns:1,defeated:true,reward:{xp:23,coins:8,drop:'scrap',qty:1},enemyStatuses:{},playerStatuses:{}},
       player:{health:93,maxHealth:100,xp:23,level:1,credits:108,inventory:{...starter.inventory,scrap:5}}}});
@@ -291,15 +322,23 @@ test('clean-start Telegram player gets server combat without importing any local
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
   await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
+  await expect(page.locator('#tutorialOverlay')).toBeVisible();
   await page.getByRole('button',{name:'Пропустить'}).click();
   await expect(page.locator('#tutorialOverlay')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await expect(page.locator('#tutorialOverlay')).toHaveCount(0);
   await page.locator('.nav button[data-page="worldmap"]').click();
   await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
   await page.locator('#missionArea .mission-option').first().click();
   await page.getByRole('button',{name:/Вступить в бой/}).click();
-  await page.getByRole('button',{name:/Обычная атака/}).click();
+  await page.locator('#missionArea').screenshot({path:testInfo.outputPath('combat-before-turn.png'),animations:'disabled'});
+  const attackButton=page.getByRole('button',{name:/Обычная атака/});
+  await attackButton.evaluate(button=>{button.click();button.click();});
   await expect(page.locator('#missionArea')).toContainText('Противник повержен!');
+  expect(actionCalls).toBe(1);
   expect(actionPayload).toMatchObject({runId:'run-clean-0001',expectedSeq:0,action:'attack'});
+  await page.locator('#missionArea').screenshot({path:testInfo.outputPath('combat-victory.png'),animations:'disabled'});
   await page.getByRole('button',{name:/Продолжить исследование/}).click();
   await expect(page.locator('#missionArea .mission-options')).toBeVisible();
   await expect(page.locator('#missionArea .event-box')).toHaveCount(0);
@@ -308,6 +347,7 @@ test('clean-start Telegram player gets server combat without importing any local
   expect(result).toEqual({credits:'108',health:93,revision:2});
   const legacy=await page.evaluate(()=>JSON.parse(localStorage.getItem('vek-demo-save')));
   expect(legacy.credits).toBe(999999);
+  expect(pageErrors).toEqual([]);
 });
 
 
@@ -379,10 +419,11 @@ test('Telegram non-combat expedition event is resolved by the server', async ({ 
     event:{rarity:'common',title:'Брошенный рюкзак',place:'Платформа станции «Эхо»',desc:'У колонны забыли потёртый рюкзак.',choices:[
       ['careful','Проверить рюкзак','Осмотреть находку.'],['search','Вскрыть на месте','Забрать всё ценное.']
     ]},serverAuthoritative:true}}));
-  let payload=null;
+  let payload=null,eventCalls=0;
   const updated={...starter,credits:112,health:99,xp:17,inventory:{...starter.inventory,cell:3},runs:1};
   await page.route('**/api/expeditions/event/resolve', async route => {
-    payload=route.request().postDataJSON();
+    eventCalls++;payload=route.request().postDataJSON();
+    await new Promise(resolve=>setTimeout(resolve,120));
     await route.fulfill({json:{ok:true,status:'completed',choice:'careful',snapshot:updated,
       cloudSave:{schemaVersion:1,revision:2,updatedAt:2},
       outcome:{coins:12,xp:17,damage:1,regen:0,guaranteedItem:'cell',guaranteedQty:1,drop:null,gearDrop:null}}});
@@ -395,8 +436,10 @@ test('Telegram non-combat expedition event is resolved by the server', async ({ 
   await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
   await page.locator('#missionArea .mission-option').first().click();
   await expect(page.locator('#missionArea .event-box')).toContainText('Брошенный рюкзак');
-  await page.getByRole('button',{name:/Проверить рюкзак/}).click();
+  const eventChoice=page.getByRole('button',{name:/Проверить рюкзак/});
+  await eventChoice.evaluate(button=>{button.click();button.click();});
   await expect(page.locator('#missionArea')).toContainText('Награда получена');
+  expect(eventCalls).toBe(1);
   expect(payload).toMatchObject({runId:'event-run-0001',expectedSeq:0,expectedRevision:1,choiceId:'careful'});
   const result=await page.evaluate(()=>({credits:window.VEK_ONLINE.snapshot.credits,revision:window.VEK_ONLINE.cloudSave.revision}));
   expect(result).toEqual({credits:112,revision:2});

@@ -906,8 +906,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 @media(min-width:900px){
  .command-home{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(330px,.8fr);gap:14px;align-items:start}
  .command-home-hero{grid-column:1/-1}
- .command-home-actions{grid-column:1/-1;grid-template-columns:1fr 1fr}
- .story-home-gateway{grid-column:1/-1}
+ .command-home-actions{grid-column:2;grid-row:2;grid-template-columns:1fr;grid-template-rows:1fr 1fr}
  .command-home-quick{grid-column:1/-1}
  .command-home-fold{align-self:start}
  #shelter .shelter-section{display:block}
@@ -1208,6 +1207,11 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .market-mine{font-size:8px;color:#8fac91;letter-spacing:.7px}
 @media(max-width:520px){.market-create{grid-template-columns:1fr 1fr}.market-create>div:first-child{grid-column:1/-1}.market-listing{grid-template-columns:42px minmax(0,1fr)}.market-listing-controls{grid-column:2;justify-content:flex-end}.market-listing .item-art{width:38px;height:38px}}
 
+
+/* Keep the command dashboard hidden when another game panel is selected. */
+.panel.command-home:not(.active){display:none}
+.nav button{flex:1 1 0;min-width:0;max-width:210px;white-space:normal}
+@media(max-width:760px){.nav{justify-content:space-around;gap:2px}.nav button{flex:1 1 0;max-width:none}}
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
@@ -1528,7 +1532,11 @@ function applyOnlineSnapshot(snapshot){
  state.claimedMiniTasks=Array.isArray(snapshot.claimedMiniTasks)?snapshot.claimedMiniTasks:[];
  state.miniTaskBaselines=snapshot.miniTaskBaselines&&typeof snapshot.miniTaskBaselines==='object'?snapshot.miniTaskBaselines:{};
  state.log=Array.isArray(snapshot.log)?snapshot.log:[];
- state.story={chapter:1,step:0,clues:[],choice:null,decisions:{},rewardsClaimed:[],completed:false,rewardClaimed:false,...(snapshot.story&&typeof snapshot.story==='object'?snapshot.story:{})};
+ state.story={chapter:1,step:0,clues:[],choice:null,decisions:{},decisionIds:{},rewardsClaimed:[],completed:false,rewardClaimed:false,...(snapshot.story&&typeof snapshot.story==='object'?snapshot.story:{})};
+ state.story.clues=Array.isArray(state.story.clues)?state.story.clues:[];
+ state.story.decisions=state.story.decisions&&typeof state.story.decisions==='object'&&!Array.isArray(state.story.decisions)?state.story.decisions:{};
+ state.story.decisionIds=state.story.decisionIds&&typeof state.story.decisionIds==='object'&&!Array.isArray(state.story.decisionIds)?state.story.decisionIds:{};
+ state.story.rewardsClaimed=Array.isArray(state.story.rewardsClaimed)?state.story.rewardsClaimed:[];
  state.playerClass=Object.prototype.hasOwnProperty.call(classes,snapshot.playerClass)?snapshot.playerClass:'scout';
  state.skillPoints=Math.max(0,Math.floor(Number(snapshot.skillPoints)||0));
  state.health=Math.max(0,Number(snapshot.health)||0);
@@ -1558,11 +1566,11 @@ function resumeServerExpedition(expedition){
 }
 window.addEventListener('vek-online-ready',event=>{
  const snapshot=event.detail?.snapshot;if(!snapshot)return;
- applyOnlineSnapshot(snapshot);refresh();renderClass();renderSkillTree();window.VEK_ONLINE?.acceptLocalState(state);if(event.detail?.activeExpedition)resumeServerExpedition(event.detail.activeExpedition);
+ applyOnlineSnapshot(snapshot);refresh();renderClass();renderSkillTree();syncTutorialOverlay();window.VEK_ONLINE?.acceptLocalState(state);if(event.detail?.activeExpedition)resumeServerExpedition(event.detail.activeExpedition);
 });
 window.addEventListener('vek-online-conflict',event=>{
  const snapshot=event.detail?.snapshot;if(!snapshot)return;
- applyOnlineSnapshot(snapshot);refresh();renderClass();renderSkillTree();
+ applyOnlineSnapshot(snapshot);refresh();renderClass();renderSkillTree();syncTutorialOverlay();
  const notice=document.getElementById('onlineStatus');
  if(notice){notice.textContent='СЕТЬ: ДАННЫЕ ОБНОВЛЕНЫ ПОСЛЕ КОНФЛИКТА';notice.dataset.mode='online';}
 });
@@ -1637,10 +1645,33 @@ async function claimMiniTask(id){
 }
 function toggleMiniTasks(){miniTasksExpanded=!miniTasksExpanded;renderHomeDashboard()}
 const tutorialSlides=[{tag:'ПРОТОКОЛ 01 / УБЕЖИЩЕ',title:'Добро пожаловать в VEK GAMES',body:'Ты — оперативник убежища №07. Исследуй разрушенный город, собирай ресурсы, усиливай снаряжение и раскрой тайну сигнала VEK. Это короткое обучение покажет, с чего начать.'},{tag:'ПРОТОКОЛ 02 / ПОДГОТОВКА',title:'Собери своего оперативника',body:'Выбери класс в разделе «Герой». Разведчик помогает с добычей, Боец лучше держит удар, Инженер находит металлолом, Медик эффективнее лечится. Проверь здоровье и надень подходящее снаряжение.'},{tag:'ПРОТОКОЛ 03 / КАРТА',title:'Выходи в город через карту',body:'Открой карту и выбери район. Начинай со Станции «Эхо» — это самая доступная зона. Выбери точку исследования, пройди событие или бой и забери награду.'},{tag:'ПРОТОКОЛ 04 / РАЗВИТИЕ',title:'Усиливай героя',body:'За операции получай кредиты, опыт и материалы. Экипируй вещи с лучшими характеристиками, создавай предметы в мастерской и вкладывай очки навыков в атаку, защиту или выживание.'},{tag:'ПРОТОКОЛ 05 / ЦЕЛИ',title:'Следи за задачами и сюжетом',body:'На главной находится цепочка из 100 целей выжившего: они открываются строго по одной, а каждая десятая цель даёт усиленную награду. Сюжетная кампания ведёт через четыре района, а решения влияют на финал. Подробности всегда доступны в справочнике.'},{tag:'ПРОТОКОЛ 06 / УДАЧИ',title:'Ты готов к первой вылазке',body:'Следи за здоровьем, не трать редкие ресурсы без плана и постепенно повышай сложность районов. Прогресс сохраняется автоматически. Если забудешь правило — открой «Обучение и справочник» на главной.'}];
-function renderTutorialOverlay(){const root=document.getElementById('tutorialOverlay');if(!root)return;const step=Math.max(0,Math.min(tutorialSlides.length-1,Number(state.tutorialStep)||0)),t=tutorialSlides[step];root.innerHTML='<div class="tutorial-card"><div class="eyebrow">VEK GAMES · ОБУЧЕНИЕ НОВИЧКА</div><div class="tutorial-step">'+t.tag+'</div><div class="guide-progress">'+tutorialSlides.map((_,i)=>'<i class="'+(i<=step?'on':'')+'"></i>').join('')+'</div><h2>'+t.title+'</h2><p>'+t.body+'</p><div class="tutorial-controls"><button class="secondary" onclick="finishTutorial()">Пропустить</button><button onclick="nextTutorial()">'+(step===tutorialSlides.length-1?'Начать игру':'Далее →')+'</button></div></div>';root.style.display='flex'}
-function startTutorial(replay=false){state.tutorialStep=0;if(replay)state.tutorialCompleted=false;save();renderTutorialOverlay()}
-function nextTutorial(){if(state.tutorialStep>=tutorialSlides.length-1){finishTutorial();return}state.tutorialStep++;save();renderTutorialOverlay()}
-function finishTutorial(){state.tutorialCompleted=true;state.tutorialStep=0;const root=document.getElementById('tutorialOverlay');if(root)root.style.display='none';save()}
+let tutorialSaving=false;
+function syncTutorialOverlay(){
+ let root=document.getElementById('tutorialOverlay');
+ if(state.tutorialCompleted){root?.remove();return}
+ if(!root){root=document.createElement('div');root.id='tutorialOverlay';root.className='tutorial-overlay';document.body.appendChild(root)}
+ renderTutorialOverlay();
+}
+function renderTutorialOverlay(){const root=document.getElementById('tutorialOverlay');if(!root)return;const step=Math.max(0,Math.min(tutorialSlides.length-1,Number(state.tutorialStep)||0)),t=tutorialSlides[step];root.innerHTML='<div class="tutorial-card"><div class="eyebrow">VEK GAMES · ОБУЧЕНИЕ НОВИЧКА</div><div class="tutorial-step">'+t.tag+'</div><div class="guide-progress">'+tutorialSlides.map((_,i)=>'<i class="'+(i<=step?'on':'')+'"></i>').join('')+'</div><h2>'+t.title+'</h2><p>'+t.body+'</p><div class="tutorial-controls"><button class="secondary" '+(tutorialSaving?'disabled':'')+' onclick="finishTutorial()">Пропустить</button><button '+(tutorialSaving?'disabled':'')+' onclick="nextTutorial()">'+(tutorialSaving?'СОХРАНЕНИЕ…':step===tutorialSlides.length-1?'Начать игру':'Далее →')+'</button></div></div>';root.style.display='flex'}
+function startTutorial(replay=false){state.tutorialStep=0;if(replay)state.tutorialCompleted=false;save();syncTutorialOverlay()}
+function nextTutorial(){if(tutorialSaving)return;if(state.tutorialStep>=tutorialSlides.length-1){finishTutorial();return}state.tutorialStep++;save();renderTutorialOverlay()}
+async function finishTutorial(){
+ if(tutorialSaving)return;
+ if(!VEK_TEST_MODE){
+  const online=window.VEK_ONLINE;
+  if(!online?.ready||!online.cloudSave){const root=document.getElementById('tutorialOverlay');const p=root?.querySelector('.tutorial-card p');if(p)p.textContent='Связь с сервером ещё устанавливается. Подожди и нажми «Начать игру» ещё раз.';return}
+  tutorialSaving=true;renderTutorialOverlay();
+  try{
+   const result=await online.request('/api/player/tutorial/complete',{expectedRevision:online.cloudSave.revision});
+   online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);
+  }catch(error){
+   tutorialSaving=false;renderTutorialOverlay();
+   const p=document.querySelector('#tutorialOverlay .tutorial-card p');if(p)p.textContent='Не удалось сохранить обучение на сервере ('+(error.message||'ошибка сети')+'). Проверь соединение и повтори попытку.';
+   return;
+  }finally{tutorialSaving=false}
+ }
+ state.tutorialCompleted=true;state.tutorialStep=0;syncTutorialOverlay();save();
+}
 const shelterFacilities=[
  {id:'medbay',name:'Медблок',icon:'✚',desc:'Укреплённая лечебная зона и запас препаратов.',effect:l=>'+'+(l*12)+' к максимальному здоровью',cost:[{credits:85,scrap:8,fabric:6},{credits:145,scrap:14,fabric:10,cell:2},{credits:230,scrap:22,fabric:16,circuit:3}]},
  {id:'generator',name:'Генераторная',icon:'ϟ',desc:'Стабильное питание рабочих систем и обменных каналов.',effect:l=>'+'+(l*8)+'% кредитов за события',cost:[{credits:100,scrap:8,cell:5},{credits:170,scrap:14,cell:9,circuit:2},{credits:260,scrap:22,cell:14,circuit:5}]},
@@ -2224,11 +2255,11 @@ function renderActiveMission(){
  if(!activeRun)return '';
  const r=regions[chosen],t=activeRun.task,e=activeRun.event,f=activeRun.combat;let body='';
  if(f&&f.pending){body='<div class="combat-box"><div class="mission-head"><b>⚠️ ВСТРЕЧА С ПРОТИВНИКОМ</b><span class="rarity '+rarityInfo[f.rarity].cls+'">'+rarityInfo[f.rarity].name+'</span></div><div class="combat-enemy">'+combatArtMarkup(f)+'<h3>'+f.name+'</h3><p>Здоровье: '+f.maxHp+' · Урон: '+f.attack+'</p><p class="combat-hint">'+(f.boss?'Это босс локации. Отступление не даст артефакт.':'Можно вступить в бой или скрытно пройти дальше.')+'</p></div><div class="combat-actions"><button class="event-choice" onclick="combatAction(\'engage\')">⚔️ Вступить в бой</button>'+(f.boss||f.serverAuthoritative?'':'<button class="event-choice retreat" onclick="combatAction(\'avoid\')">🕶️ Избежать встречи</button>')+'</div></div>'}
- else if(f&&!f.defeated&&!f.lost&&!f.avoided){const st=baseStats(),a=getEquippedArtifact();body='<div class="combat-box '+(f.effect?'fx-'+f.effect:'')+' '+combatStatusClasses(f)+'"><div class="mission-head combat-topline"><b><span class="combat-live-dot"></span> ⚔️ БОЕВОЙ КОНТАКТ</b><span class="rarity '+rarityInfo[f.rarity].cls+'">'+rarityInfo[f.rarity].name+'</span></div><div class="combat-enemy">'+combatArtMarkup(f)+'<h3>'+f.name+'</h3>'+(f.boss?'<div class="combat-hint">ФАЗА '+(f.phase||1)+' / 3 · '+bossCatalog[chosen].phases[(f.phase||1)-1]+'</div>':'')+'<div class="combat-health-line"><span>СОСТОЯНИЕ ЦЕЛИ</span><b>'+f.hp+' / '+f.maxHp+' HP</b></div><div class="combat-hp" role="progressbar" aria-label="Здоровье противника" aria-valuemin="0" aria-valuemax="'+f.maxHp+'" aria-valuenow="'+f.hp+'"><i style="width:'+(Math.max(0,Math.min(100,100*f.hp/f.maxHp)))+'%"></i></div></div><section class="combat-player-panel" aria-label="Состояние персонажа"><div class="combat-player-heading"><span>ТВОЁ СОСТОЯНИЕ</span><b>❤️ '+state.health+' / '+maxHealth()+' HP</b></div><div class="combat-player-hp" role="progressbar" aria-label="Здоровье игрока" aria-valuemin="0" aria-valuemax="'+maxHealth()+'" aria-valuenow="'+state.health+'"><i style="width:'+(Math.max(0,Math.min(100,100*state.health/maxHealth())))+'%"></i></div><div class="combat-vitals"><span>⚔️ Сила: <b>'+st.strength+'</b></span><span>🛡️ Защита: <b>'+st.defense+'</b></span><span>⚡ Ловкость: <b>'+st.agility+'</b></span></div></section>'+combatTacticsMarkup(f,st)+combatStatusMarkup(f)+combatResistanceMarkup(f)+'<div class="combat-energy"><div class="combat-energy-head"><span>⚡ ЭНЕРГИЯ / ВЫНОСЛИВОСТЬ</span><b>'+f.energy+' / '+(f.maxEnergy||6)+'</b></div><div class="bar"><i style="width:'+(100*f.energy/(f.maxEnergy||6))+'%"></i></div><small class="combat-cost">+2 очка после каждого хода · максимум 6</small></div><p class="combat-hint">После твоего действия противник атакует.</p>'+(f.notice?'<p class="combat-note '+(f.effect?'fx-'+f.effect:'')+'">'+f.notice+'</p>':'')+'<div class="combat-action-label">ТАКТИЧЕСКИЕ ДЕЙСТВИЯ <span>Выбери ход — враг ответит</span></div><div class="combat-actions"><button class="event-choice" '+(f.energy<1?'disabled':'')+' onclick="combatAction(\'attack\')">⚔️ Обычная атака · 1 ⚡</button><button class="event-choice" '+(f.energy<3?'disabled':'')+' onclick="combatAction(\'heavy\')">💥 Сильный удар · 2.25× · 3 ⚡</button><button class="event-choice" '+(f.energy<3?'disabled':'')+' onclick="combatAction(\'power\')">⚔️ Разрывной выпад · 2.1× · 3 ⚡</button><button class="event-choice" '+(f.energy<3?'disabled':'')+' onclick="combatAction(\'quickstep\')">💨 Уклонение · 3 ⚡</button><button class="event-choice" '+(f.energy<2?'disabled':'')+' onclick="combatAction(\'surge\')">🔥 Боевой настрой · 2 ⚡</button><button class="event-choice"  '+(f.energy<3?'disabled':'')+' onclick="combatAction(\'defend\')">🛡️ Защищаться · 3 ⚡</button><button class="event-choice" '+(f.energy<2?'disabled':'')+' onclick="combatAction(\'heal\')">🩹 Лечение · 2 ⚡</button>'+(a&&['rare','epic','legendary'].includes(a.rarity)?'<button class="event-choice artifact-action" '+(f.energy<3?'disabled':'')+' onclick="combatAction(\'artifact\')">✦ Использовать артефакт · 3 ⚡</button>':'')+'<button class="event-choice retreat" onclick="fleeCombat()">↩️ Отступить</button></div></div>'}
+ else if(f&&!f.defeated&&!f.lost&&!f.avoided){const st=baseStats(),a=getEquippedArtifact();body='<div class="combat-box '+(f.effect?'fx-'+f.effect:'')+' '+combatStatusClasses(f)+'"><div class="mission-head combat-topline"><b><span class="combat-live-dot"></span> ⚔️ БОЕВОЙ КОНТАКТ</b><span class="rarity '+rarityInfo[f.rarity].cls+'">'+rarityInfo[f.rarity].name+'</span></div><div class="combat-enemy">'+combatArtMarkup(f)+'<h3>'+f.name+'</h3>'+(f.boss?'<div class="combat-hint">ФАЗА '+(f.phase||1)+' / 3 · '+bossCatalog[chosen].phases[(f.phase||1)-1]+'</div>':'')+'<div class="combat-health-line"><span>СОСТОЯНИЕ ЦЕЛИ</span><b>'+f.hp+' / '+f.maxHp+' HP</b></div><div class="combat-hp" role="progressbar" aria-label="Здоровье противника" aria-valuemin="0" aria-valuemax="'+f.maxHp+'" aria-valuenow="'+f.hp+'"><i style="width:'+(Math.max(0,Math.min(100,100*f.hp/f.maxHp)))+'%"></i></div></div><section class="combat-player-panel" aria-label="Состояние персонажа"><div class="combat-player-heading"><span>ТВОЁ СОСТОЯНИЕ</span><b>❤️ '+state.health+' / '+maxHealth()+' HP</b></div><div class="combat-player-hp" role="progressbar" aria-label="Здоровье игрока" aria-valuemin="0" aria-valuemax="'+maxHealth()+'" aria-valuenow="'+state.health+'"><i style="width:'+(Math.max(0,Math.min(100,100*state.health/maxHealth())))+'%"></i></div><div class="combat-vitals"><span>⚔️ Сила: <b>'+st.strength+'</b></span><span>🛡️ Защита: <b>'+st.defense+'</b></span><span>⚡ Ловкость: <b>'+st.agility+'</b></span></div></section>'+combatTacticsMarkup(f,st)+combatStatusMarkup(f)+combatResistanceMarkup(f)+'<div class="combat-energy"><div class="combat-energy-head"><span>⚡ ЭНЕРГИЯ / ВЫНОСЛИВОСТЬ</span><b>'+f.energy+' / '+(f.maxEnergy||6)+'</b></div><div class="bar"><i style="width:'+(100*f.energy/(f.maxEnergy||6))+'%"></i></div><small class="combat-cost">+2 очка после каждого хода · максимум 6</small></div><p class="combat-hint">После твоего действия противник атакует.</p>'+(f.notice?'<p class="combat-note '+(f.effect?'fx-'+f.effect:'')+'">'+f.notice+'</p>':'')+'<div class="combat-action-label">ТАКТИЧЕСКИЕ ДЕЙСТВИЯ <span>Выбери ход — враг ответит</span></div><div class="combat-actions"><button class="event-choice" '+(f.serverBusy||f.energy<1?'disabled':'')+' onclick="combatAction(\'attack\')">⚔️ Обычная атака · 1 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'heavy\')">💥 Сильный удар · 2.25× · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'power\')">⚔️ Разрывной выпад · 2.1× · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'quickstep\')">💨 Уклонение · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<2?'disabled':'')+' onclick="combatAction(\'surge\')">🔥 Боевой настрой · 2 ⚡</button><button class="event-choice"  '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'defend\')">🛡️ Защищаться · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<2?'disabled':'')+' onclick="combatAction(\'heal\')">🩹 Лечение · 2 ⚡</button>'+(a&&['rare','epic','legendary'].includes(a.rarity)?'<button class="event-choice artifact-action" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'artifact\')">✦ Использовать артефакт · 3 ⚡</button>':'')+'<button class="event-choice retreat" '+(f.serverBusy?'disabled':'')+' onclick="fleeCombat()">↩️ Отступить</button></div></div>'}
  else if(f&&f.defeated){const rw=f.reward||{};if(f.boss){const a=rw.artifact;body='<div class="combat-box combat-win fx-win"><h3>👑 БОСС ПОВЕРЖЕН!</h3><p>Артефакт получен со 100% шансом. Награда: +'+rw.xp+' XP и +'+rw.coins+' ₡.'+(rw.regen?' Восстановлено '+rw.regen+' HP.':'')+'</p><div class="artifact-item"><span>'+a.icon+'</span><div><b>'+a.name+'</b><small><span class="rarity r-'+a.rarity+'">'+artifactTierNames[a.rarity]+'</span></small><small>'+bonusText(a.bonus)+' · '+a.ability+'</small></div></div><button class="action" onclick="continueAfterCombat()">Забрать артефакт и продолжить</button></div>'}else body='<div class="combat-box combat-win fx-win"><h3>🏆 Противник повержен!</h3><p>'+f.name+' больше не представляет угрозы.</p><div class="loot-row"><div class="loot"><span>✨</span><b>+'+rw.xp+' XP</b></div><div class="loot"><span>🪙</span><b>+'+rw.coins+' ₡</b></div><div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.drop],rw.drop)+'</span><b>'+itemInfo[rw.drop].name+' ×'+rw.qty+'</b></div>'+(rw.extra?'<div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.extra],rw.extra)+'</span><b>'+itemInfo[rw.extra].name+'</b></div>':'')+'</div><button class="action" onclick="continueAfterCombat()">Продолжить исследование →</button></div>'}
  else if(f&&f.lost){body='<div class="combat-box"><h3>💀 Ты потерпел поражение</h3><p>Пришлось отступить. Награда за эту точку потеряна.</p><button class="action" onclick="clearMissionSelection()">Вернуться к карте</button></div>'}
  else if(f&&f.avoided){body='<div class="combat-box" style="border:1px solid #d69a55;background:linear-gradient(145deg,#382719,#171d2c)"><div class="eyebrow">⚠️ ВСТРЕЧА ИЗБЕЖАНА</div><h3>Ты сумел скрыться!</h3><p>Противник: <b>'+f.name+'</b></p><div class="combat-vitals"><span>❤️ Потеряно здоровья: <b style="color:#ff9b85">−'+(f.avoidDamage||0)+'</b></span><span>Текущее здоровье: <b>'+state.health+'/'+maxHealth()+'</b></span></div><p class="combat-hint">Ты избежал поединка, но получил небольшой урон во время отступления.</p><div class="combat-actions"><button class="action" onclick="continueAfterAvoid()">▶ Продолжить исследование</button><button class="event-choice retreat" onclick="clearMissionSelection()">📍 Выбрать другое место</button></div></div>'}
- else{body='<div class="event-box event-rarity-'+e.rarity+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
+ else{body='<div class="event-box event-rarity-'+e.rarity+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" '+(activeRun.serverEventBusy?'disabled':'')+' onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
  return '<div class="mission-card active-mission"><div class="mission-head"><span class="eyebrow">АКТИВНОЕ ИССЛЕДОВАНИЕ</span><span class="difficulty">'+r.label+'</span></div><h3>'+t[2]+' '+t[0]+'</h3><p>'+t[1]+'</p><div class="reward">Награда: '+r.coins[0]+'–'+r.coins[1]+' ₡ · '+r.xp[0]+'–'+r.xp[1]+' XP · риск до '+r.risk+' HP</div>'+body+'<div id="expeditionStats" class="stats-strip compact-expedition-stats">'+compactStatsMarkup()+'</div></div><button class="event-choice" onclick="leaveMission()">'+(activeRun?'↩ Покинуть текущую вылазку':'↩ Вернуться к выбору исследования')+'</button>';
 }
 function combatArtMarkup(f){const index=Number.isInteger(f.artIndex)?f.artIndex:0,row=Math.floor(index/4),col=index%4,x=col*100/3,y=row*100/3,bossClass=f.boss?' boss-art boss-'+(f.bossRegion||'station')+' boss-phase-'+(f.phase||1):'';return '<div class="combat-enemy-art'+bossClass+'" role="img" aria-label="Иллюстрация: '+f.name+(f.boss?' — фаза '+(f.phase||1):'')+'" style="background-position:'+x+'% '+y+'%"></div>'}
@@ -2298,8 +2329,11 @@ async function submitServerCombatAction(action){
  }catch(error){
   f.serverBusy=false;
   if(error.message==='stale_action'||error.message==='concurrent_action_conflict'){
-   try{const latest=await window.VEK_ONLINE.getActiveExpedition();if(latest?.runId===activeRun?.serverRunId){f.actionSeq=latest.actionSeq;if(latest.combat)Object.assign(f,latest.combat,{serverAuthoritative:true,actionSeq:latest.actionSeq,enemySkill:latest.combat.skill||f.enemySkill,artIndex:f.artIndex,pending:false});f.notice='Сервер отклонил устаревший ход. Состояние боя обновлено.';}}
-   catch{}
+   try{
+    const [latest,snapshot]=await Promise.all([window.VEK_ONLINE.getActiveExpedition(),window.VEK_ONLINE.refreshCloudSnapshot()]);
+    applyOnlineSnapshot(snapshot);window.VEK_ONLINE.acceptLocalState(state);
+    if(latest?.runId===activeRun?.serverRunId){f.actionSeq=latest.actionSeq;if(latest.combat)Object.assign(f,latest.combat,{serverAuthoritative:true,actionSeq:latest.actionSeq,enemySkill:latest.combat.skill||f.enemySkill,artIndex:f.artIndex,pending:false,serverBusy:false});f.notice='Состояние боя синхронизировано с сервером. Повтори действие, если ход не был принят.';}
+   }catch{}
   }else f.notice='Сервер не подтвердил ход ('+(error.message||'ошибка сети')+'). Повторная локальная атака не выполнялась.';
   renderRegionMissions();
  }
@@ -2421,10 +2455,14 @@ const scoutRouteCatalog={
 function applyShelterScoutRoutes(){const rank=shelterStaffRank("scout");Object.entries(scoutRouteCatalog).forEach(([regionId,routes])=>{const region=regions[regionId],loot=taskLoot[regionId];if(!region||!loot)return;while(region.tasks.length<5+rank){const route=routes[region.tasks.length-5];if(!route)break;region.tasks.push([route[0],route[1],"⌖"]);loot.push(route[2]);}});}
 
 async function resolveEvent(choice){
- if(!chosen||!activeRun)return;
+ if(!chosen||!activeRun||activeRun.serverEventBusy)return;
  if(!VEK_TEST_MODE&&activeRun.serverAuthoritative&&activeRun.serverEvent){
   const online=window.VEK_ONLINE;if(!online?.ready||!online.cloudSave)return;
+  if(activeRun.serverEventChoice&&activeRun.serverEventChoice!==choice)return;
+  activeRun.serverEventChoice=choice;
+  activeRun.serverEventBusy=true;
   activeRun.serverEventActionId=activeRun.serverEventActionId||crypto.randomUUID();
+  renderRegionMissions();
   try{
    const result=await online.resolveExpeditionEvent(activeRun.serverRunId,activeRun.serverEventActionId,online.activeExpedition?.actionSeq||0,choice);
    applyOnlineSnapshot(result.snapshot);
@@ -2433,7 +2471,7 @@ async function resolveEvent(choice){
    const detail=document.getElementById('missionDetail');
    if(detail)detail.innerHTML='<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Награда получена</h3><p>'+event.title+' — сервер подтвердил последствия твоего выбора.</p><div class="loot-row"><div class="loot"><span>🪙</span><b>+'+o.coins+' ₡</b></div><div class="loot"><span>✨</span><b>+'+o.xp+' XP</b></div><div class="loot"><span>❤️</span><b>−'+o.damage+' HP</b></div><div class="loot"><span>📦</span><b>'+itemInfo[o.guaranteedItem]?.name+' ×'+o.guaranteedQty+'</b></div>'+(o.drop?'<div class="loot"><span>🎁</span><b>'+itemInfo[o.drop]?.name+'</b></div>':'')+(o.gearDrop?'<div class="loot"><span>🛡️</span><b>'+itemInfo[o.gearDrop]?.name+'</b></div>':'')+'</div><button class="action" onclick="startMission('+selectedTaskIndex+')">Повторить исследование</button><button class="event-choice" onclick="clearMissionSelection()">Выбрать другую точку</button></div>';
    refresh();return;
-  }catch(error){const area=document.getElementById('missionArea');if(area){const note=document.createElement('p');note.className='notice';note.textContent='Сервер не подтвердил выбор события ('+(error.message||'ошибка сети')+'). Событие сохранено, повтори действие.';area.appendChild(note)}return;}
+  }catch(error){activeRun.serverEventBusy=false;renderRegionMissions();const area=document.getElementById('missionArea');if(area){const note=document.createElement('p');note.className='notice';note.textContent='Сервер не подтвердил выбор события ('+(error.message||'ошибка сети')+'). Повтори тот же выбор — сервер защитит награду от дублирования.';area.appendChild(note)}return;}
  }
  const r=regions[chosen],e=activeRun.event,ri=rarityInfo[e.rarity],m=ri.mult;
  const guaranteed=(taskLoot[chosen]||taskLoot.station)[selectedTaskIndex||0],guaranteedItem=guaranteed[0],rarityBonus={common:0,uncommon:0,rare:1,epic:1,legendary:2}[e.rarity]||0,guaranteedQty=Math.max(1,(guaranteed[1]||1)+rarityBonus);
@@ -2847,7 +2885,7 @@ function normalizeSavedState(){
 applyShelterScoutRoutes();
 normalizeSavedState();
 refresh();
-if(!state.tutorialCompleted){const tutorialRoot=document.createElement('div');tutorialRoot.id='tutorialOverlay';tutorialRoot.className='tutorial-overlay';document.body.appendChild(tutorialRoot);renderTutorialOverlay()}
+if(VEK_TEST_MODE&&!state.tutorialCompleted)syncTutorialOverlay()
 if(chosen)renderRegionMissions();
 updateShopClock();setInterval(updateShopClock,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshSocialRealtime(true)});

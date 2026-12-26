@@ -56,6 +56,7 @@ test('server combat accepts a legal action and persists combat and player state'
   const result=await response.json();
   assert.equal(result.ok,true);
   assert.equal(result.actionSeq,1);
+  assert.equal(result.cloudSave.revision,2);
   assert.equal(result.combat.nextDamageBoost,1.5);
   assert.equal(f.run.action_seq,1);
   assert.equal(f.run.last_action_id,'action-0001');
@@ -71,6 +72,7 @@ test('repeating the same action id returns its saved result without applying twi
   assert.equal(second.status,200);
   const replay=await second.json();
   assert.equal(replay.replayed,true);
+  assert.equal(replay.cloudSave.revision,2);
   assert.equal(f.run.action_seq,1);
   assert.equal(f.batchCalls,1);
 });

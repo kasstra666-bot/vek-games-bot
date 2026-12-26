@@ -49,7 +49,16 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
   page.on('pageerror', error => pageErrors.push(error.message));
 
   await page.goto('/');
+  const viewport=page.viewportSize();
   await expect(page.locator('.nav button')).toHaveCount(5);
+  const navGeometry=await page.locator('.nav button').evaluateAll(buttons=>buttons.map(button=>{
+    const rect=button.getBoundingClientRect();
+    return {left:rect.left,right:rect.right,clientWidth:button.clientWidth,scrollWidth:button.scrollWidth};
+  }));
+  for(let i=0;i<navGeometry.length;i++){
+    expect(navGeometry[i].scrollWidth, 'navigation label must fit its button').toBeLessThanOrEqual(navGeometry[i].clientWidth+1);
+    if(i>0)expect(navGeometry[i-1].right, 'navigation buttons must not overlap').toBeLessThanOrEqual(navGeometry[i].left+1);
+  }
   await expect(page.locator('#moreNav button[data-page]')).toHaveCount(5);
 
   const screenshotDir = testInfo.outputPath('screenshots');
@@ -66,6 +75,19 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
     const panel = page.locator(`#${id}`);
     await expect(panel).toHaveClass(/active/);
     await expect(panel).toBeVisible();
+    const visiblePanels = await page.locator('.panel').evaluateAll(nodes =>
+      nodes.filter(node => getComputedStyle(node).display !== 'none').map(node => node.id)
+    );
+    expect(visiblePanels, `only the selected panel should be visible after opening "${id}"`).toEqual([id]);
+    if(id==='home' && viewport.width>=900){
+      const geometry=await page.evaluate(()=>{
+        const story=document.querySelector('.story-home-gateway').getBoundingClientRect();
+        const actions=document.querySelector('.command-home-actions').getBoundingClientRect();
+        return {storyRight:story.right,actionsLeft:actions.left,storyTop:story.top,actionsTop:actions.top};
+      });
+      expect(geometry.storyRight, 'desktop story card must not overlap quick actions').toBeLessThanOrEqual(geometry.actionsLeft+1);
+      expect(Math.abs(geometry.storyTop-geometry.actionsTop)).toBeLessThanOrEqual(2);
+    }
 
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
@@ -87,6 +109,10 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
   await page.locator('.nav button[data-page="worldmap"]').click();
   await page.getByRole('button', { name: /Открыть экспедиции: Станция/ }).click();
   await expect(page.locator('#adventure')).toHaveClass(/active/);
+  const visibleAfterExpeditionOpen = await page.locator('.panel').evaluateAll(nodes =>
+    nodes.filter(node => getComputedStyle(node).display !== 'none').map(node => node.id)
+  );
+  expect(visibleAfterExpeditionOpen).toEqual(['adventure']);
   await expect(page.locator('#missionArea')).toContainText(/Станция|ОЖИДАНИЕ ВЫБОРА МАРШРУТА/);
   await page.screenshot({
     path: path.join(screenshotDir, 'adventure.png'),
