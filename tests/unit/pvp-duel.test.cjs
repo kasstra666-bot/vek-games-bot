@@ -17,7 +17,7 @@ function fixture({turn=challenger}={}){
       async first(){
         if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
         if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return actions.get(q.values[0])||null;
-        if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels'))return q.values[0]===duel.id&&(q.values[1]===challenger||q.values[1]===challenged)?{...duel}:null;
+        if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels'))return q.values[0]===duel.id&&(q.values[1]===challenger||q.values[1]===challenged)?{...duel}:null;
         return null;
       }};
       return q;
@@ -32,10 +32,132 @@ function fixture({turn=challenger}={}){
   };
   return {DB,duel,actions,get batches(){return batches;}};
 }
+function challengeFixture({friend=true,active=false}={}){
+  const calls=[];
+  const DB={prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
+      if(sql.includes('SELECT telegram_id FROM players WHERE public_id'))return {telegram_id:challenged};
+      if(sql.includes('FROM player_friends'))return friend?{ok:1}:null;
+      if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:'{"health":100}'};
+      if(sql.includes('FROM expedition_runs WHERE player_id=?'))return null;
+      if(sql.includes('FROM squad_expedition_members m JOIN squad_expeditions'))return null;
+      if(sql.includes('FROM pvp_duels WHERE status IN'))return active?{active:1}:null;
+      return null;
+    },
+    async run(){
+      calls.push({kind:'run',sql,values:this.values});
+      if(sql.includes('INSERT INTO pvp_duels'))return {meta:{changes:1}};
+      return {meta:{changes:0}};
+    }
+  };return q;}};
+  return {DB,calls};
+}
+
+test('direct PvP challenge to an accepted friend creates a pending duel',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const f=challengeFixture();
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/challenge',{
+    method:'POST',
+    headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({publicId:'abcdef123456',regionId:'station'})
+  }),{DB:f.DB});
+  assert.equal(response.status,201);
+  const result=await response.json();
+  assert.equal(result.ok,true);
+  assert.equal(result.duel.status,'pending');
+  assert.equal(result.duel.regionId,'station');
+  assert.match(result.duel.id,/^[a-f0-9-]{36}$/i);
+  const expire=f.calls.find(call=>call.kind==='run'&&call.sql.includes("SET status='expired'"));
+  assert.ok(expire,'expired invitations are cleaned before the new challenge');
+  assert.ok(Number.isSafeInteger(expire.values[0]));
+  assert.equal(expire.values[0],expire.values[1]);
+  assert.equal(expire.values[2],expire.values[0]-600);
+  const insert=f.calls.find(call=>call.kind==='run'&&call.sql.includes('INSERT INTO pvp_duels'));
+  assert.ok(insert);
+  assert.equal(insert.values[1],challenger);
+  assert.equal(insert.values[2],challenged);
+  assert.equal(insert.values[4],expire.values[0]);
+  assert.equal(insert.values[5],expire.values[0]);
+});
+
+test('direct PvP challenge requires an accepted friendship',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const f=challengeFixture({friend:false});
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/challenge',{
+    method:'POST',
+    headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({publicId:'abcdef123456',regionId:'station'})
+  }),{DB:f.DB});
+  assert.equal(response.status,403);
+  assert.equal((await response.json()).error,'pvp_requires_friend');
+  assert.equal(f.calls.some(call=>call.kind==='run'&&call.sql.includes('INSERT INTO pvp_duels')),false);
+});
+
+test('direct PvP challenge refuses players already engaged in another duel',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const f=challengeFixture({active:true});
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/challenge',{
+    method:'POST',
+    headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({publicId:'abcdef123456',regionId:'station'})
+  }),{DB:f.DB});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'pvp_already_engaged');
+  assert.equal(f.calls.some(call=>call.kind==='run'&&call.sql.includes('INSERT INTO pvp_duels')),false);
+});
+
 async function call(f,body){
   worker ||= (await import('../../workers/api/index.js')).default;
   return worker.fetch(new Request('https://api.example/api/pvp/action',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)}),{DB:f.DB});
 }
+
+test('PvP idle timeout expires abandoned duels and releases both player locks',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const calls=[];
+  const DB={prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};return null;},
+    async all(){return {results:[]};},
+    async run(){calls.push({sql,values:this.values});return {meta:{changes:1}};}
+  };return q;}};
+  const response=await worker.fetch(new Request('https://api.example/api/pvp',{
+    headers:{authorization:'Bearer '+token}
+  }),{DB});
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).duels,[]);
+  const pending=calls.find(call=>call.sql.includes("status='pending'"));
+  const active=calls.find(call=>call.sql.includes("status='active'"));
+  assert.ok(pending);
+  assert.ok(active);
+  assert.equal(pending.values[2],pending.values[0]-600);
+  assert.equal(active.values[2],active.values[0]-900);
+  assert.deepEqual(active.values.slice(3),[challenger,challenger]);
+});
+
+test('PvP rejects actions after an active duel has been idle for fifteen minutes',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const staleAt=Math.floor(Date.now()/1000)-901,calls=[];
+  const duel={id:'55555555-5555-4555-8555-555555555555',challenger_id:challenger,challenged_id:challenged,status:'active',combat_json:'{}',action_seq:0,updated_at:staleAt};
+  const DB={prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
+      if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return null;
+      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels'))return {...duel};
+      return null;
+    },
+    async run(){calls.push({sql,values:this.values});return {meta:{changes:1}};}
+  };return q;},async batch(){throw new Error('expired duel must not write a combat action');}};
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/action',{
+    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({duelId:duel.id,actionId:'pvp-idle-action-01',expectedSeq:0,action:'attack'})
+  }),{DB});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'pvp_duel_idle_expired');
+  assert.equal(calls.length,1);
+  assert.ok(calls[0].sql.includes("status='active'"));
+  assert.equal(calls[0].values[3],calls[0].values[0]-900);
+});
 
 test('PvP rejects an action from the player whose turn has not started',async()=>{
   const f=fixture({turn:challenged});
@@ -95,7 +217,7 @@ test('PvP completion awards Elo once and stores the rating in the replay receipt
     async first(){
       if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
       if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return null;
-      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels'))return {...duel};
+      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels'))return {...duel};
       if(sql.includes('SELECT snapshot_json,revision FROM player_saves'))return {snapshot_json:'{"health":100}',revision:1};
       if(sql.includes('SELECT rating FROM pvp_ratings'))return null;
       return null;
@@ -135,7 +257,7 @@ test('PvP rematch against the same opponent within 24 hours is unranked',async()
     async first(){
       if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
       if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return null;
-      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels'))return {...duel};
+      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels'))return {...duel};
       if(sql.includes('SELECT snapshot_json,revision FROM player_saves'))return {snapshot_json:'{"health":100}',revision:1};
       if(sql.includes('SELECT rating FROM pvp_ratings'))return {rating:1000};
       if(sql.includes('SELECT 1 AS recent FROM pvp_duel_results'))return {recent:1};
@@ -215,6 +337,19 @@ test('PvP matchmaking requires authentication and validates the selected region'
   const invalid=await queueCall(f,'/api/pvp/queue/join',{regionId:'unknown'});
   assert.equal(invalid.status,400);
   assert.equal((await invalid.json()).error,'invalid_pvp_region');
+});
+
+test('PvP matchmaking filters the Elo window with an indexable range',async()=>{
+  const f=queueFixture({candidate:{player_id:challenged,rating:1010,first_name:'Сталкер',snapshot_json:'{"health":90}'}});
+  const r=await queueCall(f,'/api/pvp/queue/join',{regionId:'factory'});
+  assert.equal(r.status,201);
+  const candidate=f.calls.find(call=>call.kind==='first'&&call.sql.includes('pvp_duel_queue q JOIN players'));
+  assert.ok(candidate);
+  assert.ok(candidate.sql.includes('q.rating BETWEEN ? AND ?'));
+  assert.ok(!candidate.sql.includes('ABS(q.rating-?)<=?'));
+  assert.equal(candidate.values[2],880);
+  assert.equal(candidate.values[3],1180);
+  assert.equal(candidate.values[4],1030);
 });
 
 test('PvP matchmaking queues a healthy available player when no candidate is found',async()=>{
