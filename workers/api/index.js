@@ -716,7 +716,7 @@ async function handle(request, env) {
       let snapshot = {}; try { snapshot = JSON.parse(row.snapshot_json || "{}"); } catch {}
       return { publicId:row.public_id,username:row.username || null,firstName:row.first_name || "Выживший",online:Number(row.updated_at)>=Math.floor(Date.now()/1000)-90,level:Math.max(1,Number(snapshot.level)||1),playerClass:typeof snapshot.playerClass==="string"?snapshot.playerClass:"scout",bossesDefeated:Math.max(0,Number(snapshot.bossesDefeated)||0) };
     };
-    const contact = row => ({ publicId:row.public_id,username:row.username || null,firstName:row.first_name || "Выживший",online:Number(row.updated_at)>=Math.floor(Date.now()/1000)-90 });
+    const contact = row => ({ publicId:row.public_id,username:row.username || null,firstName:row.first_name || "Выживший" });
     return response({ ok:true,profile:{publicId:me.public_id},friends:friends.map(publicSummary),incoming:incoming.map(contact),outgoing:outgoing.map(contact) });
   }
 
