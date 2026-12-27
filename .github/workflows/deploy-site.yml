@@ -92,5 +92,8 @@ jobs:
             fi
           done
 
+      - name: Deploy online API Worker (code only, no database migration)
+        run: npx --yes wrangler@latest deploy --config wrangler.toml
+
       - name: Deploy game site and API gateway
         run: npx --yes wrangler@latest deploy --config site/wrangler.jsonc
