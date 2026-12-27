@@ -2513,9 +2513,8 @@ test('development login requires the exact isolated dev origin and creates a ser
   assert.ok(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT INTO sessions')));
 });
 
-test('server XP grants milestone skill points through level 100', async () => {
+test('server XP grants milestone skill points through level 20', async () => {
   const { addServerXp } = await import('../../workers/api/index.js');
-  const snapshot = { level: 1, xp: 0, skillPoints: 0 };
   const milestones = [
     { level: 5, points: 5 },
     { level: 10, points: 12 },
@@ -2524,8 +2523,9 @@ test('server XP grants milestone skill points through level 100', async () => {
   ];
 
   for (const milestone of milestones) {
-    const gained = addServerXp(snapshot, 500);
-    assert.equal(gained, 5);
+    const snapshot = { level: 1, xp: 0, skillPoints: 0 };
+    const gained = addServerXp(snapshot, (milestone.level - 1) * 100);
+    assert.equal(gained, milestone.level - 1);
     assert.equal(snapshot.level, milestone.level);
     assert.equal(snapshot.xp, 0);
     assert.equal(snapshot.skillPoints, milestone.points);
