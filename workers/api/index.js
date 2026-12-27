@@ -1355,7 +1355,7 @@ async function handle(request, env) {
     const attack=Math.round((encounter[2]+region.difficulty)*scale*(1+.1*(memberRows.length-1)));
     const enemy={name:encounter[0],maxHp:hp,hp,attack,baseAttack:attack,agility:encounter[3],skill:encounter[4],rarity:region.rarity[enemyIndex]};
     const combat={...enemy,energy:6,maxEnergy:6,turns:0,enemyStatuses:{},defeated:false,lost:false};
-    const now=Math.floor(Date.now()/1000),runId=crypto.randomUUID();
+    const runId=crypto.randomUUID();
     let created;
     try{
       created=await env.DB.prepare("INSERT INTO squad_expeditions (id,squad_id,leader_id,region_id,task_index,encounter_json,combat_json,status,created_at,updated_at) SELECT ?,?,?,?,?,?,?,'active',?,? WHERE EXISTS (SELECT 1 FROM player_squad_members WHERE squad_id=? AND player_id=? AND role='leader') AND NOT EXISTS (SELECT 1 FROM squad_expeditions WHERE squad_id=? AND status='active') AND NOT EXISTS (SELECT 1 FROM player_squad_members sm JOIN expedition_runs er ON er.player_id=sm.player_id AND er.status='active' WHERE sm.squad_id=?) AND NOT EXISTS (SELECT 1 FROM player_squad_members sm LEFT JOIN player_saves ps ON ps.player_id=sm.player_id JOIN players p ON p.telegram_id=sm.player_id WHERE sm.squad_id=? AND (ps.player_id IS NULL OR COALESCE(json_extract(ps.snapshot_json,'$.health'),0)<=0 OR COALESCE(p.updated_at,0)<?)) AND (SELECT COUNT(*) FROM player_squad_members WHERE squad_id=?)=? RETURNING id").bind(runId,membership.id,playerId,regionId,taskIndex,JSON.stringify(enemy),JSON.stringify(combat),now,now,membership.id,playerId,membership.id,membership.id,membership.id,now-90,membership.id,memberRows.length).first();
