@@ -791,7 +791,7 @@ async function executeServerArtifactAbility(rarity,{health=100,enemyHp=100,guara
     prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
       async first(){
         if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
-        if(sql.includes('SELECT id, region_id, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
+        if(sql.includes('SELECT id, region_id, task_index, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
         if(sql.includes('SELECT snapshot_json, revision FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision};
         return null;
       }};},
@@ -859,7 +859,7 @@ test('server boss crosses the first phase threshold using authoritative HP state
     prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
       async first(){
         if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
-        if(sql.includes('SELECT id, region_id, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
+        if(sql.includes('SELECT id, region_id, task_index, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
         if(sql.includes('SELECT snapshot_json, revision FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision:1};
         return null;
       }};},
@@ -896,7 +896,7 @@ test('server boss victory awards artifact and advances campaign exactly once', a
     prepare(sql){const statement={sql,values:[],bind(...values){this.values=values;return this;},
       async first(){
         if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
-        if(sql.includes('SELECT id, region_id, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
+        if(sql.includes('SELECT id, region_id, task_index, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
         if(sql.includes('SELECT snapshot_json, revision FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision};
         return null;
       }};return statement;},
