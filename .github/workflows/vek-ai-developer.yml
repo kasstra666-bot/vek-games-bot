@@ -1,6 +1,7 @@
 name: VEK AI Developer · Zero-budget audit
 
 on:
+  pull_request:
   schedule:
     - cron: "0 */4 * * *"
   workflow_dispatch:
