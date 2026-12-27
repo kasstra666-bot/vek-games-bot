@@ -103,8 +103,8 @@ test('Telegram city map displays the persistent shared world and active regional
   await expect(page.locator('#sharedWorldState')).toContainText('Эхо на частоте');
   await expect(page.locator('#sharedWorldState')).toContainText('ВКЛАД В ТЕКУЩЕЕ СОБЫТИЕ');
   await expect(page.locator('#sharedWorldState')).toContainText('1. Ирма');
-  await expect(page.locator('#sharedWorldState')).toContainText('8 влияния');
-  await expect(page.locator('#sharedWorldState')).toContainText('ВАШ ВКЛАД · МЕСТО 4 · 1 влияния');
+  await expect(page.locator('#sharedWorldState')).toContainText('8 ед. влияния');
+  await expect(page.locator('#sharedWorldState')).toContainText('ВАШ ВКЛАД · МЕСТО 4 · 1 ед. влияния');
   await expect(page.locator('#sharedWorldState')).toContainText('<img src=x onerror=alert(1)>');
   await expect(page.locator('#sharedWorldState img')).toHaveCount(0);
   await page.evaluate(()=>show('worldmap'));
