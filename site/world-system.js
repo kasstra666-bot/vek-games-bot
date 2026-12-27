@@ -54,7 +54,7 @@ function contractData(id){
 }
 function renderOperationsBoard(){
  const root=document.getElementById('storyContent');if(!root||!state.story?.completed)return;
- if(document.getElementById('postCampaignBoard'))return;
+ let section=document.getElementById('postCampaignBoard');
  const entries=['station','market','park','factory'].map(id=>{
   const d=contractData(id),ready=d.c.runs>=d.need&&!d.c.bossDone,done=d.c.bossDone;
   const progress=Math.min(d.need,d.c.runs),pct=Math.round(progress/d.need*100);
@@ -62,8 +62,7 @@ function renderOperationsBoard(){
   const action=done?'<button class="operation-claim" onclick="claimWorldContract(\''+id+'\')">Сдать отчёт · '+d.coins+' ₡</button>':ready?'<button class="operation-hunt" onclick="launchWorldHunt(\''+id+'\')">⚔ Начать охоту на босса</button>':'<button class="operation-open" onclick="openRegionFromMap(\''+id+'\')">Открыть район · '+progress+'/'+d.need+'</button>';
   return '<article class="operation-card '+(done?'complete':ready?'ready':'')+'"><div class="operation-card-top"><small>ПРОТОКОЛ '+String(['station','market','park','factory'].indexOf(id)+1).padStart(2,'0')+' · ЦИКЛ '+(d.c.cycle+1)+'</small><span>'+label+'</span></div><h3>'+d.name+'</h3><p>'+(done?'Босс повержен. Данные и трофей готовы к передаче.':ready?'Разведка завершена. Координаты цели подтверждены.':'Проведи две успешные экспедиции в районе, чтобы обнаружить след босса.')+'</p><div class="operation-progress"><i style="width:'+(done?100:ready?100:pct)+'%"></i></div><div class="operation-reward">НАГРАДА: '+d.coins+' ₡ · '+d.xp+' XP · '+(itemInfo[d.item]?.name||d.item)+'</div>'+action+'</article>';
  }).join('');
- const section=document.createElement('section');section.id='postCampaignBoard';section.className='post-campaign-board';section.innerHTML='<div class="operations-heading"><small>VEK // ПОСЛЕ КАМПАНИИ</small><h2>Директивы восстановления</h2><p>Город не восстановится сам. Разведывай районы, выявляй новые угрозы и устраняй их источники. Каждая директива повторяется с растущей наградой.</p></div><div class="operation-grid">'+entries+'</div><div class="operations-foot">ОПЕРАЦИОННЫЙ ЖУРНАЛ · ПРОГРЕСС СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ</div>';
- root.appendChild(section);
+ if(!section){section=document.createElement('section');section.id='postCampaignBoard';root.appendChild(section)}section.className='post-campaign-board';section.innerHTML='<div class="operations-heading"><small>VEK // ПОСЛЕ КАМПАНИИ</small><h2>Директивы восстановления</h2><p>Город не восстановится сам. Разведывай районы, выявляй новые угрозы и устраняй их источники. Каждая директива повторяется с растущей наградой.</p></div><div class="operation-grid">'+entries+'</div><div class="operations-foot">ОПЕРАЦИОННЫЙ ЖУРНАЛ · ПРОГРЕСС СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ</div>';
 }
 function launchWorldHunt(id){
  if(!state.story?.completed||!regions[id])return;
