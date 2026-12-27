@@ -2230,7 +2230,7 @@ function renderSharedWorldState(){
    for(const contributor of contributors.slice(0,3)){
     const line=document.createElement('div');line.className='shared-world-contributor';
     const name=document.createElement('b');name.textContent=(Math.max(1,Math.floor(Number(contributor.rank)||1))+'. ')+(contributor.firstName||'Выживший');
-    const value=document.createElement('span');value.textContent=Math.max(0,Math.floor(Number(contributor.influence)||0))+' влияния';
+    const value=document.createElement('span');value.textContent=Math.max(0,Math.floor(Number(contributor.influence)||0))+' ед. влияния';
     line.append(name,value);contributionPanel.append(line);
    }
    card.append(contributionPanel);
@@ -2238,7 +2238,7 @@ function renderSharedWorldState(){
   const ownContribution=region.my_contribution;
   if(ownContribution&&Number(ownContribution.rank)>3){
    const ownLine=document.createElement('small');ownLine.className='shared-world-self-contribution';
-   ownLine.textContent='ВАШ ВКЛАД · МЕСТО '+Math.max(1,Math.floor(Number(ownContribution.rank)||1))+' · '+Math.max(0,Math.floor(Number(ownContribution.influence)||0))+' влияния';
+   ownLine.textContent='ВАШ ВКЛАД · МЕСТО '+Math.max(1,Math.floor(Number(ownContribution.rank)||1))+' · '+Math.max(0,Math.floor(Number(ownContribution.influence)||0))+' ед. влияния';
    card.append(ownLine);
   }
   grid.append(card);
