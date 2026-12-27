@@ -136,9 +136,11 @@
       this.snapshot=result.snapshot;this.cloudSave=result.cloudSave;
       return result;
     },
-    async startExpedition(regionId,taskIndex) {
+    async startExpedition(regionId,taskIndex,options={}) {
       if(!this.combatReady) throw new Error('server_combat_not_ready');
-      const result=await request('/api/expeditions/start',session.token,{regionId,taskIndex});
+      const payload={regionId,taskIndex};
+      if(options?.worldBoss===true)payload.worldBoss=true;
+      const result=await request('/api/expeditions/start',session.token,payload);
       activeExpedition={runId:result.runId,regionId:result.regionId,taskIndex:result.taskIndex,enemy:result.enemy,event:result.event||null,combat:null,actionSeq:0};
       this.activeExpedition=activeExpedition;
       return result;
