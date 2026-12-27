@@ -120,6 +120,7 @@
       if(!session?.token)throw new Error('session_missing');
       const result=await request('/api/world/state',session.token);
       this.worldState=result;
+      window.dispatchEvent(new CustomEvent('vek-world-state-updated',{detail:result}));
       return result;
     },
     async refreshMarket() {
@@ -194,7 +195,33 @@
     try { await api.refreshWorldState(); } catch { api.worldState=null; }
     hideOnlineGate();
     setStatus('СЕТЬ: СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН','online');
+    startPresenceHeartbeat();
     window.dispatchEvent(new CustomEvent('vek-online-ready',{detail:{...api,snapshot:me.snapshot,activeExpedition}}));
+  }
+  let presenceTimer=null,presenceBusy=false,presenceListenerInstalled=false;
+  function startPresenceHeartbeat(){
+    if(!session?.token||typeof document==='undefined')return;
+    const heartbeat=async()=>{
+      if(!session?.token||document.visibilityState==='hidden'||presenceBusy)return;
+      presenceBusy=true;
+      try{
+        const result=await request('/api/world/presence',session.token,{});
+        if(api.worldState&&Number.isFinite(Number(result.onlineCount))){
+          api.worldState={...api.worldState,onlineCount:Number(result.onlineCount)};
+          setStatus('СЕТЬ: ОНЛАЙН · ИГРОКОВ: '+Number(result.onlineCount),'online');
+          window.dispatchEvent(new CustomEvent('vek-world-state-updated',{detail:api.worldState}));
+        }
+      }catch{}finally{presenceBusy=false;}
+    };
+    if(presenceTimer!==null)clearInterval(presenceTimer);
+    void heartbeat();
+    presenceTimer=setInterval(heartbeat,45000);
+    if(!presenceListenerInstalled){
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void heartbeat();});
+      window.addEventListener('pagehide',()=>{if(presenceTimer!==null){clearInterval(presenceTimer);presenceTimer=null;}});
+      window.addEventListener('pageshow',()=>{if(session?.token)startPresenceHeartbeat();});
+      presenceListenerInstalled=true;
+    }
   }
   function mountTelegramLoginWidget() {
     if(testMode||widgetLoaded||!gateWidget)return;
