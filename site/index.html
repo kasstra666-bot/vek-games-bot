@@ -3650,6 +3650,17 @@ async function startMission(index){
   missionStarting=false;
   renderRegionMissions();
  }catch(error){
+  const online=window.VEK_ONLINE;
+  if(online?.ready&&!activeRun){
+   try{
+    const recovered=await online.getActiveExpedition();
+    if(recovered?.runId&&recovered.regionId===regionId&&Number(recovered.taskIndex)===index&&resumeServerExpedition(recovered)){
+     missionStarting=false;
+     renderRegionMissions();
+     return;
+    }
+   }catch{}
+  }
   missionStarting=false;
   if(area){
    const status=area.querySelector('.mission-start-status');if(status)status.remove();
