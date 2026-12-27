@@ -2751,7 +2751,7 @@ function renderActiveMission(){
  else if(f&&f.defeated){const rw=f.reward||{};if(f.boss){const a=rw.artifact;body='<div class="combat-box combat-win fx-win"><h3>👑 БОСС ПОВЕРЖЕН!</h3><p>Артефакт получен со 100% шансом. Награда: +'+rw.xp+' XP и +'+rw.coins+' ₡.'+(rw.regen?' Восстановлено '+rw.regen+' HP.':'')+'</p><div class="artifact-item"><span>'+a.icon+'</span><div><b>'+a.name+'</b><small><span class="rarity r-'+a.rarity+'">'+artifactTierNames[a.rarity]+'</span></small><small>'+bonusText(a.bonus)+' · '+a.ability+'</small></div></div><button class="action" onclick="continueAfterCombat()">Забрать артефакт и продолжить</button></div>'}else body='<div class="combat-box combat-win fx-win"><h3>🏆 Противник повержен!</h3><p>'+f.name+' больше не представляет угрозы.</p><div class="loot-row"><div class="loot"><span>✨</span><b>+'+rw.xp+' XP</b></div><div class="loot"><span>🪙</span><b>+'+rw.coins+' ₡</b></div><div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.drop],rw.drop)+'</span><b>'+itemInfo[rw.drop].name+' ×'+rw.qty+'</b></div>'+(rw.extra?'<div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.extra],rw.extra)+'</span><b>'+itemInfo[rw.extra].name+'</b></div>':'')+'</div><button class="action" onclick="continueAfterCombat()">Продолжить исследование →</button></div>'}
  else if(f&&f.lost){body='<div class="combat-box"><h3>💀 Ты потерпел поражение</h3><p>Пришлось отступить. Награда за эту точку потеряна.</p><button class="action" onclick="clearMissionSelection()">Вернуться к карте</button></div>'}
  else if(f&&f.avoided){body='<div class="combat-box" style="border:1px solid #d69a55;background:linear-gradient(145deg,#382719,#171d2c)"><div class="eyebrow">⚠️ ВСТРЕЧА ИЗБЕЖАНА</div><h3>Ты сумел скрыться!</h3><p>Противник: <b>'+f.name+'</b></p><div class="combat-vitals"><span>❤️ Потеряно здоровья: <b style="color:#ff9b85">−'+(f.avoidDamage||0)+'</b></span><span>Текущее здоровье: <b>'+state.health+'/'+maxHealth()+'</b></span></div><p class="combat-hint">Ты избежал поединка, но получил небольшой урон во время отступления.</p><div class="combat-actions"><button class="action" onclick="continueAfterAvoid()">▶ Продолжить исследование</button><button class="event-choice retreat" onclick="clearMissionSelection()">📍 Выбрать другое место</button></div></div>'}
- else{body='<div class="event-box event-rarity-'+e.rarity+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" '+(activeRun.serverEventBusy?'disabled':'')+' onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
+ else{body='<div class="event-box event-rarity-'+e.rarity+' event-region-'+chosen+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" '+(activeRun.serverEventBusy?'disabled':'')+' onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
  return '<div class="mission-card active-mission"><div class="mission-head"><span class="eyebrow">АКТИВНОЕ ИССЛЕДОВАНИЕ</span><span class="difficulty">'+r.label+'</span></div><h3>'+t[2]+' '+t[0]+'</h3><p>'+t[1]+'</p><div class="reward">Награда: '+r.coins[0]+'–'+r.coins[1]+' ₡ · '+r.xp[0]+'–'+r.xp[1]+' XP · риск до '+r.risk+' HP</div>'+body+'<div id="expeditionStats" class="stats-strip compact-expedition-stats">'+compactStatsMarkup()+'</div></div><button class="event-choice" onclick="leaveMission()">'+(activeRun?'↩ Покинуть текущую вылазку':'↩ Вернуться к выбору исследования')+'</button>';
 }
 function combatArtMarkup(f){const index=Number.isInteger(f.artIndex)?f.artIndex:0,row=Math.floor(index/4),col=index%4,x=col*100/3,y=row*100/3,bossClass=f.boss?' boss-art boss-'+(f.bossRegion||'station')+' boss-phase-'+(f.phase||1):'';return '<div class="combat-enemy-art'+bossClass+'" role="img" aria-label="Иллюстрация: '+f.name+(f.boss?' — фаза '+(f.phase||1):'')+'" style="background-position:'+x+'% '+y+'%"></div>'}
@@ -3543,6 +3543,136 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 .shelter-staff-person>div{min-width:0;padding-top:5px}
 @media(max-width:390px){
  .shelter-staff-person>span.shelter-staff-portrait{width:70px;height:100px;flex-basis:70px}
+}
+
+
+/* VEK GAMES — VISUAL WORLD PASS 07
+   Reuses the existing licensed/local art atlas and gives every gameplay layer
+   its own environmental treatment. No gameplay values or save fields changed. */
+
+/* Four districts: cinematic depth, stronger image framing and readable labels. */
+#adventure .region:before,.region:before{
+  filter:saturate(.82) contrast(1.08) brightness(.82);
+  transform:scale(1.015);
+}
+#adventure .region:hover:before,.region:focus-visible:before{transform:scale(1.055)}
+#adventure .region:nth-child(1):after{background:linear-gradient(180deg,transparent 5%,#08100ef5 100%)}
+#adventure .region:nth-child(2):after{background:linear-gradient(180deg,#170d1a08 0%,#0b1017f5 100%)}
+#adventure .region:nth-child(3):after{background:linear-gradient(180deg,#0c1b0b08 0%,#0b120ff5 100%)}
+#adventure .region:nth-child(4):after{background:linear-gradient(180deg,#21130808 0%,#0d100df5 100%)}
+#adventure .region-index{backdrop-filter:blur(5px);box-shadow:0 3px 12px #0008}
+#adventure .region.selected:before{filter:saturate(1.05) contrast(1.12) brightness(.95)}
+#adventure .atlas-mission{position:relative;isolation:isolate;overflow:hidden}
+#adventure .atlas-mission:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,#090f0bd9 0%,#090f0b55 48%,transparent 100%),
+             linear-gradient(0deg,#090f0bdc 0%,transparent 72%);
+}
+#adventure .location-overlay{position:relative;z-index:1}
+#adventure .location-overlay h3{text-shadow:0 3px 15px #000}
+#adventure .location-overlay .back{box-shadow:0 5px 18px #0008}
+
+/* Five event rarity plates × four district atmospheres = 20 contextual scene variants. */
+.event-box:before{border-radius:12px 12px 4px 4px;filter:saturate(.88) contrast(1.08)}
+.event-box.event-region-station:has(.r-common):before{background-image:linear-gradient(180deg,#07110a30,#07110ad9),url('./assets/event-1.webp'),url('./assets/location-station.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-station:has(.r-uncommon):before{background-image:linear-gradient(180deg,#07110a20,#07110ad9),url('./assets/event-2.webp'),url('./assets/location-station.webp');background-size:100% 100%,cover,cover;background-position:center,35% center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-station:has(.r-rare):before{background-image:linear-gradient(180deg,#07110a20,#07110ad9),url('./assets/event-3.webp'),url('./assets/location-station.webp');background-size:100% 100%,cover,cover;background-position:center,65% center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-station:has(.r-epic):before{background-image:linear-gradient(180deg,#07110a20,#07110ad9),url('./assets/event-4.webp'),url('./assets/location-station.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-station:has(.r-legendary):before{background-image:linear-gradient(180deg,#07110a20,#07110ad9),url('./assets/event-5.webp'),url('./assets/location-station.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-market:has(.r-common):before{background-image:linear-gradient(180deg,#160b2230,#100b19e8),url('./assets/event-1.webp'),url('./assets/location-market.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-market:has(.r-uncommon):before{background-image:linear-gradient(180deg,#160b2220,#100b19e8),url('./assets/event-2.webp'),url('./assets/location-market.webp');background-size:100% 100%,cover,cover;background-position:center,35% center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-market:has(.r-rare):before{background-image:linear-gradient(180deg,#160b2220,#100b19e8),url('./assets/event-3.webp'),url('./assets/location-market.webp');background-size:100% 100%,cover,cover;background-position:center,65% center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-market:has(.r-epic):before{background-image:linear-gradient(180deg,#160b2220,#100b19e8),url('./assets/event-4.webp'),url('./assets/location-market.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-market:has(.r-legendary):before{background-image:linear-gradient(180deg,#160b2220,#100b19e8),url('./assets/event-5.webp'),url('./assets/location-market.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-park:has(.r-common):before{background-image:linear-gradient(180deg,#07170b20,#07130de8),url('./assets/event-1.webp'),url('./assets/location-park.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-park:has(.r-uncommon):before{background-image:linear-gradient(180deg,#07170b20,#07130de8),url('./assets/event-2.webp'),url('./assets/location-park.webp');background-size:100% 100%,cover,cover;background-position:center,35% center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-park:has(.r-rare):before{background-image:linear-gradient(180deg,#07170b20,#07130de8),url('./assets/event-3.webp'),url('./assets/location-park.webp');background-size:100% 100%,cover,cover;background-position:center,65% center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-park:has(.r-epic):before{background-image:linear-gradient(180deg,#07170b20,#07130de8),url('./assets/event-4.webp'),url('./assets/location-park.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-park:has(.r-legendary):before{background-image:linear-gradient(180deg,#07170b20,#07130de8),url('./assets/event-5.webp'),url('./assets/location-park.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-factory:has(.r-common):before{background-image:linear-gradient(180deg,#1b100620,#120d09e8),url('./assets/event-1.webp'),url('./assets/location-factory.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-factory:has(.r-uncommon):before{background-image:linear-gradient(180deg,#1b100620,#120d09e8),url('./assets/event-2.webp'),url('./assets/location-factory.webp');background-size:100% 100%,cover,cover;background-position:center,35% center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-factory:has(.r-rare):before{background-image:linear-gradient(180deg,#1b100620,#120d09e8),url('./assets/event-3.webp'),url('./assets/location-factory.webp');background-size:100% 100%,cover,cover;background-position:center,65% center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-factory:has(.r-epic):before{background-image:linear-gradient(180deg,#1b100620,#120d09e8),url('./assets/event-4.webp'),url('./assets/location-factory.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box.event-region-factory:has(.r-legendary):before{background-image:linear-gradient(180deg,#1b100620,#120d09e8),url('./assets/event-5.webp'),url('./assets/location-factory.webp');background-size:100% 100%,cover,cover;background-position:center,center,center;background-blend-mode:normal,screen,normal}
+.event-box .mission-head{position:relative;z-index:1}
+.event-box h3,.event-box p,.event-box .eyebrow,.event-box .event-choice{position:relative;z-index:1}
+.event-box .event-choice{backdrop-filter:blur(5px);background:linear-gradient(110deg,#202a20ed,#121a16ed);border-color:#59694c}
+.event-box .event-choice:active{transform:translateY(1px)}
+
+/* Investigation points: individual crops from the district art, not repeated flat tiles. */
+#adventure .mission-option-art{overflow:hidden;position:relative;box-shadow:inset 0 0 22px #0009,0 4px 12px #0006}
+#adventure .mission-option-art:after{content:"";position:absolute;inset:0;background:linear-gradient(145deg,#0b110944,#0b1109a8);pointer-events:none}
+#adventure .mission-option:nth-child(1) .mission-option-art{background-position:18% 30%}
+#adventure .mission-option:nth-child(2) .mission-option-art{background-position:72% 25%}
+#adventure .mission-option:nth-child(3) .mission-option-art{background-position:38% 65%}
+#adventure .mission-option:nth-child(4) .mission-option-art{background-position:85% 72%}
+#adventure .mission-option:nth-child(5) .mission-option-art{background-position:52% 42%}
+#adventure .mission-option-art{color:#f2ecd7;text-shadow:0 2px 7px #000}
+
+/* Shelter modules receive illustrated scene headers using the existing district/item art. */
+#shelter .shelter-facility{position:relative;overflow:hidden;padding-top:0;box-shadow:0 8px 22px #0005}
+#shelter .shelter-facility:before{content:"";display:block;height:92px;margin:0 -11px 10px;background-size:cover;background-position:center;background-repeat:no-repeat;filter:saturate(.78) contrast(1.08)}
+#shelter .shelter-facility:nth-child(1):before{background-image:linear-gradient(0deg,#121a15e8,transparent 75%),url('./assets/event-3.webp'),url('./assets/location-station.webp')}
+#shelter .shelter-facility:nth-child(2):before{background-image:linear-gradient(0deg,#121a15e8,transparent 75%),url('./assets/location-factory.webp')}
+#shelter .shelter-facility:nth-child(3):before{background-image:linear-gradient(0deg,#121a15e8,transparent 75%),url('./assets/location-station.webp')}
+#shelter .shelter-facility:nth-child(4):before{background-image:linear-gradient(0deg,#121a15e8,transparent 75%),url('./assets/event-4.webp'),url('./assets/location-factory.webp')}
+#shelter .shelter-facility-top{padding:0 1px}
+#shelter .shelter-facility p{min-height:43px}
+#shelter .shelter-facility .shelter-icon{box-shadow:0 3px 10px #0008}
+
+/* Staff dossier portraits: preserve the CC0 portrait sheet and give it a proper dossier frame. */
+#shelter .shelter-staff-card{overflow:hidden;box-shadow:0 8px 24px #0005}
+#shelter .shelter-staff-person>span.shelter-staff-portrait{height:116px;width:86px;flex-basis:86px;border-radius:7px 7px 3px 3px;border-color:#827e61;box-shadow:0 6px 16px #0009;filter:sepia(.12) saturate(.72) contrast(1.08)}
+#shelter .shelter-staff-card.hired .shelter-staff-person>span.shelter-staff-portrait{border-color:#a0ad78;box-shadow:0 0 0 1px #a0ad7833,0 8px 20px #000a}
+#shelter .shelter-staff-person b{font-size:12px;color:#eee8d5}
+#shelter .shelter-staff-person small{font-size:9px;letter-spacing:.35px}
+#shelter .shelter-staff-card>p{line-height:1.55;color:#c0c5b5}
+
+/* Inventory: make existing item illustrations read as physical equipment cards. */
+#inventory #equipmentSlots .gear-slot{background:linear-gradient(145deg,#202b22,#101813);box-shadow:inset 0 1px #ffffff0a,0 5px 14px #0004}
+#inventory #equipmentSlots .gear-slot .item-illustration{width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 5px 7px #0009)}
+#inventory #inventoryList .item-illustration{filter:drop-shadow(0 3px 6px #0009);transition:transform .18s}
+#inventory #inventoryList .item:hover .item-illustration{transform:translateY(-2px) scale(1.06)}
+#inventory .inventory-hero{background:linear-gradient(90deg,#0c140ee8,#0c140e8a),url('./assets/location-market.webp') center 48%/cover}
+#inventory .character{background:radial-gradient(ellipse at 50% 54%,#536347 0,#26372a 43%,#101912 80%);border-color:#687655;box-shadow:inset 0 0 48px #0008,0 12px 28px #0006}
+#inventory .gear-slot:after{content:"";position:absolute;inset:auto 0 0;height:2px;background:linear-gradient(90deg,transparent,#b9c98c66,transparent);pointer-events:none}
+
+/* Crafting cards: blueprint / workbench treatment, existing recipe art stays intact. */
+#craft .craft-banner{background:linear-gradient(90deg,#111a13ed,#111a1380),url('./assets/location-factory.webp') center/cover;border-color:#667452;box-shadow:0 12px 28px #0007}
+#craft .craft-banner-icon{filter:drop-shadow(0 4px 8px #000)}
+#craft .craft-workbench-head{border-bottom-color:#59684a}
+#craft .craft-recipes .recipe,.craft-recipe{box-shadow:0 7px 18px #0005}
+#craft .craft-recipes img{filter:drop-shadow(0 4px 6px #0008)}
+
+/* Talent tree: clear branching silhouettes and earned-node highlights. */
+#profile .talent-branch{position:relative;background:linear-gradient(180deg,#202d22f2,#111a14f5),url('./assets/city-map.webp') center/cover;border-color:#536348;box-shadow:0 8px 22px #0005}
+#profile .talent-branch:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,transparent,#c1ca8b,transparent);opacity:.65}
+#profile .talent-branch-head{border-bottom-color:#4c5d43}
+#profile .talent-start{background:linear-gradient(90deg,#293c2c,#1a281d);border-color:#697b55;color:#d5dfb0}
+#profile .talent-connector:before{background:linear-gradient(#6a8054,#b4c58b)}
+#profile .talent-connector i{border-color:#b4c58b}
+#profile .skill-card{background:linear-gradient(145deg,#202e23,#111a14);border-color:#4d5d45;box-shadow:inset 0 1px #ffffff08}
+#profile .talent-node.unlocked .skill-card{border-color:#a1b778;box-shadow:0 0 14px #a1b77824,inset 0 0 18px #a1b77810}
+#profile .talent-node.unlocked .skill-card .skill-icon{filter:drop-shadow(0 0 7px #c8d99b66)}
+#profile .talent-node.locked .skill-card{background:linear-gradient(145deg,#182019,#101611)}
+#profile .skill-points{background:linear-gradient(100deg,#34432e,#1a281d);border-color:#78895c;box-shadow:0 6px 18px #0005}
+
+/* Shared-world map and story archive gain a cinematic vignette without changing navigation. */
+#worldmap .city-map-frame{box-shadow:0 18px 40px #0009,inset 0 0 45px #0008}
+#worldmap .city-map-art{filter:saturate(.88) contrast(1.08) brightness(.88)}
+#worldmap .map-sector{backdrop-filter:blur(2px);box-shadow:0 5px 18px #0009}
+#story .story-classified{background:linear-gradient(90deg,#0b120eea,#0b120e99),url('./assets/location-station.webp') center/cover;border-color:#59664c;box-shadow:0 14px 32px #0008}
+#story .story-signal-mark{filter:drop-shadow(0 0 15px #b6cb8a88)}
+
+/* Compact mobile framing and motion accessibility. */
+@media(max-width:560px){
+ #shelter .shelter-facility:before{height:78px}
+ #shelter .shelter-staff-person>span.shelter-staff-portrait{width:76px;height:106px;flex-basis:76px}
+ #adventure .event-box:before{height:132px}
+ #inventory .inventory-hero{min-height:82px}
+}
+@media(prefers-reduced-motion:reduce){
+ #adventure .region:before,#inventory #inventoryList .item-illustration{transition:none}
 }
 
 </style>
