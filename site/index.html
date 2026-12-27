@@ -1006,6 +1006,328 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .combat-enemy-art.boss-art.boss-market.boss-phase-3{filter:saturate(1.3) contrast(1.2) brightness(.92) drop-shadow(0 0 18px #ff542eaa);animation:bossMarketPulse 1.8s ease-in-out infinite alternate}
 @keyframes bossMarketPulse{from{box-shadow:inset 0 0 12px #f65a2a22}to{box-shadow:inset 0 0 34px #f65a2a88}}
 @media(prefers-reduced-motion:reduce){.combat-enemy-art.boss-art.boss-market.boss-phase-3{animation:none}}
+/* VEK GAMES — cinematic visual pass, additive styles only */
+:root{
+  --vek-ink:#090e0b;
+  --vek-panel:#141d16;
+  --vek-panel-raised:#1d2a20;
+  --vek-metal:#59694e;
+  --vek-brass:#d1b875;
+  --vek-fog:#aeb9a5;
+  --vek-danger:#c96c61;
+}
+body{
+  background:
+    radial-gradient(ellipse at 50% -12%,#65764a20 0,transparent 42%),
+    radial-gradient(ellipse at 100% 46%,#293d3022 0,transparent 38%),
+    repeating-linear-gradient(0deg,#ffffff03 0 1px,transparent 1px 4px),
+    var(--bg);
+  background-attachment:fixed;
+}
+.app{isolation:isolate}
+.top{
+  position:relative;
+  padding:3px 1px 12px;
+  border-bottom:1px solid #89956a24;
+}
+.brand{letter-spacing:2.5px;text-shadow:0 2px 18px #c4d18a22}
+.brand span{color:#d4c184}
+.tag{color:#a9b68b;letter-spacing:1.7px}
+.wallet{
+  border-color:#8c89522e;
+  background:linear-gradient(145deg,#222c20,#111811);
+  box-shadow:inset 0 1px #ffffff0b,0 5px 16px #0004;
+}
+.panel>h2{
+  text-shadow:0 3px 18px #0009;
+}
+.panel:not(#home):before{
+  border-color:#77845b;
+  box-shadow:inset 0 -82px 72px -40px #090f0a,0 14px 32px #0007;
+  filter:saturate(.82) contrast(1.06);
+}
+.panel:not(#home)>h2,
+.panel:not(#home)>.eyebrow,
+.panel:not(#home)>.page-intro{z-index:1}
+.panel>.eyebrow{font-size:9px}
+.page-intro{max-width:680px;text-wrap:pretty}
+.section,.inventory-section-title,.expedition-log-head{
+  padding-bottom:9px;
+  border-bottom:1px solid #89956a25;
+}
+.card,.stat,.tile,.region,.gear-slot,.recipe-card,.operation-card,
+.shelter-facility,.shelter-staff-card,.mission-card,.event-box{
+  box-shadow:inset 0 1px #ffffff08,0 9px 24px #0003;
+}
+.stat,.card{
+  background:linear-gradient(145deg,#202c20 0%,#141d16 72%);
+  border-color:#52624a;
+}
+.stat{position:relative;overflow:hidden}
+.stat:after{
+  content:"";position:absolute;inset:0 0 auto;height:2px;
+  background:linear-gradient(90deg,transparent,#c6b87988,transparent);
+}
+.tile,.region,.mission-option,.command-primary,.command-secondary,
+.command-home-quick button,.event-choice,.equip-btn,.item button{
+  transition:transform .18s ease,border-color .18s ease,filter .18s ease,box-shadow .18s ease;
+}
+button{ -webkit-tap-highlight-color:transparent; }
+button:focus-visible,[role="button"]:focus-visible{
+  outline:2px solid #e1ce8b;outline-offset:3px;
+}
+.nav{
+  border-top-color:#687650;
+  background:linear-gradient(180deg,#121b14f5,#080e0bf7);
+  box-shadow:0 -12px 36px #0009,inset 0 1px #ffffff09;
+}
+.nav button{min-height:46px;letter-spacing:.1px}
+.nav button strong{filter:drop-shadow(0 2px 5px #0008)}
+.nav button.active{
+  color:#f0dda0;
+  background:linear-gradient(180deg,#435238aa,#1b281d);
+  box-shadow:inset 0 0 0 1px #a8a66a66,0 0 20px #b8b77a13;
+}
+.more-nav{
+  box-shadow:0 18px 55px #000b,inset 0 1px #ffffff0a;
+  backdrop-filter:blur(18px);
+}
+.command-home-hero{
+  isolation:isolate;
+  border-color:#8b8b5b;
+  background-position:center 48%;
+}
+.command-home-hero:before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:
+    linear-gradient(115deg,transparent 0 56%,#d9d0a00c 56.2%,transparent 56.8%),
+    repeating-linear-gradient(0deg,transparent 0 31px,#e3e5c408 32px 33px),
+    linear-gradient(180deg,#070d08aa,transparent 32%,#070d08a6);
+}
+.command-home-seal{backdrop-filter:blur(5px)}
+.command-primary,.command-secondary{
+  position:relative;overflow:hidden;box-shadow:inset 0 1px #ffffff12,0 10px 22px #0004;
+}
+.command-primary:after,.command-secondary:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,#ffffff0b,transparent 42%);
+}
+.worldmap-toolbar,.city-map-frame,.worldmap-toolbar+*{
+  box-shadow:inset 0 1px #ffffff08,0 12px 28px #0004;
+}
+.city-map-frame{overflow:hidden}
+.city-map-art{filter:saturate(.84) contrast(1.06)}
+.map-sector{backdrop-filter:blur(4px)}
+.map-sector:hover,.map-sector:focus-visible{
+  border-color:#f0d98f;box-shadow:0 0 0 4px #d4c1841c,0 0 30px #d4c18444;
+}
+.region{
+  isolation:isolate;
+  border-color:#647353;
+  box-shadow:inset 0 1px #ffffff12,0 12px 28px #0006;
+}
+.region:before{filter:saturate(.82) contrast(1.08)}
+.region:after{
+  background:linear-gradient(180deg,transparent 24%,#070d08d9 100%);
+}
+.region.selected{
+  outline:2px solid #e1cf91;outline-offset:2px;
+  box-shadow:0 0 0 5px #d5c68a18,0 14px 34px #0008;
+}
+.location-card,.combat-box,.combat-enemy{
+  box-shadow:inset 0 1px #ffffff0b,0 14px 34px #0006;
+}
+.location-card:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  border-radius:inherit;box-shadow:inset 0 0 55px #0005;
+}
+.mission-option{
+  border-color:#53654a;
+  box-shadow:inset 0 1px #ffffff0a,0 7px 18px #0003;
+}
+.mission-option.selected{
+  border-color:#d1bd7d;
+  box-shadow:inset 0 0 0 1px #d1bd7d55,0 0 22px #c6b77a1c;
+}
+.combat-box{
+  position:relative;overflow:hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%,#873c3c22,transparent 52%),
+    linear-gradient(145deg,#202a20,#101710)!important;
+}
+.combat-enemy{
+  background:
+    radial-gradient(ellipse at 50% 0%,#9b4c4c22,transparent 62%),
+    linear-gradient(145deg,#1b251c,#101710);
+}
+.combat-enemy-art{
+  position:relative;isolation:isolate;
+  background-color:#111811;
+  border:1px solid #65704c;
+}
+.combat-enemy-art:after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(180deg,#0002,transparent 35%,#05090655);
+}
+.combat-player-panel{
+  box-shadow:inset 0 1px #ffffff0b,0 7px 18px #0003;
+}
+.combat-actions .event-choice{
+  min-height:58px;
+  box-shadow:inset 0 1px #ffffff0a,0 6px 15px #0004;
+}
+.gear-slot{
+  position:relative;overflow:hidden;
+  background:linear-gradient(145deg,#253326,#121a13);
+}
+.gear-slot:before{
+  content:"";position:absolute;top:0;left:12px;right:12px;height:1px;
+  background:linear-gradient(90deg,transparent,#d1bd7d66,transparent);
+}
+.character{
+  position:relative;overflow:hidden;
+  background:
+    radial-gradient(ellipse at 50% 75%,#71865a 0,#304631 32%,#17251a 68%,#101710 100%);
+}
+.character:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(90deg,transparent 49.8%,#e4d9a00b 50%,transparent 50.2%),
+    radial-gradient(ellipse at 50% 100%,transparent 25%,#05090666 100%);
+}
+.item-art,.loot-art,.resource-icon,.recipe-icon{
+  box-shadow:inset 0 1px #ffffff18,0 5px 12px #0005;
+}
+.item{border-bottom-color:#52624a66}
+.item-info b,.gear-slot b{color:#ecebdc}
+.r-common{color:#bdc6b7}
+.r-uncommon{color:#7de0a0}
+.r-rare{color:#75cfff}
+.r-epic{color:#c5a0ff}
+.r-legendary{color:#f3d27b;text-shadow:0 0 12px #f3d27b22}
+.r-divine{color:#ff9cf1;text-shadow:0 0 14px #ff83f566}
+.artifact-panel{
+  box-shadow:inset 0 1px #ffffff12,0 12px 28px #0005;
+}
+.story-classified{
+  position:relative;overflow:hidden;
+  box-shadow:inset 0 1px #ffffff0b,0 14px 34px #0006;
+}
+.story-classified:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent 0 5px,#ffffff04 6px 7px);
+}
+.skill-card,.talent-branch{
+  box-shadow:inset 0 1px #ffffff0a,0 7px 18px #0003;
+}
+.skill-card:focus-within,.talent-branch:focus-within{border-color:#b5ad72}
+.online-status{
+  border-radius:7px;
+  box-shadow:inset 0 1px #ffffff0b,0 4px 12px #0003;
+}
+@media(hover:hover) and (pointer:fine){
+  .tile:hover,.region:hover,.mission-option:hover,
+  .command-primary:hover,.command-secondary:hover,
+  .command-home-quick button:hover,.event-choice:hover,
+  .equip-btn:hover,.item button:hover{
+    transform:translateY(-2px);filter:brightness(1.08);
+    box-shadow:0 12px 24px #0006;
+  }
+}
+@media(max-width:760px){
+  .top{gap:8px}
+  .brand{font-size:18px}
+  .tag{font-size:8px;letter-spacing:1.35px}
+  .wallet{padding:8px 10px;font-size:12px}
+  .panel:not(#home):before{height:clamp(112px,34vw,154px);margin-bottom:14px}
+  .panel>h2{font-size:clamp(24px,7vw,31px)}
+  .page-intro{font-size:12px;line-height:1.55}
+  .command-home-hero{background-position:58% center}
+  .combat-enemy-art{height:clamp(175px,55vw,245px)}
+  .combat-actions .event-choice{min-height:54px;padding:10px 8px}
+  .nav{padding-top:7px}
+  .nav button{font-size:9px;min-height:43px}
+  .nav button strong{font-size:19px}
+}
+@media(max-width:390px){
+  .tag{font-size:7px;letter-spacing:1px}
+  .online-status{max-width:112px}
+  .wallet{padding:7px 8px}
+  .combat-enemy{padding:12px}
+  .combat-enemy-art{height:170px}
+  .gear-slot{padding:10px;min-height:104px}
+}
+@media(prefers-reduced-motion:reduce){
+  .tile,.region,.mission-option,.command-primary,.command-secondary,
+  .command-home-quick button,.event-choice,.equip-btn,.item button{transition:none}
+}
+
+
+/* Keep the six-slot dossier in two columns on desktop as well as mobile. */
+#inventory #equipmentSlots{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* OPERATIVE DOSSIER — social, arena and squad surfaces */
+#profile .social-panel,#profile .pvp-panel,#profile .squad-panel{
+  position:relative;overflow:hidden;border:1px solid #59634a;
+  border-radius:14px;background:linear-gradient(145deg,#202a1e,#111811);
+  box-shadow:inset 0 1px #ffffff0b,0 12px 28px #0005;
+}
+#profile .social-panel:before,#profile .pvp-panel:before,#profile .squad-panel:before{
+  content:"";position:absolute;inset:0 0 auto;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#d1bd7d99,#7d9a6b55,transparent);
+}
+#profile .social-panel{padding:15px}
+#profile .profile-section-head,#profile .squad-assault-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+#profile .profile-section-head h3{margin:3px 0 0;font-family:Georgia,serif;letter-spacing:.3px}
+#profile .profile-section-head>small,#profile .squad-assault-head h4{
+  color:#d1bd7d;font-size:9px;letter-spacing:1.2px;font-weight:900
+}
+#profile .social-own-code{
+  border:1px dashed #9b966b77;background:linear-gradient(90deg,#d1bd7d0c,#d1bd7d18,#d1bd7d0c);
+  color:#f0dfa5;min-height:44px;display:grid;place-items:center;
+}
+#profile .social-add-row{align-items:stretch}
+#profile .social-add-row input,#profile .social-add-row select{
+  min-height:44px;border:1px solid #647052;border-radius:8px;
+  background:#0b120c;color:#e5e8d8;padding:10px 12px;
+}
+#profile .social-add-row button,#profile .social-contact-actions button,
+#profile .squad-assault-head button{
+  min-height:40px;border:1px solid #7d8058;border-radius:8px;
+  background:linear-gradient(145deg,#35432c,#1b281c);color:#e8dfb5;
+  font-weight:850;letter-spacing:.35px;padding:8px 11px;
+}
+#profile .social-contact{
+  min-height:58px;border-color:#536148;background:linear-gradient(100deg,#ffffff08,#ffffff02);
+}
+#profile .social-contact-actions button:disabled,#profile button:disabled{opacity:.42;filter:saturate(.4)}
+#profile .pvp-panel,#profile .squad-panel{margin-top:12px;padding:13px}
+#profile .pvp-panel h4,#profile .squad-panel>h4,
+#profile .pvp-ranking h4,#profile .pvp-history h4{
+  margin:0;color:#d4c68e;font-size:10px;letter-spacing:1.1px
+}
+#profile .pvp-panel .social-add-row{margin-top:9px}
+#profile .pvp-panel .social-add-row button,
+#profile .squad-panel .social-add-row button{width:100%;min-height:44px}
+#profile .pvp-ranking,#profile .pvp-history,#profile .squad-assault{
+  margin-top:12px;padding-top:11px;border-top:1px solid #84916a35
+}
+#profile .pvp-ranking .social-list,#profile .pvp-history .social-list{margin-top:8px}
+#profile .squad-assault-head{margin-bottom:8px}
+@media(max-width:430px){
+  #profile .social-panel{padding:11px}
+  #profile .profile-section-head{align-items:flex-start}
+  #profile .social-add-row{grid-template-columns:1fr}
+  #profile .social-add-row button{width:100%;min-height:44px}
+  #profile .pvp-panel,#profile .squad-panel{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  #profile .social-contact,#profile .social-add-row button{transition:none!important}
+}
+
+
 </style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
@@ -2261,13 +2583,13 @@ function renderShelterStaffRelations(){
  const root=document.getElementById('shelterStaffRelations');if(!root)return;
  const active=shelterRelationDefs.filter(d=>d.ids.every(id=>state.shelterStaff?.[id]));
  if(!active.length){root.innerHTML='<div class="staff-relation-empty">Совместные происшествия пока не зарегистрированы. Найми хотя бы двух специалистов — их прошлое и методы работы неизбежно столкнутся.</div>';return}
- root.innerHTML=active.map(d=>{const b=state.shelterStaffBonds[d.key]||{bond:0,resolved:false};return '<article class="staff-relation '+(b.resolved?'done':'available')+'"><div class="staff-relation-top"><b>'+d.names+' · '+d.title+'</b><small>'+(b.resolved?'ДЕЛО ЗАКРЫТО':'СОВМЕСТНОЕ ПРОИСШЕСТВИЕ')+'</small></div><p>'+(b.resolved?'Конфликт пережит. В архиве осталась запись о том, как они нашли общий язык.':d.teaser)+'</p><div class="staff-bond">'+[1,2,3].map(n=>'<i class="'+(n<=b.bond?'on':'')+'"></i>').join('')+'</div>'+(b.resolved?'<div class="staff-relation-reward">✦ '+(d.choices.find(x=>x[0]===b.choice)?.[2]||'Решение принято')+'</div>':'<button class="staff-story-action" onclick="openShelterRelation(\''+d.key+'\')">РАЗОБРАТЬ СИТУАЦИЮ</button>')+'</article>'}).join('');
+ root.innerHTML=active.map(d=>{const b=state.shelterStaffBonds[d.key]||{bond:0,resolved:false},portraits=d.ids.map(id=>{const p=shelterPersonnel.find(x=>x.id===id);return '<span class="staff-relation-portrait staff-portrait staff-portrait-'+id+'" role="img" aria-label="'+(p?.name||id)+'"></span>'}).join('');return '<article class="staff-relation '+(b.resolved?'done':'available')+'"><div class="staff-relation-cast">'+portraits+'<span><b>'+d.names+'</b><small>СВЯЗЬ ЛИЧНОГО СОСТАВА</small></span></div><div class="staff-relation-top"><b>'+d.names+' · '+d.title+'</b><small>'+(b.resolved?'ДЕЛО ЗАКРЫТО':'СОВМЕСТНОЕ ПРОИСШЕСТВИЕ')+'</small></div><p>'+(b.resolved?'Конфликт пережит. В архиве осталась запись о том, как они нашли общий язык.':d.teaser)+'</p><div class="staff-bond">'+[1,2,3].map(n=>'<i class="'+(n<=b.bond?'on':'')+'"></i>').join('')+'</div>'+(b.resolved?'<div class="staff-relation-reward">✦ '+(d.choices.find(x=>x[0]===b.choice)?.[2]||'Решение принято')+'</div>':'<button class="staff-story-action" onclick="openShelterRelation(\''+d.key+'\')">РАЗОБРАТЬ СИТУАЦИЮ</button>')+'</article>'}).join('');
 }
 function openShelterRelation(key){
  const d=shelterRelationDefs.find(x=>x.key===key);if(!d||!d.ids.every(id=>state.shelterStaff?.[id]))return;
  const b=state.shelterStaffBonds[key]||(state.shelterStaffBonds[key]={bond:0,resolved:false,choice:null});if(b.resolved)return;
  const root=document.getElementById('shelterStaffRelations');if(!root)return;
- root.innerHTML='<article class="staff-relation available"><div class="staff-relation-top"><b>'+d.names+' · '+d.title+'</b><small>ЗАПИСЬ ВНУТРЕННЕГО КАНАЛА</small></div><p>'+d.story+'</p><div class="staff-relation-top"><small>ВЫБЕРИ, КАК КОМАНДА РАЗРЕШИТ КОНФЛИКТ</small></div>'+d.choices.map(x=>'<button class="staff-story-action" onclick="resolveShelterRelation(\''+key+'\',\''+x[0]+'\')"><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('')+'<button class="staff-story-action" onclick="renderShelterStaffRelations()">ОТЛОЖИТЬ РЕШЕНИЕ</button></article>';
+ const portraits=d.ids.map(id=>{const p=shelterPersonnel.find(x=>x.id===id);return '<span class="staff-relation-portrait staff-portrait staff-portrait-'+id+'" role="img" aria-label="'+(p?.name||id)+'"></span>'}).join('');root.innerHTML='<article class="staff-relation available"><div class="staff-relation-cast">'+portraits+'<span><b>'+d.names+'</b><small>ЗАПИСЬ ВНУТРЕННЕГО КАНАЛА</small></span></div><div class="staff-relation-top"><b>'+d.names+' · '+d.title+'</b><small>ЗАПИСЬ ВНУТРЕННЕГО КАНАЛА</small></div><p>'+d.story+'</p><div class="staff-relation-top"><small>ВЫБЕРИ, КАК КОМАНДА РАЗРЕШИТ КОНФЛИКТ</small></div>'+d.choices.map(x=>'<button class="staff-story-action" onclick="resolveShelterRelation(\''+key+'\',\''+x[0]+'\')"><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('')+'<button class="staff-story-action" onclick="renderShelterStaffRelations()">ОТЛОЖИТЬ РЕШЕНИЕ</button></article>';
 }
 async function resolveShelterRelation(key,choice){
  const d=shelterRelationDefs.find(x=>x.key===key),b=state.shelterStaffBonds?.[key],option=d?.choices.find(x=>x[0]===choice);
@@ -2289,7 +2611,7 @@ async function resolveShelterRelation(key,choice){
 function renderShelterStaff(){
  const root=document.getElementById("shelterStaff");if(!root)return;
  root.innerHTML=shelterPersonnel.map(p=>{const hired=!!state.shelterStaff[p.id],enough=Object.entries(p.cost).every(([k,v])=>k==="credits"?state.credits>=v:(state.inventory[k]||0)>=v),cost=Object.entries(p.cost).map(([k,v])=>k==="credits"?"₡ "+v:v+" "+(shelterResourceLabels[k]||k)).join(" · "),rank=shelterStaffRank(p.id),prog=state.shelterStaffProgress[p.id]?.progress||0,order=shelterStaffOrders[p.id];
- return '<article class="shelter-staff-card '+(hired?"hired":"")+(rank===3?" veteran":"")+'"><div class="shelter-staff-person"><span class="shelter-staff-portrait portrait-'+p.id+'" role="img" aria-label="'+p.name+'"></span><div><b>'+p.name+'</b><small>'+p.role+(hired?" · РАНГ "+rank+"/3":"") +'</small></div></div><p>'+p.story+'</p><div class="shelter-staff-bonus">'+(hired?shelterStaffBonusText(p):p.bonus)+'</div>'+(hired?'<div class="staff-order"><b>ЛИЧНОЕ ПОРУЧЕНИЕ · '+order.title+'</b><small>'+(rank===3?"ПОРУЧЕНИЕ ЗАВЕРШЕНО · МАКСИМАЛЬНАЯ КВАЛИФИКАЦИЯ":order.task)+'</small><div class="staff-order-track"><i style="width:'+(rank===3?100:prog/3*100)+'%"></i></div><small>'+(rank===3?"3/3 РАНГОВ":prog+"/3 · "+order.unit+" до повышения") +'</small></div>'+renderShelterStory(p.id):'')+'<div class="shelter-cost">'+(hired?"НАНЯТ · НА ПОСТУ":cost)+'</div><button class="shelter-upgrade" '+(hired||!enough?"disabled":"")+' onclick="hireShelterStaff(&quot;'+p.id+ '&quot;)">'+(hired?"СОТРУДНИЧАЕТ":"ПРЕДЛОЖИТЬ КОНТРАКТ")+'</button></article>';}).join("");
+ return '<article class="shelter-staff-card '+(hired?"hired":"")+(rank===3?" veteran":"")+'"><div class="shelter-staff-person"><span class="staff-portrait staff-portrait-'+p.id+'" role="img" aria-label="'+p.name+'"></span><div><b>'+p.name+'</b><small>'+p.role+(hired?" · РАНГ "+rank+"/3":"") +'</small></div></div><p>'+p.story+'</p><div class="shelter-staff-bonus">'+(hired?shelterStaffBonusText(p):p.bonus)+'</div>'+(hired?'<div class="staff-order"><b>ЛИЧНОЕ ПОРУЧЕНИЕ · '+order.title+'</b><small>'+(rank===3?"ПОРУЧЕНИЕ ЗАВЕРШЕНО · МАКСИМАЛЬНАЯ КВАЛИФИКАЦИЯ":order.task)+'</small><div class="staff-order-track"><i style="width:'+(rank===3?100:prog/3*100)+'%"></i></div><small>'+(rank===3?"3/3 РАНГОВ":prog+"/3 · "+order.unit+" до повышения") +'</small></div>'+renderShelterStory(p.id):'')+'<div class="shelter-cost">'+(hired?"НАНЯТ · НА ПОСТУ":cost)+'</div><button class="shelter-upgrade" '+(hired||!enough?"disabled":"")+' onclick="hireShelterStaff(&quot;'+p.id+ '&quot;)">'+(hired?"СОТРУДНИЧАЕТ":"ПРЕДЛОЖИТЬ КОНТРАКТ")+'</button></article>';}).join("");
 }
 async function hireShelterStaff(id){
  const p=shelterPersonnel.find(x=>x.id===id);if(!p||state.shelterStaff[id])return;
@@ -2784,7 +3106,7 @@ function renderRegionMissions(){
  const locationImage='<div class="atlas-mission '+chosen+'"></div>';
  const locationMeta='<div class="location-overlay"><span class="eyebrow">ЛОКАЦИЯ ВЫБРАНА</span><h3>'+r.name+'</h3><p>'+r.label+' · СЛОЖНОСТЬ '+r.difficulty+'/4 · РИСК '+r.risk+'</p><button class="back" style="margin-top:10px" onclick="show(&quot;worldmap&quot;)">🗺 Открыть карту и выбрать другой район</button></div>';
  const showOptions=selectedTaskIndex===null&&!activeRun;
- const tasks=showOptions?r.tasks.map((t,i)=>'<button class="mission-option" onclick="startMission('+i+')"><span class="mission-option-art" style="background-image:linear-gradient(145deg,#10243c66,#101729cc),url(\'./assets/location-'+chosen+'.webp\')">'+t[2]+'</span><span class="mission-option-copy"><small>ТОЧКА ИССЛЕДОВАНИЯ '+String(i+1).padStart(2,'0')+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">🎁 База: '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+' · бонус за редкость события</small></span><span class="mission-option-arrow">›</span></button>').join(''):'';
+ const tasks=showOptions?r.tasks.map((t,i)=>'<button class="mission-option" onclick="startMission('+i+')"><span class="mission-option-art mission-art-'+chosen+' mission-point-'+(i+1)+'">'+t[2]+'</span><span class="mission-option-copy"><small>ТОЧКА ИССЛЕДОВАНИЯ '+String(i+1).padStart(2,'0')+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">🎁 База: '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+' · бонус за редкость события</small></span><span class="mission-option-arrow">›</span></button>').join(''):'';
  area.innerHTML='<div class="location-card">'+locationImage+locationMeta+'</div>'+(showOptions?'<div class="section mission-section-title"><h3>2. ВЫБЕРИ ЧТО ИССЛЕДОВАТЬ</h3><small>'+r.tasks.length+' точки интереса</small></div><div class="mission-options">'+tasks+'</div>':'')+'<div id="missionDetail" class="mission-detail">'+(activeRun?renderActiveMission():'<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Можно выбрать следующую точку</h3><button class="action" onclick="clearMissionSelection()">Выбрать другое исследование</button></div>')+'</div>';
  if(!showOptions){const list=area.querySelector('.mission-options'),heading=area.querySelector('.mission-section-title');if(list)list.style.display='none';if(heading)heading.style.display='none'}
  save();
@@ -2797,10 +3119,10 @@ function renderActiveMission(){
  else if(f&&f.defeated){const rw=f.reward||{};if(f.boss){const a=rw.artifact;body='<div class="combat-box combat-win fx-win"><h3>👑 БОСС ПОВЕРЖЕН!</h3><p>Артефакт получен со 100% шансом. Награда: +'+rw.xp+' XP и +'+rw.coins+' ₡.'+(rw.regen?' Восстановлено '+rw.regen+' HP.':'')+'</p><div class="artifact-item"><span>'+a.icon+'</span><div><b>'+a.name+'</b><small><span class="rarity r-'+a.rarity+'">'+artifactTierNames[a.rarity]+'</span></small><small>'+bonusText(a.bonus)+' · '+a.ability+'</small></div></div><button class="action" onclick="continueAfterCombat()">Забрать артефакт и продолжить</button></div>'}else body='<div class="combat-box combat-win fx-win"><h3>🏆 Противник повержен!</h3><p>'+f.name+' больше не представляет угрозы.</p><div class="loot-row"><div class="loot"><span>✨</span><b>+'+rw.xp+' XP</b></div><div class="loot"><span>🪙</span><b>+'+rw.coins+' ₡</b></div><div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.drop],rw.drop)+'</span><b>'+itemInfo[rw.drop].name+' ×'+rw.qty+'</b></div>'+(rw.extra?'<div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.extra],rw.extra)+'</span><b>'+itemInfo[rw.extra].name+'</b></div>':'')+'</div><button class="action" onclick="continueAfterCombat()">Продолжить исследование →</button></div>'}
  else if(f&&f.lost){body='<div class="combat-box"><h3>💀 Ты потерпел поражение</h3><p>Пришлось отступить. Награда за эту точку потеряна.</p><button class="action" onclick="clearMissionSelection()">Вернуться к карте</button></div>'}
  else if(f&&f.avoided){body='<div class="combat-box" style="border:1px solid #d69a55;background:linear-gradient(145deg,#382719,#171d2c)"><div class="eyebrow">⚠️ ВСТРЕЧА ИЗБЕЖАНА</div><h3>Ты сумел скрыться!</h3><p>Противник: <b>'+f.name+'</b></p><div class="combat-vitals"><span>❤️ Потеряно здоровья: <b style="color:#ff9b85">−'+(f.avoidDamage||0)+'</b></span><span>Текущее здоровье: <b>'+state.health+'/'+maxHealth()+'</b></span></div><p class="combat-hint">Ты избежал поединка, но получил небольшой урон во время отступления.</p><div class="combat-actions"><button class="action" onclick="continueAfterAvoid()">▶ Продолжить исследование</button><button class="event-choice retreat" onclick="clearMissionSelection()">📍 Выбрать другое место</button></div></div>'}
- else{body='<div class="event-box event-rarity-'+e.rarity+' event-region-'+chosen+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" '+(activeRun.serverEventBusy?'disabled':'')+' onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
+ else{body='<div class="event-box event-rarity-'+e.rarity+' event-scene-'+chosen+' event-point-'+(selectedTaskIndex+1)+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" '+(activeRun.serverEventBusy?'disabled':'')+' onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
  return '<div class="mission-card active-mission"><div class="mission-head"><span class="eyebrow">АКТИВНОЕ ИССЛЕДОВАНИЕ</span><span class="difficulty">'+r.label+'</span></div><h3>'+t[2]+' '+t[0]+'</h3><p>'+t[1]+'</p><div class="reward">Награда: '+r.coins[0]+'–'+r.coins[1]+' ₡ · '+r.xp[0]+'–'+r.xp[1]+' XP · риск до '+r.risk+' HP</div>'+body+'<div id="expeditionStats" class="stats-strip compact-expedition-stats">'+compactStatsMarkup()+'</div></div><button class="event-choice" onclick="leaveMission()">'+(activeRun?'↩ Покинуть текущую вылазку':'↩ Вернуться к выбору исследования')+'</button>';
 }
-function combatArtMarkup(f){const index=Number.isInteger(f.artIndex)?f.artIndex:0,row=Math.floor(index/4),col=index%4,x=col*100/3,y=row*100/3,bossClass=f.boss?' boss-art boss-'+(f.bossRegion||'station')+' boss-phase-'+(f.phase||1):' enemy-art-'+index;return '<div class="combat-enemy-art'+bossClass+'" data-art-index="'+index+'" data-boss-phase="'+(f.boss?(f.phase||1):0)+'" role="img" aria-label="Иллюстрация: '+f.name+(f.boss?' — фаза '+(f.phase||1):'')+'" style="background-position:'+x+'% '+y+'%"></div>'}
+function combatArtMarkup(f){const index=Number.isInteger(f.artIndex)?f.artIndex:0,row=Math.floor(index/4),col=index%4,x=col*100/3,y=row*100/3,regionClass=f.boss?'':index<4?' enemy-station':index<8?' enemy-market':index<12?' enemy-park':' enemy-factory',bossClass=f.boss?' boss-art boss-'+(f.bossRegion||'station')+' boss-phase-'+(f.phase||1):'';return '<div class="combat-enemy-art'+regionClass+bossClass+'" data-art-index="'+index+'" data-art-kind="'+(f.boss?'boss':'enemy')+'" data-boss-phase="'+(f.boss?(f.phase||1):0)+'" role="img" aria-label="Иллюстрация: '+f.name+(f.boss?' — фаза '+(f.phase||1):'')+'" style="background-position:'+x+'% '+y+'%"></div>'}
 function enemyLevelScale(){const level=Math.max(1,Number(state.level)||1);return Math.min(2,1+Math.min(30,level-1)*.02+Math.max(0,level-31)*.005)}
 function combatHitChance(f,action){const base=action==='heavy'?.78:action==='power'?.86:.94,evasion=Math.max(0,(Number(f.agility)||5)-5)*.008;return Math.max(.6,base-evasion)}
 function combatTacticsMarkup(f,st){const crit=Math.round(Math.min(.6,talentBonus('crit')/100)*100),double=Math.round(Math.min(.5,talentBonus('double')/100)*100),dodge=Math.round(Math.min(.65,st.agility*.012+talentBonus('dodge')/100)*100);const accuracy=[Math.round(combatHitChance(f,'attack')*100),Math.round(combatHitChance(f,'heavy')*100),Math.round(combatHitChance(f,'power')*100)],nextTurn=(f.turns||0)+1,specialDue=!!f.enemySkill&&nextTurn%3===0&&!(f.enemyStatuses?.stun?.turns>0),turnHint=specialDue?'⚠️ враг готовит особый приём': 'после действия враг отвечает';return '<div class="combat-tactics"><div><small>КРИТИЧЕСКИЙ УДАР</small><b>'+crit+'%</b></div><div><small>ДВОЙНОЙ УДАР</small><b>'+double+'%</b></div><div><small>УКЛОНЕНИЕ</small><b>'+dodge+'%</b></div><div><small>ТОЧНОСТЬ АТАК</small><b>'+accuracy[0]+'% / '+accuracy[1]+'% / '+accuracy[2]+'%</b><em>обычная / сильная / разрывная</em></div></div><div class="combat-round '+(specialDue?'warning':'')+'">ХОД '+nextTurn+' · '+turnHint+'</div>'}
@@ -3352,7 +3674,7 @@ function craftCategory(recipe,it){if(recipe.staffUnlock||Object.keys(recipe.cost
 function gearComparisonMarkup(id){const it=itemInfo[id],oldId=state.equipment?.[it.slot],old=oldId?itemInfo[oldId]:null,stats=[['strength','Сила'],['defense','Защита'],['agility','Ловкость'],['health','Здоровье']];return '<div class="gear-comparison">'+stats.map(([key,label])=>{const diff=(it.bonus?.[key]||0)-(old?.bonus?.[key]||0),arrow=diff>0?'↑':diff<0?'↓':'→',cls=diff>0?'better':diff<0?'worse':'equal';return '<span class="gear-delta '+cls+'"><small>'+label+'</small><b>'+arrow+' '+(diff>0?'+':'')+diff+'</b></span>'}).join('')+'</div><small class="gear-compared">Сравнение с: '+(old?old.name:'пустым слотом')+'</small>'}
 function renderInventory(){
  const slots=[['head','ШЛЕМ'],['body','НАГРУДНИК'],['legs','ШТАНЫ'],['feet','БОТИНКИ'],['hands','ПЕРЧАТКИ'],['back','РЮКЗАК']];
- document.getElementById('equipmentSlots').innerHTML=slots.map(([slot,label])=>{const id=state.equipment[slot],it=id?itemInfo[id]:null,rr=it?rarityInfo[it.rarity]:null;return '<div class="gear-slot"><small>'+label+'</small><b>'+(it?itemArt(it,id)+' '+it.name:'Пусто')+'</b>'+(it?'<span class="rarity '+rr.cls+'">'+rr.name+'</span><small>'+bonusText(it.bonus)+'</small><br><button class="equip-btn" onclick="unequip(&quot;'+slot+'&quot;)">Снять</button>':'<span class="muted">Слот свободен</span>')+'</div>'}).join('');
+ document.getElementById('equipmentSlots').innerHTML=slots.map(([slot,label])=>{const id=state.equipment[slot],it=id?itemInfo[id]:null,rr=it?rarityInfo[it.rarity]:null;return '<div class="gear-slot gear-slot-'+slot+' '+(it?'equipped':'empty')+'"><small>'+label+'</small><div class="gear-slot-body">'+(it?'<div class="gear-slot-visual">'+itemArt(it,id)+'</div><div class="gear-slot-copy"><b>'+it.name+'</b>':'<div class="gear-slot-visual empty-visual"><span>＋</span></div><div class="gear-slot-copy"><b>Пусто</b>')+'</div>'+(it?'<span class="rarity '+rr.cls+'">'+rr.name+'</span><small>'+bonusText(it.bonus)+'</small><br><button class="equip-btn" onclick="unequip(&quot;'+slot+'&quot;)">Снять</button></div>':'<span class="muted">Слот свободен</span></div>')+'</div>'}).join('');
  renderCharacter();
  const equippedArtifact=getEquippedArtifact();
  const artifactPanel='<div class="artifact-panel"><h3>✦ АРТЕФАКТ — СЛОТ ЭКИПИРОВКИ</h3><div class="gear-slot artifact-gear-slot"><small>АРТЕФАКТ</small>'+(equippedArtifact?'<b>'+equippedArtifact.icon+' '+equippedArtifact.name+'</b><span class="rarity r-'+equippedArtifact.rarity+'">'+artifactTierNames[equippedArtifact.rarity]+'</span><small>'+bonusText(equippedArtifact.bonus)+'</small><small class="artifact-active-note">'+equippedArtifact.ability+'</small><button class="equip-btn" onclick="unequipArtifact()">Снять артефакт</button>':'<b>Слот свободен</b><small>Выбери артефакт из коллекции ниже.</small>')+'</div>'+(state.artifacts.length?state.artifacts.map(a=>'<div class="artifact-item"><span>'+a.icon+'</span><div><b>'+a.name+'</b><small><span class="rarity r-'+a.rarity+'">'+artifactTierNames[a.rarity]+'</span> · '+bonusText(a.bonus)+'</small><small>'+a.ability+'</small></div>'+(state.equippedArtifact===a.uid?'<b>НАДЕТ</b>':'<button class="equip-btn" onclick="equipArtifact(&quot;'+a.uid+'&quot;)">Экипировать</button>')+'</div>').join(''):'<small>Побеждай боссов локаций, чтобы собрать коллекцию.</small>')+'</div>';
