@@ -196,19 +196,27 @@ for (const retiredPath of ['/api/player/migrate', '/api/player/import-local']) {
   });
 }
 
-function makeSkillEnv(snapshot, revision = 1) {
+function makeSkillEnv(snapshot, revision = 1, locks = {}) {
   const calls = [], token = 'test-session-token';
-  let stored = JSON.stringify(snapshot), currentRevision = revision;
+  let stored = JSON.stringify(snapshot), currentRevision = revision, activityLockReads = 0, raceLockActivated = false;
   const DB = { prepare(sql) { const q = { sql, values: [], bind(...values) { this.values = values; return this; },
     async first() {
       calls.push({ kind: 'first', sql: this.sql, values: this.values });
       if (this.sql.includes('SELECT player_id FROM sessions')) return { player_id: '424242' };
       if (this.sql.includes('SELECT snapshot_json, revision FROM player_saves')) return { snapshot_json: stored, revision: currentRevision };
+      if (this.sql.includes('FROM player_activity_locks')) {
+        activityLockReads++;
+        if (locks.activity || (locks.raceActivity && raceLockActivated && activityLockReads > 1)) return { activity_type: 'solo' };
+      }
+      if (this.sql.includes('FROM pvp_duel_player_locks') && locks.pvp) return { duel_id: 'locked-duel' };
       return null;
     },
     async run() {
       calls.push({ kind: 'run', sql: this.sql, values: this.values });
       if (this.sql.includes('UPDATE player_saves')) {
+        if (locks.raceActivity && this.sql.includes('NOT EXISTS (SELECT 1 FROM player_activity_locks')) {
+          raceLockActivated = true; return { meta: { changes: 0 } };
+        }
         if (currentRevision !== this.values[3]) return { meta: { changes: 0 } };
         stored = this.values[0]; currentRevision++; return { meta: { changes: 1 } };
       }
@@ -217,6 +225,40 @@ function makeSkillEnv(snapshot, revision = 1) {
   }; return q; } };
   return { env: { DB }, calls, token, getSnapshot: () => JSON.parse(stored), getRevision: () => currentRevision };
 }
+
+test('combat loadout and health mutations are locked during expeditions and PvP duels',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const gear=makeSkillEnv({health:80,inventory:{helmet:1},equipment:{}},1,{raceActivity:true});
+  const gearResponse=await worker.fetch(new Request('https://api.example/api/player/gear',{
+    method:'POST',headers:{authorization:'Bearer '+gear.token,'content-type':'application/json'},
+    body:JSON.stringify({action:'equip',itemId:'helmet',expectedRevision:1})
+  }),gear.env);
+  assert.equal(gearResponse.status,409);
+  assert.equal((await gearResponse.json()).error,'player_in_expedition');
+  assert.equal(gear.getRevision(),1);
+  assert.equal(gear.getSnapshot().inventory.helmet,1);
+  const gearUpdate=gear.calls.find(call=>call.kind==='run'&&call.sql.includes('UPDATE player_saves'));
+  assert.match(gearUpdate.sql,/NOT EXISTS \(SELECT 1 FROM player_activity_locks/);
+  assert.match(gearUpdate.sql,/NOT EXISTS \(SELECT 1 FROM pvp_duel_player_locks/);
+
+  const skills=makeSkillEnv({skillPoints:3,skills:{power:1}},1,{pvp:true});
+  const skillResponse=await worker.fetch(new Request('https://api.example/api/player/skills/upgrade',{
+    method:'POST',headers:{authorization:'Bearer '+skills.token,'content-type':'application/json'},
+    body:JSON.stringify({skillId:'combat',expectedRevision:1})
+  }),skills.env);
+  assert.equal(skillResponse.status,409);
+  assert.equal((await skillResponse.json()).error,'player_in_pvp_duel');
+  assert.equal(skills.getSnapshot().skillPoints,3);
+
+  const healing=makeSkillEnv({health:10,inventory:{medkit:1}},1,{activity:true});
+  const healResponse=await worker.fetch(new Request('https://api.example/api/player/heal',{
+    method:'POST',headers:{authorization:'Bearer '+healing.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'medkit',expectedRevision:1})
+  }),healing.env);
+  assert.equal(healResponse.status,409);
+  assert.equal((await healResponse.json()).error,'player_in_expedition');
+  assert.equal(healing.getSnapshot().inventory.medkit,1);
+});
 
 test('server awards skill upgrades only after validating points and prerequisites', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
