@@ -95,5 +95,19 @@ jobs:
       - name: Deploy online API Worker (code only, no database migration)
         run: npx --yes wrangler@latest deploy --config wrangler.toml
 
+      - name: Verify online API Worker health
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error https://vek-games-bot.kasstra666.workers.dev/api/health | grep -q '"service":"vek-games-online"'; then
+              echo "Production API Worker health check passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Production API Worker did not become healthy after deployment."
+          exit 1
+
       - name: Deploy game site and API gateway
         run: npx --yes wrangler@latest deploy --config site/wrangler.jsonc
