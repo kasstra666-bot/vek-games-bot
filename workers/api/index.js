@@ -2286,6 +2286,8 @@ export class SquadRoom {
 }
 
 
+export { serverStoryRegionFactor, serverMarketFactor };
+
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
