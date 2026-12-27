@@ -1188,14 +1188,14 @@ async function handle(request, env) {
     let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
     const duelId=String(body.duelId||""),accept=body.accept;
     if(!/^[a-f0-9-]{36}$/i.test(duelId)||typeof accept!=="boolean")return response({error:"invalid_pvp_response"},400);
-    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,region_id,status,created_at FROM pvp_duels WHERE id=? AND challenged_id=?").bind(duelId,playerId).first();
+    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,region_id,status,created_at,combat_json FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
     if(!duel||duel.status!=="pending")return response({error:"pvp_challenge_not_found"},404);
     const now=Math.floor(Date.now()/1000);
     if(now-Number(duel.created_at)>600){await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE id=? AND status='pending'").bind(now,now,duelId).run();return response({error:"pvp_challenge_expired"},409);}
     if(!accept){
-      const declined=await env.DB.prepare("UPDATE pvp_duels SET status='declined',updated_at=?,finished_at=? WHERE id=? AND challenged_id=? AND status='pending'").bind(now,now,duelId,playerId).run();
+      const declined=await env.DB.prepare("UPDATE pvp_duels SET status='declined',updated_at=?,finished_at=? WHERE id=? AND status='pending'").bind(now,now,duelId).run();
       if(Number(declined.meta?.changes||0)!==1)return response({error:"pvp_response_conflict"},409);
-      await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE player_id IN (?,?)").bind(duel.challenger_id,playerId).run();
+      await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE player_id IN (?,?)").bind(duel.challenger_id,duel.challenged_id).run();
       return response({ok:true,status:"declined"});
     }
     const challengerSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(duel.challenger_id).first();
