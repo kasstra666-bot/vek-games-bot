@@ -156,7 +156,7 @@ test('PvP rejects actions after an active duel has been idle for fifteen minutes
   assert.equal((await response.json()).error,'pvp_duel_idle_expired');
   assert.equal(calls.length,1);
   assert.ok(calls[0].sql.includes("status='active'"));
-  assert.equal(calls[0].values[2],calls[0].values[0]-900);
+  assert.equal(calls[0].values[3],calls[0].values[0]-900);
 });
 
 test('PvP rejects an action from the player whose turn has not started',async()=>{
