@@ -113,6 +113,52 @@ async function call(f,body){
   return worker.fetch(new Request('https://api.example/api/pvp/action',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)}),{DB:f.DB});
 }
 
+test('PvP idle timeout expires abandoned duels and releases both player locks',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const calls=[];
+  const DB={prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};return null;},
+    async all(){return {results:[]};},
+    async run(){calls.push({sql,values:this.values});return {meta:{changes:1}};}
+  };return q;}};
+  const response=await worker.fetch(new Request('https://api.example/api/pvp',{
+    headers:{authorization:'Bearer '+token}
+  }),{DB});
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).duels,[]);
+  const pending=calls.find(call=>call.sql.includes("status='pending'"));
+  const active=calls.find(call=>call.sql.includes("status='active'"));
+  assert.ok(pending);
+  assert.ok(active);
+  assert.equal(pending.values[2],pending.values[0]-600);
+  assert.equal(active.values[2],active.values[0]-900);
+  assert.deepEqual(active.values.slice(3),[challenger,challenger]);
+});
+
+test('PvP rejects actions after an active duel has been idle for fifteen minutes',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const staleAt=Math.floor(Date.now()/1000)-901,calls=[];
+  const duel={id:'55555555-5555-4555-8555-555555555555',challenger_id:challenger,challenged_id:challenged,status:'active',combat_json:'{}',action_seq:0,updated_at:staleAt};
+  const DB={prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
+      if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return null;
+      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels'))return {...duel};
+      return null;
+    },
+    async run(){calls.push({sql,values:this.values});return {meta:{changes:1}};}
+  };return q;},async batch(){throw new Error('expired duel must not write a combat action');}};
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/action',{
+    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({duelId:duel.id,actionId:'pvp-idle-action-01',expectedSeq:0,action:'attack'})
+  }),{DB});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'pvp_duel_idle_expired');
+  assert.equal(calls.length,1);
+  assert.ok(calls[0].sql.includes("status='active'"));
+  assert.equal(calls[0].values[2],calls[0].values[0]-900);
+});
+
 test('PvP rejects an action from the player whose turn has not started',async()=>{
   const f=fixture({turn:challenged});
   const r=await call(f,{duelId:f.duel.id,actionId:'pvp-action-0001',expectedSeq:0,action:'attack'});
