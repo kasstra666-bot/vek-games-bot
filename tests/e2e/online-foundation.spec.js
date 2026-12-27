@@ -95,7 +95,7 @@ test('Telegram city map displays the persistent shared world and active regional
   let presenceCalls=0;
   await page.route('**/api/world/presence', route => {presenceCalls++;return route.fulfill({json:{ok:true,onlineCount:7}});});
   await page.route('**/api/world/state', route => route.fulfill({json:{ok:true,cycleSeconds:21600,updatedAt:2,onlineCount:7,regions:[
-    {region_id:'station',stability:72,threat:28,salvage_pressure:20,active_players:2,event_id:'signal_echo',event_title:'Эхо на частоте',event_description:'Под платформами повторяется неизвестный сигнал.',event_expires_at:21600},
+    {region_id:'station',stability:72,threat:28,salvage_pressure:20,active_players:2,top_contributors:[{rank:1,firstName:'Ирма',influence:8},{rank:2,firstName:'Янек',influence:3},{rank:3,firstName:'Механик',influence:2}],my_contribution:{rank:4,influence:1},event_id:'signal_echo',event_title:'Эхо на частоте',event_description:'Под платформами повторяется неизвестный сигнал.',event_expires_at:21600},
     {region_id:'market',stability:52,threat:48,salvage_pressure:45,active_players:0,event_id:'black_exchange',event_title:'Чёрный обмен',event_description:'Ночной рынок открыл тайники.',event_expires_at:21600},
     {region_id:'park',stability:38,threat:62,salvage_pressure:65,active_players:0,event_id:'spore_bloom',event_title:'Споровое цветение',event_description:'Споры накрыли зелёную зону.',event_expires_at:21600},
     {region_id:'factory',stability:24,threat:76,salvage_pressure:80,active_players:1,event_id:'reactor_leak',event_title:'Утечка реактора',event_description:'В промышленном секторе растёт радиация.',event_expires_at:21600}
@@ -105,6 +105,9 @@ test('Telegram city map displays the persistent shared world and active regional
   await expect.poll(()=>presenceCalls).toBeGreaterThan(0);
   await expect(page.locator('#sharedWorldState')).toContainText('АКТИВНЫЕ ОПЕРАТИВНИКИ · 7');
   await expect(page.locator('#sharedWorldState')).toContainText('В ЭКСПЕДИЦИИ · 2');
+  await expect(page.locator('#sharedWorldState')).toContainText('ВКЛАД В ТЕКУЩЕЕ СОБЫТИЕ');
+  await expect(page.locator('#sharedWorldState')).toContainText('1. Ирма');
+  await expect(page.locator('#sharedWorldState')).toContainText('ВАШ ВКЛАД · МЕСТО 4');
   await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));});
   await expect.poll(()=>presenceCalls).toBeGreaterThan(1);
   await page.evaluate(()=>show('worldmap'));
