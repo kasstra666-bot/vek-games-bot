@@ -2893,91 +2893,43 @@ async function loadPvpHistory(){
   }
  }catch(error){root.textContent='ИСТОРИЯ НЕДОСТУПНА: '+error.message;}
 }
+let pvpPollTimer=null,pvpRenderBusy=false;
+function startPvpLiveUpdates(){if(pvpPollTimer)clearInterval(pvpPollTimer);pvpPollTimer=setInterval(()=>{if(currentPage==='arena')loadPvpDuels(false)},1000);}
+function stopPvpLiveUpdates(){if(pvpPollTimer){clearInterval(pvpPollTimer);pvpPollTimer=null;}}
 async function loadPvpDuels(refreshStats=true){
  const root=document.getElementById('pvpDuels'),status=document.getElementById('pvpStatus');
- if(!root||!window.VEK_ONLINE?.ready){if(root)root.textContent='АРЕНА ДОСТУПНА ПОСЛЕ ВХОДА В ОБЩИЙ МИР.';return;}
- if(!Array.isArray(window.VEK_ONLINE.pvpDuels))root.textContent='СИНХРОНИЗАЦИЯ АРЕНЫ…';
+ if(!root||!window.VEK_ONLINE?.ready||pvpRenderBusy)return;
+ pvpRenderBusy=true;
  try{
   if(refreshStats)await Promise.all([loadPvpLeaderboard(),loadPvpHistory()]);
-  const data=await window.VEK_ONLINE.request('/api/pvp');window.VEK_ONLINE.pvpDuels=Array.isArray(data.duels)?data.duels:[];root.replaceChildren();
-  if(!data.duels?.length){const empty=document.createElement('p');empty.className='social-empty';empty.textContent='АКТИВНЫХ ВЫЗОВОВ НЕТ. Выбери союзника выше и отправь вызов.';root.append(empty);return;}
-  const regions={station:'СТАНЦИЯ «ЭХО»',market:'НЕОН-МАРКЕТ',park:'ЗАРОСШИЙ ПАРК',factory:'СТАРАЯ ФАБРИКА'};
+  const data=await window.VEK_ONLINE.request('/api/pvp');window.VEK_ONLINE.pvpDuels=data.duels||[];root.replaceChildren();
+  if(!data.duels?.length){const empty=document.createElement('p');empty.className='social-empty';empty.textContent='АКТИВНЫХ ДУЭЛЕЙ НЕТ. НАЙДИ СОПЕРНИКА В ОБЩЕМ МИРЕ.';root.append(empty);return;}
   for(const duel of data.duels){
    const card=document.createElement('article');card.className='social-contact';card.style.display='block';
-   const title=document.createElement('b');title.textContent=(duel.opponent?.firstName||'Выживший')+' · '+(regions[duel.regionId]||duel.regionId);
-   const meta=document.createElement('small');meta.textContent=duel.status==='pending'?(duel.incoming?'ВХОДЯЩИЙ ВЫЗОВ':'ОЖИДАНИЕ ОТВЕТА'): 'ДУЭЛЬ · ХОД '+duel.actionSeq;
-   card.append(title,meta);
+   const title=document.createElement('b');title.textContent=(duel.opponent?.firstName||'Выживший');
+   const meta=document.createElement('small');meta.textContent=duel.status==='pending'?'ПРЕДЛОЖЕНИЕ ДУЭЛИ':'СЕРВЕРНЫЙ ПОЕДИНОК';card.append(title,meta);
    if(duel.status==='pending'){
+    const preview=document.createElement('div');preview.className='pvp-match-preview';preview.textContent='МОЩЬ СОПЕРНИКА · '+(duel.opponent?.power||1);card.append(preview);
     const actions=document.createElement('div');actions.className='social-contact-actions';
-    if(duel.incoming){
-     actions.append(pvpButton('ПРИНЯТЬ',()=>respondPvpChallenge(duel.id,true)),pvpButton('ОТКЛОНИТЬ',()=>respondPvpChallenge(duel.id,false)));
-    }else actions.append(pvpButton('ОТМЕНИТЬ ВЫЗОВ',()=>cancelPvpChallenge(duel.id)));
-    card.append(actions);
+    if(!duel.acceptedByYou)actions.append(pvpButton('СОГЛАСИТЬСЯ',()=>respondPvpChallenge(duel.id,true)));
+    else{const wait=document.createElement('small');wait.textContent='ТВОЁ СОГЛАСИЕ ПРИНЯТО · ЖДЁМ СОПЕРНИКА';actions.append(wait);}
+    actions.append(pvpButton('ОТКАЗАТЬСЯ',()=>respondPvpChallenge(duel.id,false)));card.append(actions);
    }else if(duel.status==='active'){
-    const detail=await window.VEK_ONLINE.request('/api/pvp/duel?duelId='+encodeURIComponent(duel.id)),state=detail.duel;
-    const combat=state.combat,players=Object.values(combat?.players||{});
-    const statusLine=document.createElement('p');statusLine.textContent='РАУНД '+(combat?.round||1)+' · '+(state.yourTurn?'ТВОЙ ХОД':'ХОД СОПЕРНИКА');card.append(statusLine);
-    for(const player of players){const line=document.createElement('small');line.textContent=(player.self?'ТЫ':'СОПЕРНИК')+' · HP '+player.health+'/'+player.maxHealth+' · ЭНЕРГИЯ '+player.energy+(player.guard?' · ЗАЩИТА':'');card.append(line);}
-    if(state.yourTurn){
-     const actions=document.createElement('div');actions.className='social-contact-actions';
-     const self=players.find(p=>p.self);
-     actions.append(pvpButton('АТАКА · 1',()=>submitPvpAction(duel.id,state.actionSeq,'attack'),(self?.energy||0)<1),pvpButton('СИЛЬНЫЙ УДАР · 3',()=>submitPvpAction(duel.id,state.actionSeq,'heavy'),(self?.energy||0)<3),pvpButton('ЗАЩИТА · 2',()=>submitPvpAction(duel.id,state.actionSeq,'defend'),(self?.energy||0)<2));
-     card.append(actions);
-    }
+    const detail=await window.VEK_ONLINE.request('/api/pvp/duel?duelId='+encodeURIComponent(duel.id)),state=detail.duel,players=Object.values(state.combat?.players||{}),self=players.find(p=>p.self),enemy=players.find(p=>!p.self);
+    const stage=document.createElement('div');stage.className='pvp-duel-stage';
+    const fighters=document.createElement('div');fighters.className='pvp-stage-scene';
+    function fighter(p,label,opponent){const box=document.createElement('div');box.className='pvp-fighter'+(opponent?' opponent':' self');const art=document.createElement('div');art.className='pvp-fighter-avatar';art.textContent=opponent?'☠':'🛡';const name=document.createElement('b');name.textContent=label;const hp=document.createElement('small');hp.textContent='HP '+(p?.health||0)+'/'+(p?.maxHealth||1);const bar=document.createElement('div');bar.className='pvp-health-track';const fill=document.createElement('i');fill.style.width=Math.max(0,(p?.health||0)/Math.max(1,p?.maxHealth||1)*100)+'%';bar.append(fill);const en=document.createElement('small');en.textContent='ЭНЕРГИЯ '+(p?.energy||0)+'/6';box.append(art,name,hp,bar,en);return box;}
+    fighters.append(fighter(self,'ТЫ',false));const vs=document.createElement('b');vs.className='pvp-vs';vs.textContent='VS';fighters.append(vs,fighter(enemy,duel.opponent?.firstName||'СОПЕРНИК',true));stage.append(fighters);
+    const clock=document.createElement('div');clock.className='pvp-turn-clock';const label=document.createElement('span');label.textContent=state.yourTurn?'ТВОЙ ХОД':'ХОД СОПЕРНИКА';const time=document.createElement('strong');time.textContent=(state.remainingSeconds??15)+'с';clock.append(label,time);stage.append(clock);
+    const actions=document.createElement('div');actions.className='pvp-action-grid';
+    actions.append(pvpButton('⚔ АТАКА · 1',()=>submitPvpAction(duel.id,state.actionSeq,'attack'),!state.yourTurn||(self?.energy||0)<1),pvpButton('✹ СИЛЬНЫЙ · 3',()=>submitPvpAction(duel.id,state.actionSeq,'heavy'),!state.yourTurn||(self?.energy||0)<3),pvpButton('🛡 ЗАЩИТА · 2',()=>submitPvpAction(duel.id,state.actionSeq,'defend'),!state.yourTurn||(self?.energy||0)<2));
+    stage.append(actions);card.append(stage);
+    card.append(pvpButton('ПРОФИЛЬ СОПЕРНИКА',()=>openPublicPvpProfile(duel.opponent?.publicId)));
    }
    root.append(card);
   }
- }catch(error){root.textContent='НЕ УДАЛОСЬ ОБНОВИТЬ АРЕНУ: '+error.message;if(status)status.textContent=error.message;}
-}
-async function loadPvpQueue(){
- const status=document.getElementById('pvpQueueStatus'),join=document.getElementById('pvpQueueJoin'),cancel=document.getElementById('pvpQueueCancel'),online=window.VEK_ONLINE;
- if(!status||!online?.ready)return;
- try{
-  const data=await online.request('/api/pvp/queue');
-  const queued=data.status==='queued',engaged=(online.pvpDuels||[]).some(duel=>duel.status==='pending'||duel.status==='active');
-  if(join)join.disabled=queued||engaged;
-  if(cancel)cancel.disabled=!queued;
-  if(queued)status.textContent='ПОИСК СОПЕРНИКА · ПОЗИЦИЯ '+(data.queue?.position||1)+' · В ОЧЕРЕДИ '+(data.queue?.count||1);
-  else if(status.dataset.mode!=='notice')status.textContent='ПОИСК СОПЕРНИКА ПО РЕЙТИНГУ.';
- }catch(error){status.textContent='СТАТУС ПОИСКА НЕДОСТУПЕН: '+error.message;}
-}
-async function joinPvpQueue(){
- const status=document.getElementById('pvpQueueStatus'),regionId=document.getElementById('pvpRegionSelect')?.value||'station',online=window.VEK_ONLINE;
- if(!online?.ready)return;
- if(status){status.dataset.mode='notice';status.textContent='ПОИСК В ОБЩЕМ МИРЕ…';}
- try{
-  const result=await online.request('/api/pvp/queue/join',{regionId});
-  if(result.status==='matched'){
-   if(status)status.textContent=result.notice||'СОПЕРНИК НАЙДЕН. ОЖИДАЕТСЯ ПОДТВЕРЖДЕНИЕ.';
-   await loadPvpDuels(false);
-  }else if(status)status.textContent='ТЫ В ОЧЕРЕДИ · РЕЙТИНГ '+result.rating+' · ПОДБОР РАСШИРЯЕТСЯ СО ВРЕМЕНЕМ.';
-  await loadPvpQueue();
- }catch(error){if(status)status.textContent='НЕ УДАЛОСЬ НАЧАТЬ ПОИСК: '+error.message;}
-}
-async function cancelPvpQueue(){
- const status=document.getElementById('pvpQueueStatus'),online=window.VEK_ONLINE;
- if(!online?.ready)return;
- try{await online.request('/api/pvp/queue/cancel',{});if(status){status.dataset.mode='notice';status.textContent='ПОИСК СОПЕРНИКА ОТМЕНЁН.';}await loadPvpQueue();}
- catch(error){if(status)status.textContent='НЕ УДАЛОСЬ ОТМЕНИТЬ ПОИСК: '+error.message;}
-}
-async function respondPvpChallenge(duelId,accept){
- const status=document.getElementById('pvpStatus');
- try{await window.VEK_ONLINE.request('/api/pvp/respond',{duelId,accept});if(status)status.textContent=accept?'ВЫЗОВ ПРИНЯТ. ДУЭЛЬ НАЧАЛАСЬ.':'ВЫЗОВ ОТКЛОНЁН.';await loadPvpDuels();}
- catch(error){if(status)status.textContent='НЕ УДАЛОСЬ ОБРАБОТАТЬ ВЫЗОВ: '+error.message;await loadPvpDuels();}
-}
-async function cancelPvpChallenge(duelId){
- const status=document.getElementById('pvpStatus');
- try{await window.VEK_ONLINE.request('/api/pvp/cancel',{duelId});if(status)status.textContent='ВЫЗОВ ОТМЕНЁН.';await loadPvpDuels();}
- catch(error){if(status)status.textContent='НЕ УДАЛОСЬ ОТМЕНИТЬ ВЫЗОВ: '+error.message;}
-}
-async function submitPvpAction(duelId,expectedSeq,action){
- const status=document.getElementById('pvpStatus');
- try{
-  const actionId=(globalThis.crypto?.randomUUID?.()||('pvp-'+Date.now()+'-'+Math.random().toString(36).slice(2))).toString();
-  const result=await window.VEK_ONLINE.request('/api/pvp/action',{duelId,expectedSeq,action,actionId});
-  if(status)status.textContent=result.notice||'ХОД ПРИНЯТ СЕРВЕРОМ.';
-  await loadPvpDuels();
- }catch(error){if(status)status.textContent='ХОД НЕ ПРИНЯТ: '+error.message;await loadPvpDuels();}
+ }catch(error){if(status)status.textContent='АРЕНА: '+error.message;}
+ finally{pvpRenderBusy=false;}
 }
 function renderSocialSquad(data){
  const root=document.getElementById('squadContent');if(!root)return;root.replaceChildren();
