@@ -121,6 +121,7 @@
       const result=await request('/api/world/state',session.token);
       this.worldState=result;
       if(this.connected&&Number.isFinite(Number(result.onlineCount)))setStatus('СЕТЬ: ОНЛАЙН · ИГРОКОВ: '+Number(result.onlineCount),'online');
+      window.dispatchEvent(new CustomEvent('vek-world-state-updated',{detail:result}));
       return result;
     },
     async refreshMarket() {
@@ -209,6 +210,7 @@
         if(api.worldState&&Number.isFinite(Number(result.onlineCount))){
           api.worldState={...api.worldState,onlineCount:Number(result.onlineCount)};
           setStatus('СЕТЬ: ОНЛАЙН · ИГРОКОВ: '+Number(result.onlineCount),'online');
+          window.dispatchEvent(new CustomEvent('vek-world-state-updated',{detail:api.worldState}));
         }
       }catch{}finally{presenceBusy=false;}
     };
