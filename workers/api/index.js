@@ -698,10 +698,21 @@ async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
   if (url.pathname === "/api/health" && request.method === "GET") return response({ ok: true, service: "vek-games-online", apiVersion: 1 });
+  if(url.pathname==="/api/world/presence"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    const now=Math.floor(Date.now()/1000);
+    await env.DB.prepare("UPDATE players SET updated_at=CASE WHEN updated_at < ? THEN ? ELSE updated_at END WHERE telegram_id=?").bind(now-30,now,playerId).run();
+    const online=await env.DB.prepare("SELECT COUNT(*) AS online_count FROM players WHERE updated_at >= ?").bind(now-90).first();
+    return response({ok:true,onlineCount:Math.max(0,Number(online?.online_count)||0),lastSeenAt:now});
+  }
   if(url.pathname==="/api/world/state"&&request.method==="GET"){
     const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
     const now=Math.floor(Date.now()/1000),regions=await ensureWorldState(env,now);
-    return response({ok:true,cycleSeconds:21600,regions,updatedAt:now});
+    const online=await env.DB.prepare("SELECT COUNT(*) AS online_count FROM players WHERE updated_at >= ?").bind(now-90).first();
+    const activeRows=await env.DB.prepare("SELECT region_id,COUNT(DISTINCT player_id) AS active_count FROM (SELECT player_id,region_id FROM expedition_runs WHERE status='active' UNION ALL SELECT sm.player_id,se.region_id FROM squad_expedition_members sm JOIN squad_expeditions se ON se.id=sm.run_id WHERE se.status='active') GROUP BY region_id").all();
+    const activeByRegion=Object.fromEntries((activeRows.results||[]).map(row=>[row.region_id,Math.max(0,Number(row.active_count)||0)]));
+    const populatedRegions=regions.map(region=>({...region,active_players:activeByRegion[region.region_id]||0}));
+    return response({ok:true,cycleSeconds:21600,regions:populatedRegions,onlineCount:Math.max(0,Number(online?.online_count)||0),updatedAt:now});
   }
 
   if (url.pathname === "/api/auth/telegram" && request.method === "POST") {
@@ -722,12 +733,12 @@ async function handle(request, env) {
     if (!playerId) return response({ error: "unauthorized" }, 401);
     const me = await env.DB.prepare("SELECT public_id FROM players WHERE telegram_id = ?").bind(playerId).first();
     if (!me?.public_id) return response({ error: "social_profile_unavailable" }, 503);
-    const friends = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name,s.snapshot_json FROM player_friends f JOIN players p ON p.telegram_id = CASE WHEN f.player_low = ? THEN f.player_high ELSE f.player_low END LEFT JOIN player_saves s ON s.player_id = p.telegram_id WHERE (f.player_low = ? OR f.player_high = ?) AND f.status = 'accepted' ORDER BY p.first_name LIMIT 100").bind(playerId,playerId,playerId).all()).results || [];
+    const friends = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name,p.updated_at,s.snapshot_json FROM player_friends f JOIN players p ON p.telegram_id = CASE WHEN f.player_low = ? THEN f.player_high ELSE f.player_low END LEFT JOIN player_saves s ON s.player_id = p.telegram_id WHERE (f.player_low = ? OR f.player_high = ?) AND f.status = 'accepted' ORDER BY p.first_name LIMIT 100").bind(playerId,playerId,playerId).all()).results || [];
     const incoming = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name FROM player_friends f JOIN players p ON p.telegram_id = f.requested_by WHERE (f.player_low = ? OR f.player_high = ?) AND f.status = 'pending' AND f.requested_by <> ? ORDER BY f.created_at DESC LIMIT 50").bind(playerId,playerId,playerId).all()).results || [];
     const outgoing = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name FROM player_friends f JOIN players p ON p.telegram_id = CASE WHEN f.player_low = ? THEN f.player_high ELSE f.player_low END WHERE (f.player_low = ? OR f.player_high = ?) AND f.status = 'pending' AND f.requested_by = ? ORDER BY f.created_at DESC LIMIT 50").bind(playerId,playerId,playerId,playerId).all()).results || [];
     const publicSummary = row => {
       let snapshot = {}; try { snapshot = JSON.parse(row.snapshot_json || "{}"); } catch {}
-      return { publicId:row.public_id,username:row.username || null,firstName:row.first_name || "Выживший",level:Math.max(1,Number(snapshot.level)||1),playerClass:typeof snapshot.playerClass==="string"?snapshot.playerClass:"scout",bossesDefeated:Math.max(0,Number(snapshot.bossesDefeated)||0) };
+      return { publicId:row.public_id,username:row.username || null,firstName:row.first_name || "Выживший",online:Number(row.updated_at)>=Math.floor(Date.now()/1000)-90,level:Math.max(1,Number(snapshot.level)||1),playerClass:typeof snapshot.playerClass==="string"?snapshot.playerClass:"scout",bossesDefeated:Math.max(0,Number(snapshot.bossesDefeated)||0) };
     };
     const contact = row => ({ publicId:row.public_id,username:row.username || null,firstName:row.first_name || "Выживший" });
     return response({ ok:true,profile:{publicId:me.public_id},friends:friends.map(publicSummary),incoming:incoming.map(contact),outgoing:outgoing.map(contact) });
@@ -1063,8 +1074,8 @@ async function handle(request, env) {
     const membership = await env.DB.prepare("SELECT s.id,s.name,s.leader_id,s.created_at,m.role FROM player_squad_members m JOIN player_squads s ON s.id=m.squad_id WHERE m.player_id=?").bind(playerId).first();
     const invitations = (await env.DB.prepare("SELECT s.id,s.name,s.leader_id,p.public_id,p.username,p.first_name FROM player_squad_invites i JOIN player_squads s ON s.id=i.squad_id JOIN players p ON p.telegram_id=s.leader_id WHERE i.player_id=? AND i.status='pending' ORDER BY i.created_at DESC LIMIT 20").bind(playerId).all()).results || [];
     if (!membership) return response({ ok:true,squad:null,invitations });
-    const members = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name,m.role,s.snapshot_json FROM player_squad_members m JOIN players p ON p.telegram_id=m.player_id LEFT JOIN player_saves s ON s.player_id=p.telegram_id WHERE m.squad_id=? ORDER BY CASE WHEN m.role='leader' THEN 0 ELSE 1 END,m.joined_at LIMIT 4").bind(membership.id).all()).results || [];
-    const roster = members.map(row => { let snap={}; try { snap=JSON.parse(row.snapshot_json||"{}"); } catch {} return { publicId:row.public_id,username:row.username||null,firstName:row.first_name||"Выживший",role:row.role,level:Math.max(1,Number(snap.level)||1),playerClass:typeof snap.playerClass==="string"?snap.playerClass:"scout" }; });
+    const members = (await env.DB.prepare("SELECT p.public_id,p.username,p.first_name,p.updated_at,m.role,s.snapshot_json FROM player_squad_members m JOIN players p ON p.telegram_id=m.player_id LEFT JOIN player_saves s ON s.player_id=p.telegram_id WHERE m.squad_id=? ORDER BY CASE WHEN m.role='leader' THEN 0 ELSE 1 END,m.joined_at LIMIT 4").bind(membership.id).all()).results || [];
+    const roster = members.map(row => { let snap={}; try { snap=JSON.parse(row.snapshot_json||"{}"); } catch {} return { publicId:row.public_id,username:row.username||null,firstName:row.first_name||"Выживший",role:row.role,online:Number(row.updated_at)>=Math.floor(Date.now()/1000)-90,level:Math.max(1,Number(snap.level)||1),playerClass:typeof snap.playerClass==="string"?snap.playerClass:"scout" }; });
     return response({ ok:true,squad:{id:membership.id,name:membership.name,leader:membership.leader_id===playerId,members:roster},invitations });
   }
 
