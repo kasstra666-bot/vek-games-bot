@@ -1,0 +1,39 @@
+name: VEK AI Developer · Zero-budget audit
+
+on:
+  schedule:
+    - cron: "0 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vek-ai-developer-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Repository health audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out current repository state
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run zero-budget audit cycle
+        run: node scripts/vek-ai-developer-audit.mjs
+
+      - name: Store audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vek-ai-developer-audit-${{ github.run_id }}
+          path: vek-ai-developer-audit.md
+          if-no-files-found: ignore
+          retention-days: 14
