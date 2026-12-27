@@ -396,7 +396,7 @@ function generatedGearInfo(itemId){
   for(const [stat,value] of Object.entries(item.base))bonus[stat]=Math.max(1,Math.round(value*mult));
   return {slot,rarity,bonus,name:loc.theme+" "+loc.names[variant]+" комплект: "+item.forms[variant]+" "+variants[variant]};
 }
-function serverGearSlot(itemId){
+function resolveGeneratedGearSlotVEK(itemId){
   if(Object.prototype.hasOwnProperty.call(SERVER_GEAR_SLOTS,itemId))return SERVER_GEAR_SLOTS[itemId];
   return generatedGearInfo(itemId)?.slot||null;
 }
@@ -1752,7 +1752,7 @@ async function handle(request, env) {
     const action = body.action, itemId = typeof body.itemId === "string" ? body.itemId : "", slot = typeof body.slot === "string" ? body.slot : "";
     const expectedRevision = body.expectedRevision;
     if (!["equip","unequip"].includes(action) || typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_gear_request" }, 400);
-    if (action === "equip" && !serverGearSlot(itemId)) return response({ error: "unknown_equipment" }, 400);
+    if (action === "equip" && !resolveGeneratedGearSlotVEK(itemId)) return response({ error: "unknown_equipment" }, 400);
     if (action === "unequip" && !["head","body","legs","feet","hands","back"].includes(slot)) return response({ error: "invalid_equipment_slot" }, 400);
     const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!saved) return response({ error: "player_save_unavailable" }, 404);
@@ -1760,7 +1760,7 @@ async function handle(request, env) {
     let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
     snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
     snapshot.equipment = snapshot.equipment && typeof snapshot.equipment === "object" && !Array.isArray(snapshot.equipment) ? snapshot.equipment : {};
-    const targetSlot = action === "equip" ? serverGearSlot(itemId) : slot;
+    const targetSlot = action === "equip" ? resolveGeneratedGearSlotVEK(itemId) : slot;
     if (action === "equip") {
       if (!Number.isSafeInteger(Number(snapshot.inventory[itemId])) || Number(snapshot.inventory[itemId]) < 1) return response({ error: "item_not_owned" }, 409);
       const previous = snapshot.equipment[targetSlot];
