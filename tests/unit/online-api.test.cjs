@@ -2473,3 +2473,41 @@ test('player progression mutations are rejected while an expedition activity loc
   assert.equal((await response.json()).error,'player_in_expedition');
   assert.equal(calls.some(call=>call.kind==='run'&&call.sql.includes('UPDATE player_saves')),false);
 });
+
+test('development login endpoint is absent unless the dedicated dev Worker flag is enabled', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makePlayerEnv();
+  const response = await worker.fetch(new Request('https://api.example/api/auth/dev', {
+    method: 'POST',
+    headers: { origin: 'https://vek-games-dev.kasstra666.workers.dev', 'content-type': 'application/json' },
+    body: '{}'
+  }), fixture.env);
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).error, 'not_found');
+});
+
+test('development login requires the exact isolated dev origin and creates a server session', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makePlayerEnv();
+  fixture.env.DEV_MODE = 'true';
+  fixture.env.DEV_ORIGIN = 'https://vek-games-dev.kasstra666.workers.dev';
+  const denied = await worker.fetch(new Request('https://api.example/api/auth/dev', {
+    method: 'POST',
+    headers: { origin: 'https://vek-games-bot.kasstra666.workers.dev', 'content-type': 'application/json' },
+    body: '{}'
+  }), fixture.env);
+  assert.equal(denied.status, 403);
+
+  const allowed = await worker.fetch(new Request('https://api.example/api/auth/dev', {
+    method: 'POST',
+    headers: { origin: fixture.env.DEV_ORIGIN, 'content-type': 'application/json' },
+    body: '{}'
+  }), fixture.env);
+  assert.equal(allowed.status, 200);
+  const payload = await allowed.json();
+  assert.equal(payload.ok, true);
+  assert.equal(payload.player.id, '9000000001');
+  assert.ok(payload.token);
+  assert.ok(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT INTO players')));
+  assert.ok(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT INTO sessions')));
+});
