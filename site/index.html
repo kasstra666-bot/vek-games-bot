@@ -5120,6 +5120,20 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 @media(prefers-reduced-motion:reduce){#shelter .shelter-facility,#shelter .shelter-staff-card{transition:none!important}}
 
 
+
+/* Inventory equipment cards: prevent long gear labels and bonuses from colliding on narrow screens. */
+#inventory #equipmentSlots .gear-slot{height:auto;min-height:0;align-items:stretch;gap:5px}
+#inventory #equipmentSlots .gear-slot .gear-slot-body{width:100%;min-width:0;align-items:flex-start;gap:7px}
+#inventory #equipmentSlots .gear-slot .gear-slot-copy{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#inventory #equipmentSlots .gear-slot .gear-slot-copy b{overflow-wrap:anywhere;word-break:normal;line-height:1.35}
+#inventory #equipmentSlots .gear-slot>small:not(:first-child){max-width:100%;overflow-wrap:anywhere;white-space:normal}
+#inventory #equipmentSlots .gear-slot .rarity{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:390px){
+ #inventory #equipmentSlots .gear-slot{padding:8px}
+ #inventory #equipmentSlots .gear-slot .gear-slot-body{gap:6px}
+ #inventory #equipmentSlots .gear-slot .gear-slot-visual{flex-basis:44px;width:44px;height:44px}
+ #inventory #equipmentSlots .gear-slot .gear-slot-copy b{font-size:10px}
+}
 </style>
 
 </body>
