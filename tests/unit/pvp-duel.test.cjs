@@ -293,6 +293,19 @@ test('PvP matchmaking requires authentication and validates the selected region'
   assert.equal((await invalid.json()).error,'invalid_pvp_region');
 });
 
+test('PvP matchmaking filters the Elo window with an indexable range',async()=>{
+  const f=queueFixture({candidate:{player_id:challenged,rating:1010,first_name:'Сталкер',snapshot_json:'{"health":90}'}});
+  const r=await queueCall(f,'/api/pvp/queue/join',{regionId:'factory'});
+  assert.equal(r.status,201);
+  const candidate=f.calls.find(call=>call.kind==='first'&&call.sql.includes('pvp_duel_queue q JOIN players'));
+  assert.ok(candidate);
+  assert.ok(candidate.sql.includes('q.rating BETWEEN ? AND ?'));
+  assert.ok(!candidate.sql.includes('ABS(q.rating-?)<=?'));
+  assert.equal(candidate.values[2],880);
+  assert.equal(candidate.values[3],1180);
+  assert.equal(candidate.values[4],1030);
+});
+
 test('PvP matchmaking queues a healthy available player when no candidate is found',async()=>{
   const f=queueFixture();
   const r=await queueCall(f,'/api/pvp/queue/join',{regionId:'park'});
