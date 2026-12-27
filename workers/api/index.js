@@ -283,7 +283,7 @@ const SERVER_RESOURCE_SELL_PRICES = {
  wildMushroom:4,resin:9,bioSample:23,moonPetal:44,heartwood:90,
  steelBearing:5,ceramicPlate:11,servoMotor:26,reactorGlass:49,singularityCore:110
 };
-const SERVER_GEAR_SLOTS = { jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back" };
+const SERVER_GEAR_SLOTS = { jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back",echo_visor:"head",neon_carapace:"body",bio_frame:"back",omega_grips:"hands" };
 function serverGearSlot(itemId) {
   if (Object.prototype.hasOwnProperty.call(SERVER_GEAR_SLOTS, itemId)) return SERVER_GEAR_SLOTS[itemId];
   const generated = /^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(String(itemId || ""));
@@ -391,6 +391,8 @@ const COMBAT_GEAR = {
   boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1}
 };
 function serverGeneratedGearBonus(itemId) {
+  const crafted = { echo_visor:{defense:5,agility:2}, neon_carapace:{defense:8,health:8,strength:2}, bio_frame:{health:22,agility:4}, omega_grips:{defense:13,strength:5} }[itemId];
+  if (crafted) return { ...crafted };
   const match=/^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(String(itemId||""));
   if(!match)return null;
   const zones={station:1,market:1.22,park:1.48,factory:1.78};
