@@ -846,8 +846,9 @@ test('post-campaign world boss is started only when the server contract is ready
     body:JSON.stringify({regionId:'station',taskIndex:0,worldBoss:true})
   }),{DB:fixture.DB});
   const locked=makeDb(1),denied=await send(locked);
-  assert.equal(denied.status,409);
-  assert.equal((await denied.json()).error,'world_contract_boss_unavailable');
+  const deniedBody=await denied.json();
+  assert.equal(denied.status,409,JSON.stringify(deniedBody));
+  assert.equal(deniedBody.error,'world_contract_boss_unavailable');
   assert.equal(locked.inserted,null);
   const ready=makeDb(2),started=await send(ready);
   assert.equal(started.status,201);
@@ -2353,8 +2354,9 @@ test('post-campaign regional boss hunt is authorized only by server directive pr
     method:'POST',headers:{authorization:'Bearer world-hunt-token','content-type':'application/json'},
     body:JSON.stringify({regionId:'station',taskIndex:0,worldBoss:true})
   }),{DB:deniedDB});
-  assert.equal(denied.status,409);
-  assert.equal((await denied.json()).error,'world_contract_boss_unavailable');
+  const deniedBody=await denied.json();
+  assert.equal(denied.status,409,JSON.stringify(deniedBody));
+  assert.equal(deniedBody.error,'world_contract_boss_unavailable');
 });
 
 test('post-campaign directive reward is claimed once with a revision-guarded server save', async () => {
@@ -2419,4 +2421,26 @@ test('player progression mutations are rejected while an expedition activity loc
   assert.equal(response.status,409);
   assert.equal((await response.json()).error,'player_in_expedition');
   assert.equal(calls.some(call=>call.kind==='run'&&call.sql.includes('UPDATE player_saves')),false);
+});
+
+
+test('squad reward shares are contribution-weighted and preserve the full reward',async()=>{
+  const {splitSquadReward}=await import('../../workers/api/index.js');
+  const shares=splitSquadReward(101,[{contribution:9},{contribution:1}]);
+  assert.deepEqual(shares,[84,17]);
+  assert.equal(shares.reduce((sum,value)=>sum+value,0),101);
+  assert.deepEqual(splitSquadReward(0,[{contribution:0},{contribution:0}]),[0,0]);
+});
+
+test('story decisions adjust server expedition reward and risk by region',async()=>{
+  const {serverStoryRegionFactor}=await import('../../workers/api/index.js');
+  assert.deepEqual(serverStoryRegionFactor({story:{decisionIds:{2:'deal'}}},'market'),{reward:1.12,risk:0.92});
+  assert.deepEqual(serverStoryRegionFactor({story:{finalEnding:'merge'}},'factory'),{reward:1.22,risk:0.82});
+  assert.deepEqual(serverStoryRegionFactor({},'station'),{reward:1,risk:1});
+});
+
+test('server market factor applies story discounts without exceeding the minimum floor',async()=>{
+  const {serverMarketFactor}=await import('../../workers/api/index.js');
+  assert.ok(Math.abs(serverMarketFactor({story:{decisionIds:{2:'deal'},finalEnding:'merge'}})-0.8096)<1e-9);
+  assert.equal(serverMarketFactor({story:{decisionIds:{},finalEnding:null}}),1);
 });

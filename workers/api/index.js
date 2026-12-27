@@ -1673,7 +1673,7 @@ async function handle(request, env) {
     if(squadActive)return response({error:"squad_expedition_active"},409);
     const health = Number(snapshot.health), level = Math.max(1, Math.floor(Number(snapshot.level) || 1));
     if (!Number.isFinite(health) || health <= 0) return response({ error: "insufficient_health" }, 409);
-    const now=Math.floor(Date.now()/1000);await expirePlayerPvpDuels(env,[playerId],now);
+    const now=Math.floor(Date.now()/1000);const activityLock=await playerMutationLock(env,playerId);if(activityLock)return response({error:activityLock},409);
     const scale=enemyScale(level),runId=crypto.randomUUID();
     const isWorldBoss=body.worldBoss===true;
     if(isWorldBoss){ensureServerWorldOps(snapshot);const contract=snapshot.worldOps?.contracts?.[regionId];if(snapshot.story?.completed!==true||!contract||Number(contract.runs)<2||contract.bossDone===true)return response({error:"world_contract_boss_unavailable"},409);}
@@ -2342,7 +2342,7 @@ export class SquadRoom {
 }
 
 
-export { serverStoryRegionFactor, serverMarketFactor };
+export { serverStoryRegionFactor, serverMarketFactor, splitSquadReward };
 
 export default {
   async fetch(request, env) {
