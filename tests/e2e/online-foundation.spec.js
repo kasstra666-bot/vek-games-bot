@@ -92,7 +92,7 @@ test('Telegram city map displays the persistent shared world and active regional
     story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
   await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
   await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
-  await page.route('**/api/world/state', route => route.fulfill({json:{ok:true,cycleSeconds:21600,updatedAt:2,regions:[
+  await page.route('**/api/world/state', route => route.fulfill({json:{ok:true,cycleSeconds:21600,updatedAt:2,onlineCount:7,regions:[
     {region_id:'station',stability:72,threat:28,salvage_pressure:20,event_id:'signal_echo',event_title:'Эхо на частоте',event_description:'Под платформами повторяется неизвестный сигнал.',event_expires_at:21600},
     {region_id:'market',stability:52,threat:48,salvage_pressure:45,event_id:'black_exchange',event_title:'Чёрный обмен',event_description:'Ночной рынок открыл тайники.',event_expires_at:21600},
     {region_id:'park',stability:38,threat:62,salvage_pressure:65,event_id:'spore_bloom',event_title:'Споровое цветение',event_description:'Споры накрыли зелёную зону.',event_expires_at:21600},
@@ -104,6 +104,9 @@ test('Telegram city map displays the persistent shared world and active regional
   await page.evaluate(()=>show('worldmap'));
   await expect(page.locator('#sharedWorldState')).toContainText('УГРОЗА 76%');
   await expect(page.locator('#sharedWorldState')).toContainText('Утечка реактора');
+  await expect(page.locator('#sharedWorldState')).toContainText('АКТИВНЫЕ ОПЕРАТИВНИКИ · 7');
+  await page.evaluate(()=>{window.VEK_ONLINE.worldState={...window.VEK_ONLINE.worldState,onlineCount:9};window.dispatchEvent(new CustomEvent('vek-world-state-updated',{detail:window.VEK_ONLINE.worldState}));});
+  await expect(page.locator('#sharedWorldState')).toContainText('АКТИВНЫЕ ОПЕРАТИВНИКИ · 9');
 });
 
 test('Telegram artifact equipment and shelter staff decisions are cloud-authoritative', async ({ page }) => {
