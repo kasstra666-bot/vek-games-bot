@@ -92,15 +92,21 @@ test('Telegram city map displays the persistent shared world and active regional
     story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
   await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
   await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
-  await page.route('**/api/world/state', route => route.fulfill({json:{ok:true,cycleSeconds:21600,updatedAt:2,regions:[
-    {region_id:'station',stability:72,threat:28,salvage_pressure:20,event_id:'signal_echo',event_title:'Эхо на частоте',event_description:'Под платформами повторяется неизвестный сигнал.',event_expires_at:21600},
-    {region_id:'market',stability:52,threat:48,salvage_pressure:45,event_id:'black_exchange',event_title:'Чёрный обмен',event_description:'Ночной рынок открыл тайники.',event_expires_at:21600},
-    {region_id:'park',stability:38,threat:62,salvage_pressure:65,event_id:'spore_bloom',event_title:'Споровое цветение',event_description:'Споры накрыли зелёную зону.',event_expires_at:21600},
-    {region_id:'factory',stability:24,threat:76,salvage_pressure:80,event_id:'reactor_leak',event_title:'Утечка реактора',event_description:'В промышленном секторе растёт радиация.',event_expires_at:21600}
+  let presenceCalls=0;
+  await page.route('**/api/world/presence', route => {presenceCalls++;return route.fulfill({json:{ok:true,onlineCount:7}});});
+  await page.route('**/api/world/state', route => route.fulfill({json:{ok:true,cycleSeconds:21600,updatedAt:2,onlineCount:7,regions:[
+    {region_id:'station',stability:72,threat:28,salvage_pressure:20,active_players:2,event_id:'signal_echo',event_title:'Эхо на частоте',event_description:'Под платформами повторяется неизвестный сигнал.',event_expires_at:21600},
+    {region_id:'market',stability:52,threat:48,salvage_pressure:45,active_players:0,event_id:'black_exchange',event_title:'Чёрный обмен',event_description:'Ночной рынок открыл тайники.',event_expires_at:21600},
+    {region_id:'park',stability:38,threat:62,salvage_pressure:65,active_players:0,event_id:'spore_bloom',event_title:'Споровое цветение',event_description:'Споры накрыли зелёную зону.',event_expires_at:21600},
+    {region_id:'factory',stability:24,threat:76,salvage_pressure:80,active_players:1,event_id:'reactor_leak',event_title:'Утечка реактора',event_description:'В промышленном секторе растёт радиация.',event_expires_at:21600}
   ]}}));
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
-  await expect(page.locator('#sharedWorldState')).toContainText('Эхо на частоте');
+  await expect.poll(()=>presenceCalls).toBeGreaterThan(0);
+  await expect(page.locator('#sharedWorldState')).toContainText('АКТИВНЫЕ ОПЕРАТИВНИКИ · 7');
+  await expect(page.locator('#sharedWorldState')).toContainText('В ЭКСПЕДИЦИИ · 2');
+  await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));});
+  await expect.poll(()=>presenceCalls).toBeGreaterThan(1);
   await page.evaluate(()=>show('worldmap'));
   await expect(page.locator('#sharedWorldState')).toContainText('УГРОЗА 76%');
   await expect(page.locator('#sharedWorldState')).toContainText('Утечка реактора');
