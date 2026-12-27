@@ -1016,10 +1016,21 @@ async function handle(request, env) {
     const duelId=String(url.searchParams.get("duelId")||"");
     if(!/^[a-f0-9-]{36}$/i.test(duelId))return response({error:"invalid_pvp_duel"},400);
     await expirePlayerPvpDuels(env,[playerId]);
-    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,status,region_id,combat_json,action_seq,created_at,updated_at,winner_id FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
+    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,status,region_id,combat_json,action_seq,created_at,updated_at,winner_id,turn_started_at FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
     if(!duel)return response({error:"pvp_duel_not_found"},404);
     let combat=null;try{combat=duel.combat_json?JSON.parse(duel.combat_json):null;}catch{return response({error:"pvp_state_corrupt"},409);}
-    return response({ok:true,duel:{id:duel.id,status:duel.status,regionId:duel.region_id,actionSeq:Number(duel.action_seq)||0,createdAt:duel.created_at,updatedAt:duel.updated_at,winner:duel.winner_id===playerId?"you":duel.winner_id?"opponent":null,yourTurn:duel.status==="active"&&combat?.turn===playerId,combat:combat?{round:combat.round,turn:combat.turn,players:Object.fromEntries(Object.entries(combat.players||{}).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}:null}});
+    let actionSeq=Number(duel.action_seq)||0,turnStartedAt=Number(duel.turn_started_at)||Number(duel.updated_at)||Math.floor(Date.now()/1000),now=Math.floor(Date.now()/1000);
+    if(duel.status==="active"&&combat?.turn&&now-turnStartedAt>=15){
+      const timedOut=combat.turn,other=timedOut===duel.challenger_id?duel.challenged_id:duel.challenger_id,actor=combat.players?.[timedOut],next=combat.players?.[other];
+      if(actor&&next){
+        actor.guard=true;next.energy=Math.min(6,(Number(next.energy)||0)+2);combat.turn=other;combat.round=(Number(combat.round)||1)+(other===duel.challenger_id?1:0);
+        const advanced=await env.DB.prepare("UPDATE pvp_duels SET combat_json=?,action_seq=action_seq+1,updated_at=?,turn_started_at=? WHERE id=? AND status='active' AND action_seq=? AND turn_started_at=?").bind(JSON.stringify(combat),now,now,duelId,actionSeq,turnStartedAt).run();
+        if(Number(advanced.meta?.changes||0)===1){actionSeq++;turnStartedAt=now;}
+        else{return response({error:"pvp_state_race",retryAfterMs:250},409);}
+      }
+    }
+    const deadline=turnStartedAt+15;
+    return response({ok:true,duel:{id:duel.id,status:duel.status,regionId:duel.region_id,actionSeq,createdAt:duel.created_at,updatedAt:duel.updated_at,turnStartedAt,turnDeadlineAt:deadline,remainingSeconds:Math.max(0,deadline-now),winner:duel.winner_id===playerId?"you":duel.winner_id?"opponent":null,yourTurn:duel.status==="active"&&combat?.turn===playerId,combat:combat?{round:combat.round,turn:combat.turn,players:Object.fromEntries(Object.entries(combat.players||{}).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}:null}});
   }
 
   if (url.pathname === "/api/pvp/action" && request.method === "POST") {
@@ -1082,8 +1093,8 @@ async function handle(request, env) {
         finalSaveRevisions.push({id,revision:revision+1});
       }
     }
-    let duelUpdate="UPDATE pvp_duels SET combat_json=?,action_seq=action_seq+1,last_action_id=?,status=?,winner_id=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND combat_json=?";
-    const duelBindings=[JSON.stringify(combat),actionId,status,winner,now,finished?now:null,duelId,seq,duel.combat_json];
+    let duelUpdate="UPDATE pvp_duels SET combat_json=?,action_seq=action_seq+1,last_action_id=?,status=?,winner_id=?,updated_at=?,turn_started_at=?,finished_at=? WHERE id=? AND status='active' AND action_seq=? AND combat_json=?";
+    const duelBindings=[JSON.stringify(combat),actionId,status,winner,now,finished?null:now,finished?now:null,duelId,seq,duel.combat_json];
     if(finished){
       duelUpdate+=" AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)";
       duelBindings.push(finalSaveRevisions[0].id,finalSaveRevisions[0].revision-1,finalSaveRevisions[1].id,finalSaveRevisions[1].revision-1);
