@@ -379,6 +379,18 @@ function addServerXp(snapshot, amount) {
   }
   return levels;
 }
+function splitSquadReward(total,entries){
+  const amount=Math.max(0,Math.min(1000000000,Math.floor(Number(total)||0)));
+  if(!entries.length)return [];
+  const weights=entries.map(entry=>1+Math.max(0,Math.min(1000000000,Math.floor(Number(entry.contribution)||0))));
+  const totalWeight=weights.reduce((sum,value)=>sum+value,0);
+  const allocations=weights.map(weight=>Math.floor(amount*weight/totalWeight));
+  let remainder=amount-allocations.reduce((sum,value)=>sum+value,0);
+  const order=weights.map((weight,index)=>({index,remainder:(amount*weight)%totalWeight}))
+    .sort((a,b)=>b.remainder-a.remainder||a.index-b.index);
+  for(let i=0;i<remainder;i++)allocations[order[i%order.length].index]++;
+  return allocations;
+}
 const SERVER_LOOT = {
   station:{common:["subwayCopper","scrap","fabric"],uncommon:["transitToken","cell","circuit"],rare:["signalCrystal","circuit","cell"],epic:["phaseCoil","core"],legendary:["echoRelic"]},
   market:{common:["marketSpice","fabric","scrap"],uncommon:["synthFiber","seed","cell"],rare:["holoChip","circuit","seed"],epic:["blackPass","core"],legendary:["neonDiamond"]},
@@ -1311,19 +1323,22 @@ async function handle(request, env) {
     let reward=null;
     const snapshotsToSave=[];
     if(stageCompleted&&result.combat.reward){
-      const rewardData=result.combat.reward,count=entries.length,xpBase=Math.floor((Number(rewardData.xp)||0)/count),coinBase=Math.floor((Number(rewardData.coins)||0)/count);
-      for(const entry of entries){
+      const rewardData=result.combat.reward,count=entries.length,xpShares=splitSquadReward(rewardData.xp,entries),coinShares=splitSquadReward(rewardData.coins,entries);
+      const xpBase=Math.min(...xpShares),coinBase=Math.min(...coinShares),actorIndex=entries.findIndex(entry=>entry.player_id===playerId);
+      for(let index=0;index<entries.length;index++){
+        const entry=entries[index];
         let snapshot=entry.player_id===playerId?result.snapshot:entry.snapshot;
         if(entry.player_id===playerId){
           snapshot.xp=Number(actorBefore.xp)||0;snapshot.level=Math.max(1,Number(actorBefore.level)||1);snapshot.skillPoints=Number(actorBefore.skillPoints)||0;snapshot.credits=Number(actorBefore.credits)||0;
         }
-        const xpShare=xpBase+(entry.player_id===playerId?(Number(rewardData.xp)||0)-xpBase*count:0);
-        const coinShare=coinBase+(entry.player_id===playerId?(Number(rewardData.coins)||0)-coinBase*count:0);
+        const xpShare=xpShares[index],coinShare=coinShares[index];
         addServerXp(snapshot,xpShare);snapshot.credits=(Number(snapshot.credits)||0)+coinShare;
         snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Отрядная вылазка: доля награды +"+xpShare+" XP, +"+coinShare+" ₡.");snapshot.log=snapshot.log.slice(0,6);
         snapshotsToSave.push({playerId:entry.player_id,revision:Number(entry.revision),snapshot});
       }
-      reward={xpPerMember:xpBase,creditsPerMember:coinBase,actorBonusXp:(Number(rewardData.xp)||0)-xpBase*count,actorBonusCredits:(Number(rewardData.coins)||0)-coinBase*count,drop:rewardData.drop||null,quantity:Number(rewardData.qty)||0,extra:rewardData.extra||null};
+      reward={xpPerMember:xpBase,creditsPerMember:coinBase,actorBonusXp:actorIndex>=0?xpShares[actorIndex]-xpBase:0,actorBonusCredits:actorIndex>=0?coinShares[actorIndex]-coinBase:0,
+        shares:entries.map((entry,index)=>({publicId:entry.public_id,firstName:entry.first_name||"Выживший",contribution:Math.max(0,Number(entry.contribution)||0)+(entry.player_id===playerId?contribution:0),xp:xpShares[index],credits:coinShares[index]})),
+        drop:rewardData.drop||null,quantity:Number(rewardData.qty)||0,extra:rewardData.extra||null};
     }else{
       snapshotsToSave.push({playerId,revision:Number(actor.revision),snapshot:result.snapshot});
     }
@@ -1399,11 +1414,11 @@ async function handle(request, env) {
     let event;try{event=JSON.parse(run.event_json||"null");}catch{return response({error:"squad_event_state_corrupt"},409);}if(!event)return response({error:"squad_event_missing"},409);
     const now=Math.floor(Date.now()/1000),world=await getWorldRegion(env,run.region_id,now),actorBefore=JSON.parse(JSON.stringify(actor.snapshot)),outcome=resolveServerEvent(actor.snapshot,{...run,event,world},choiceId);
     if(outcome.error)return response({error:outcome.error},400);
-    const count=entries.length,xpBase=Math.floor((Number(outcome.xp)||0)/count),coinBase=Math.floor((Number(outcome.coins)||0)/count),snapshotsToSave=[];
-    for(const entry of entries){
-      const snapshot=entry.player_id===playerId?actor.snapshot:entry.snapshot;
+    const count=entries.length,xpShares=splitSquadReward(outcome.xp,entries),coinShares=splitSquadReward(outcome.coins,entries),xpBase=Math.min(...xpShares),coinBase=Math.min(...coinShares),actorIndex=entries.findIndex(entry=>entry.player_id===playerId),snapshotsToSave=[];
+    for(let index=0;index<entries.length;index++){
+      const entry=entries[index],snapshot=entry.player_id===playerId?actor.snapshot:entry.snapshot;
       if(entry.player_id===playerId){snapshot.xp=Number(actorBefore.xp)||0;snapshot.level=Math.max(1,Number(actorBefore.level)||1);snapshot.skillPoints=Number(actorBefore.skillPoints)||0;snapshot.credits=Number(actorBefore.credits)||0;}
-      const xpShare=xpBase+(entry.player_id===playerId?(Number(outcome.xp)||0)-xpBase*count:0),coinShare=coinBase+(entry.player_id===playerId?(Number(outcome.coins)||0)-coinBase*count:0);
+      const xpShare=xpShares[index],coinShare=coinShares[index];
       addServerXp(snapshot,xpShare);snapshot.credits=(Number(snapshot.credits)||0)+coinShare;
       snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Отрядная вылазка: доля события +"+xpShare+" XP, +"+coinShare+" ₡.");snapshot.log=snapshot.log.slice(0,6);
       snapshotsToSave.push({playerId:entry.player_id,revision:Number(entry.revision),snapshot});
@@ -1411,7 +1426,7 @@ async function handle(request, env) {
     const safeChoice=["careful","bypass","scan","stabilize"].includes(choiceId),stabilityDelta=safeChoice?2:-1,threatDelta=safeChoice?-2:2,salvageDelta=safeChoice?-1:2;
     const status=Number(run.task_index)>=7?"completed":"active",stageType="intermission",nextSeq=currentSeq+1;
     const publicMembers=entries.map(entry=>({publicId:entry.public_id,firstName:entry.first_name||"Выживший",status:entry.status,contribution:Number(entry.contribution)||0}));
-    const publicResult={ok:true,runId,choice:choiceId,event:{rarity:event.rarity,title:event.title},outcome,reward:{xpPerMember:xpBase,creditsPerMember:coinBase,actorBonusXp:(Number(outcome.xp)||0)-xpBase*count,actorBonusCredits:(Number(outcome.coins)||0)-coinBase*count},snapshot:actor.snapshot,cloudSave:{schemaVersion:Number(actor.schema_version)||1,revision:Number(actor.revision)+1,updatedAt:now},worldContribution:{regionId:run.region_id,stability:stabilityDelta,threat:threatDelta},members:publicMembers,status,stageType,taskIndex:Number(run.task_index)||0,actionSeq:nextSeq};
+    const publicResult={ok:true,runId,choice:choiceId,event:{rarity:event.rarity,title:event.title},outcome,reward:{xpPerMember:xpBase,creditsPerMember:coinBase,actorBonusXp:actorIndex>=0?xpShares[actorIndex]-xpBase:0,actorBonusCredits:actorIndex>=0?coinShares[actorIndex]-coinBase:0,shares:entries.map((entry,index)=>({publicId:entry.public_id,firstName:entry.first_name||"Выживший",contribution:Math.max(0,Number(entry.contribution)||0),xp:xpShares[index],credits:coinShares[index]}))},snapshot:actor.snapshot,cloudSave:{schemaVersion:Number(actor.schema_version)||1,revision:Number(actor.revision)+1,updatedAt:now},worldContribution:{regionId:run.region_id,stability:stabilityDelta,threat:threatDelta},members:publicMembers,status,stageType,taskIndex:Number(run.task_index)||0,actionSeq:nextSeq};
     const eventState={...event,lastResult:{...publicResult,snapshot:undefined}};
     const revisionCase="CASE m.player_id "+entries.map(()=> "WHEN ? THEN ?").join(" ")+" ELSE -1 END",guardValues=entries.flatMap(entry=>[entry.player_id,Number(entry.revision)]);
     const runSql="UPDATE squad_expeditions SET stage_type=?,event_json=?,action_seq=action_seq+1,last_action_id=?,last_action_player_id=?,last_result_json=?,status=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND stage_type='event' AND action_seq=? AND (SELECT COUNT(*) FROM squad_expedition_members WHERE run_id=?)=? AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m LEFT JOIN player_saves ps ON ps.player_id=m.player_id WHERE m.run_id=? AND (ps.player_id IS NULL OR ps.revision!="+revisionCase+"))";
