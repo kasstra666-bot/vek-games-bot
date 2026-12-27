@@ -572,13 +572,13 @@ test('Telegram squad panel starts a shared assault and submits a server-authorit
   await page.route('**/api/social/squad/assault',route=>route.fulfill({json:{ok:true,assault}}));
   await page.route('**/api/social/squad/assault/start',async route=>{
     startPayload=route.request().postDataJSON();
-    assault={runId:'squad-run-0001',regionId:'market',taskIndex:0,combat:{name:'Неоновый рейдер',hp:40,maxHp:40},actionSeq:0,status:'active',members:[{publicId:'aaaaaaaaaaaa',firstName:'Командир',status:'active',contribution:0,health:100,energy:6,self:true}]};
+    assault={runId:'squad-run-0001',regionId:'market',taskIndex:0,combat:{name:'Неоновый рейдер',hp:40,maxHp:40},actionSeq:0,status:'active',members:[{publicId:'aaaaaaaaaaaa',firstName:'Командир',status:'active',online:true,contribution:0,health:100,energy:6,self:true},{publicId:'bbbbbbbbbbbb',firstName:'Разведчик',status:'active',online:false,contribution:0,health:90,energy:6,self:false}]};
     await route.fulfill({json:{ok:true,assault}});
   });
   await page.route('**/api/social/squad/assault/action',async route=>{
     actionPayload=route.request().postDataJSON();revision++;
     snapshot={...snapshot,credits:110,xp:10,health:98};
-    assault={...assault,combat:{...assault.combat,hp:0},actionSeq:1,status:'active',stageType:'intermission',taskIndex:0,members:[{...assault.members[0],contribution:40,health:98,energy:5}]};
+    assault={...assault,combat:{...assault.combat,hp:0},actionSeq:1,status:'active',stageType:'intermission',taskIndex:0,members:[{...assault.members[0],contribution:40,health:98,energy:5},assault.members[1]]};
     await route.fulfill({json:{ok:true,status:'active',stageType:'intermission',actionSeq:1,notice:'ЦЕЛЬ УНИЧТОЖЕНА',snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
   });
   await page.route('**/api/social/squad/assault/advance',async route=>{
@@ -599,6 +599,8 @@ test('Telegram squad panel starts a shared assault and submits a server-authorit
   await page.locator('#squadAssaultRegion').selectOption('market');
   await page.getByRole('button',{name:'НАЧАТЬ ВЫЛАЗКУ'}).click();
   await expect.poll(()=>startPayload).toEqual({regionId:'market',taskIndex:0});
+  await expect(page.locator('#squadAssaultContent')).toContainText('Командир · ТЫ · В СЕТИ');
+  await expect(page.locator('#squadAssaultContent')).toContainText('Разведчик · НЕТ СВЯЗИ');
   await page.getByRole('button',{name:'АТАКА · 1'}).click();
   await expect.poll(()=>actionPayload).toMatchObject({runId:'squad-run-0001',expectedSeq:0,action:'attack'});
   await expect(page.locator('#squadAssaultContent')).toContainText('ЦЕЛЬ УНИЧТОЖЕНА');
