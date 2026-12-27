@@ -137,7 +137,7 @@
     async startExpedition(regionId,taskIndex) {
       if(!this.combatReady) throw new Error('server_combat_not_ready');
       const result=await request('/api/expeditions/start',session.token,{regionId,taskIndex});
-      activeExpedition={runId:result.runId,regionId:result.regionId,taskIndex:result.taskIndex,enemy:result.enemy,event:result.event||null,combat:null,actionSeq:0};
+      activeExpedition={runId:result.runId,regionId:result.regionId,taskIndex:result.taskIndex,enemy:result.enemy,event:result.event||null,combat:null,actionSeq:0,combatFeatures:Array.isArray(result.combatFeatures)?result.combatFeatures:[]};
       this.activeExpedition=activeExpedition;
       return result;
     },
