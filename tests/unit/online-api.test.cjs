@@ -668,7 +668,7 @@ test('shared world endpoint initializes four persistent regions and rotates six-
       }
       return {meta:{changes:1}};
     },
-    async all(){if(sql.includes('COUNT(DISTINCT player_id) AS active_count'))return {results:[{region_id:'station',active_count:2},{region_id:'factory',active_count:1}]};return {results:Object.values(rows).sort((a,b)=>['station','market','park','factory'].indexOf(a.region_id)-['station','market','park','factory'].indexOf(b.region_id))};}
+    async all(){if(sql.includes('COUNT(DISTINCT player_id) AS active_count'))return {results:[{region_id:'station',active_count:2},{region_id:'factory',active_count:1}]};if(sql.includes('ROW_NUMBER() OVER'))return {results:[{region_id:'station',public_id:'survivor-a',first_name:'Ирма',actions:3,influence:8,contribution_rank:1},{region_id:'station',public_id:'survivor-b',first_name:'Янек',actions:1,influence:2,contribution_rank:2},{region_id:'factory',public_id:'survivor-c',first_name:'Сана',actions:2,influence:5,contribution_rank:1}]};return {results:Object.values(rows).sort((a,b)=>['station','market','park','factory'].indexOf(a.region_id)-['station','market','park','factory'].indexOf(b.region_id))};}
   };}};
   const request=()=>worker.fetch(new Request('https://api.example/api/world/state',{headers:{authorization:'Bearer test-session-token'}}),{DB});
   const first=await request();assert.equal(first.status,200);
@@ -677,6 +677,11 @@ test('shared world endpoint initializes four persistent regions and rotates six-
   assert.deepEqual(payload.regions.map(r=>r.active_players),[2,0,0,1]);
   assert.ok(payload.regions.every(r=>r.event_id&&r.event_title&&r.event_expires_at-r.event_started_at===21600));
   assert.ok(payload.regions.every(r=>Number.isInteger(r.active_players)&&r.active_players>=0));
+  assert.deepEqual(payload.regions[0].top_contributors.map(c=>[c.rank,c.firstName,c.actions,c.influence]),[[1,'Ирма',3,8],[2,'Янек',1,2]]);
+  assert.deepEqual(payload.regions[1].top_contributors,[]);
+  assert.deepEqual(payload.regions[3].top_contributors.map(c=>c.firstName),['Сана']);
+  assert.ok(payload.regions.every(r=>r.top_contributors.length<=3));
+  assert.ok(payload.regions.every(r=>r.top_contributors.every(c=>!Object.hasOwn(c,'player_id')&&!Object.hasOwn(c,'telegram_id'))));
   const revisions=payload.regions.map(r=>r.revision);
   const second=await request();assert.equal(second.status,200);
   const again=await second.json();assert.deepEqual(again.regions.map(r=>r.revision),revisions);
