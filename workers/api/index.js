@@ -837,6 +837,22 @@ async function handle(request, env) {
     return response(await createTelegramSession(user, env));
   }
 
+  if (url.pathname === "/api/player/profile" && request.method === "GET") {
+    const viewerId=await requirePlayer(request,env);
+    if(!viewerId)return response({error:"unauthorized"},401);
+    const publicId=String(url.searchParams.get("publicId")||"").trim().toLowerCase();
+    if(!/^[a-f0-9]{12}$/.test(publicId))return response({error:"invalid_public_id"},400);
+    const row=await env.DB.prepare("SELECT p.public_id,p.first_name,p.username,s.snapshot_json FROM players p JOIN player_saves s ON s.player_id=p.telegram_id WHERE p.public_id=?").bind(publicId).first();
+    if(!row)return response({error:"player_not_found"},404);
+    let snapshot;try{snapshot=JSON.parse(row.snapshot_json||"{}");}catch{return response({error:"profile_corrupt"},409);}
+    const stats=combatPlayerStats(snapshot),artifact=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact)||null;
+    const gear=Object.entries(snapshot.equipment||{}).filter(([,id])=>typeof id==="string"&&id).map(([slot,id])=>({slot,itemId:id}));
+    const classNames={scout:"Разведчик",soldier:"Боец",engineer:"Инженер",medic:"Медик"};
+    const rarityScore={common:0,uncommon:4,rare:10,epic:18,legendary:30};
+    const power=Math.max(1,Math.round(stats.strength*5+stats.defense*4+stats.agility*3+stats.health*.5+(Number(snapshot.level)||1)*10+(rarityScore[artifact?.rarity]||0)));
+    return response({ok:true,profile:{publicId:row.public_id,firstName:row.first_name||row.username||"Выживший",level:Math.max(1,Number(snapshot.level)||1),playerClass:snapshot.playerClass||"scout",className:classNames[snapshot.playerClass]||"Выживший",power,stats:{strength:stats.strength,defense:stats.defense,agility:stats.agility,health:stats.health},gear,artifact:artifact?{name:artifact.name||"Артефакт",rarity:artifact.rarity||"common",icon:artifact.icon||"✦",bonus:artifact.bonus||{}}:null,duels:{wins:0,losses:0}}});
+  }
+
   if (url.pathname === "/api/social/overview" && request.method === "GET") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
@@ -970,8 +986,9 @@ async function handle(request, env) {
     if (!playerId) return response({ error:"unauthorized" },401);
     const now=Math.floor(Date.now()/1000);
     await expirePlayerPvpDuels(env,[playerId],now);
-    const rows = (await env.DB.prepare("SELECT d.id,d.challenger_id,d.challenged_id,d.status,d.region_id,d.action_seq,d.created_at,d.updated_at,d.winner_id,p1.public_id AS challenger_public_id,p1.first_name AS challenger_name,p2.public_id AS challenged_public_id,p2.first_name AS challenged_name FROM pvp_duels d JOIN players p1 ON p1.telegram_id=d.challenger_id JOIN players p2 ON p2.telegram_id=d.challenged_id WHERE (d.challenger_id=? OR d.challenged_id=?) AND d.status IN ('pending','active') ORDER BY d.updated_at DESC LIMIT 30").bind(playerId,playerId).all()).results || [];
-    return response({ok:true,duels:rows.map(row=>({id:row.id,status:row.status,regionId:row.region_id,actionSeq:Number(row.action_seq)||0,createdAt:row.created_at,updatedAt:row.updated_at,incoming:row.challenged_id===playerId,opponent:{publicId:row.challenger_id===playerId?row.challenged_public_id:row.challenger_public_id,firstName:row.challenger_id===playerId?(row.challenged_name||"Выживший"):(row.challenger_name||"Выживший")}}))});
+    const rows = (await env.DB.prepare("SELECT d.id,d.challenger_id,d.challenged_id,d.status,d.region_id,d.action_seq,d.created_at,d.updated_at,d.winner_id,p1.public_id AS challenger_public_id,p1.first_name AS challenger_name,p2.public_id AS challenged_public_id,p2.first_name AS challenged_name,s1.snapshot_json AS challenger_snapshot,s2.snapshot_json AS challenged_snapshot FROM pvp_duels d JOIN players p1 ON p1.telegram_id=d.challenger_id JOIN players p2 ON p2.telegram_id=d.challenged_id LEFT JOIN player_saves s1 ON s1.player_id=d.challenger_id LEFT JOIN player_saves s2 ON s2.player_id=d.challenged_id WHERE (d.challenger_id=? OR d.challenged_id=?) AND d.status IN ('pending','active') ORDER BY d.updated_at DESC LIMIT 30").bind(playerId,playerId).all()).results || [];
+    const powerOf=raw=>{try{const snap=JSON.parse(raw||"{}"),stats=combatPlayerStats(snap),artifact=(snap.artifacts||[]).find(x=>x&&x.uid===snap.equippedArtifact);const rarity={common:0,uncommon:4,rare:10,epic:18,legendary:30};return Math.max(1,Math.round(stats.strength*5+stats.defense*4+stats.agility*3+stats.health*.5+(Number(snap.level)||1)*10+(rarity[artifact?.rarity]||0)));}catch{return 0;}};
+    return response({ok:true,duels:rows.map(row=>{const incoming=row.challenged_id===playerId,opponentIsChallenger=row.challenger_id!==playerId;return {id:row.id,status:row.status,regionId:row.region_id,actionSeq:Number(row.action_seq)||0,createdAt:row.created_at,updatedAt:row.updated_at,incoming,opponent:{publicId:opponentIsChallenger?row.challenger_public_id:row.challenged_public_id,firstName:opponentIsChallenger?(row.challenger_name||"Выживший"):(row.challenged_name||"Выживший"),power:powerOf(opponentIsChallenger?row.challenger_snapshot:row.challenged_snapshot)}};})});
   }
 
   if (url.pathname === "/api/pvp/leaderboard" && request.method === "GET") {
