@@ -101,7 +101,7 @@ test('Telegram city map displays the persistent shared world and active regional
     {region_id:'factory',stability:24,threat:76,salvage_pressure:80,active_players:1,event_id:'reactor_leak',event_title:'Утечка реактора',event_description:'В промышленном секторе растёт радиация.',event_expires_at:21600}
   ]}}));
   await page.goto('/');
-  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕТЬ:');
   await expect.poll(()=>presenceCalls).toBeGreaterThan(0);
   await expect(page.locator('#sharedWorldState')).toContainText('АКТИВНЫЕ ОПЕРАТИВНИКИ · 7');
   await expect(page.locator('#sharedWorldState')).toContainText('В ЭКСПЕДИЦИИ · 2');
@@ -535,7 +535,7 @@ test('Telegram story boss is started and defeated only through the server combat
   expect(pageErrors).toEqual([]);
 });
 
-test('Telegram profile exposes a private contact code and supports sending friend requests', async ({ page }) => {
+test('Telegram network page exposes a private contact code and supports sending friend requests', async ({ page }) => {
   await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({contentType:'application/javascript',body:'window.Telegram = { WebApp: { initData: "signed-social-data", ready() {}, expand() {} } };'}));
   await page.route('**/api/auth/telegram', route => route.fulfill({json:{ok:true,token:'social-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'social-player',publicId:'a1b2c3d4e5f6'}}}));
   const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
@@ -547,7 +547,7 @@ test('Telegram profile exposes a private contact code and supports sending frien
   await page.goto('/');
   await page.getByRole('button',{name:'Пропустить'}).click();
   await page.locator('.more-nav-trigger').click();
-  await page.locator('#moreNav button[data-page="profile"]').click();
+  await page.locator('#moreNav button[data-page="network"]').click();
   await expect(page.locator('#socialOwnCode')).toContainText('a1b2c3d4e5f6');
   await expect(page.locator('#socialFriends')).toContainText('Ворон');
   await expect(page.locator('#socialFriends')).toContainText('В СЕТИ');
@@ -596,7 +596,7 @@ test('Telegram squad panel starts a shared assault and submits a server-authorit
   await page.goto('/');
   await page.getByRole('button',{name:'Пропустить'}).click();
   await page.locator('.more-nav-trigger').click();
-  await page.locator('#moreNav button[data-page="profile"]').click();
+  await page.locator('#moreNav button[data-page="network"]').click();
   await expect(page.locator('#squadAssaultPanel')).toBeVisible();
   await expect(page.locator('#squadContent')).toContainText('В СЕТИ');
   await page.locator('#squadAssaultRegion').selectOption('market');
