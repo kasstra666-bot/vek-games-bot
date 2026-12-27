@@ -164,6 +164,33 @@ test('ordinary factory combat victory advances engineer staff progression',async
   assert.deepEqual(f.state.shelterStaffProgress.engineer,{progress:0,rank:1});
 });
 
+test('server-authoritative stealth avoidance preserves the non-boss escape mechanic',async()=>{
+  const f=combatFixture();
+  const response=await action(f,{runId:f.run.id,actionId:'action-avoid-0001',expectedSeq:0,action:'avoid'});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.status,'abandoned');
+  assert.equal(result.combat.avoided,true);
+  assert.equal(result.combat.lost,undefined);
+  assert.equal(result.combat.energy,2);
+  assert.equal(result.combat.turns,0);
+  assert.ok(f.state.health<100&&f.state.health>=1);
+  assert.equal(f.state.credits,20);
+  assert.equal(f.state.xp,0);
+  assert.equal(f.run.status,'abandoned');
+});
+
+test('server rejects stealth avoidance against a boss without changing state',async()=>{
+  const f=combatFixture();
+  f.run.encounter_json=JSON.stringify({name:'Босс',hp:100,maxHp:100,attack:12,agility:5,skill:'boss_signal',rarity:'divine',boss:true});
+  const response=await action(f,{runId:f.run.id,actionId:'action-avoid-boss',expectedSeq:0,action:'avoid'});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'boss_cannot_avoid');
+  assert.equal(f.run.action_seq,0);
+  assert.equal(f.state.health,100);
+  assert.equal(f.batchCalls,0);
+});
+
 test('server rejects unaffordable heavy attacks without consuming the turn',async()=>{
   const f=combatFixture();
   const response=await action(f,{runId:f.run.id,actionId:'action-heavy-low-energy',expectedSeq:0,action:'heavy'});
