@@ -330,3 +330,34 @@ test('four bosses have distinct anatomy and three visibly evolving phase designs
   }
   expect(new Set(frames.map(frame => frame.boss)).size).toBe(4);
 });
+
+test('all twenty investigation thumbnails use distinct district and point scenes', async ({ page }) => {
+  await page.goto('/');
+  const frames = await page.evaluate(() => {
+    const regions = ['station', 'market', 'park', 'factory'];
+    const frames = [];
+    for (const region of regions) {
+      for (let point = 1; point <= 5; point += 1) {
+        const art = document.createElement('span');
+        art.className = 'mission-option-art mission-art-' + region + ' mission-point-' + point;
+        document.body.appendChild(art);
+        const style = getComputedStyle(art);
+        frames.push({
+          region,
+          point,
+          image: style.backgroundImage,
+          x: style.backgroundPositionX,
+          y: style.backgroundPositionY
+        });
+        art.remove();
+      }
+    }
+    return frames;
+  });
+  expect(frames).toHaveLength(20);
+  expect(frames.every(frame => frame.image.includes('expedition-atlas.svg'))).toBeTruthy();
+  expect(new Set(frames.map(frame => frame.x + '|' + frame.y)).size).toBe(20);
+  for (const region of ['station', 'market', 'park', 'factory']) {
+    expect(frames.filter(frame => frame.region === region)).toHaveLength(5);
+  }
+});
