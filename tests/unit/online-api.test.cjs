@@ -2076,3 +2076,27 @@ test('squad assault requires every member to be recently online before departure
   assert.equal((await response.json()).error,'squad_member_offline');
   assert.equal(fixture.calls.some(call=>call.sql?.includes('INSERT INTO squad_expeditions')),false);
 });
+
+
+test('player progression mutations are rejected while an expedition activity lock is held',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const calls=[];
+  const snapshot={skillPoints:2,skills:{},level:1,health:100};
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT snapshot_json, revision, schema_version FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision:1,schema_version:1};
+      if(sql.includes('SELECT activity_type FROM player_activity_locks'))return {activity_type:'solo'};
+      return null;
+    },
+    async run(){calls.push({kind:'run',sql,values:this.values});return {meta:{changes:1}};}
+  };}};
+  const response=await worker.fetch(new Request('https://api.example/api/player/skills/upgrade',{
+    method:'POST',headers:{authorization:'Bearer locked-player-token','content-type':'application/json'},
+    body:JSON.stringify({skillId:'power',expectedRevision:1})
+  }),{DB});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'player_in_expedition');
+  assert.equal(calls.some(call=>call.kind==='run'&&call.sql.includes('UPDATE player_saves')),false);
+});
