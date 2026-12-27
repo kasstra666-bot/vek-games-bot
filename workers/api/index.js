@@ -831,6 +831,7 @@ async function handle(request, env) {
     if(!Object.prototype.hasOwnProperty.call(REGION_ENCOUNTERS,regionId))return response({error:"invalid_pvp_region"},400);
     const now=Math.floor(Date.now()/1000);
     await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE expires_at<=?").bind(now).run();
+    await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='active' AND updated_at<=?").bind(now,now,now-900).run();
     const busy=await env.DB.prepare("SELECT 1 AS busy WHERE EXISTS (SELECT 1 FROM expedition_runs WHERE player_id=? AND status='active') OR EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=? AND e.status='active') OR EXISTS (SELECT 1 FROM pvp_duels WHERE status IN ('pending','active') AND (challenger_id=? OR challenged_id=?))").bind(playerId,playerId,playerId,playerId).first();
     if(busy)return response({error:"pvp_player_busy"},409);
     const ownSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
@@ -1047,6 +1048,7 @@ async function handle(request, env) {
     const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,region_id,status,created_at FROM pvp_duels WHERE id=? AND challenged_id=?").bind(duelId,playerId).first();
     if(!duel||duel.status!=="pending")return response({error:"pvp_challenge_not_found"},404);
     const now=Math.floor(Date.now()/1000);
+    await expirePlayerPvpDuels(env,[duel.challenger_id,playerId],now);
     if(now-Number(duel.created_at)>600){await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE id=? AND status='pending'").bind(now,now,duelId).run();return response({error:"pvp_challenge_expired"},409);}
     if(!accept){
       const declined=await env.DB.prepare("UPDATE pvp_duels SET status='declined',updated_at=?,finished_at=? WHERE id=? AND challenged_id=? AND status='pending'").bind(now,now,duelId,playerId).run();
@@ -1286,6 +1288,7 @@ async function handle(request, env) {
     if(membership.role!=="leader"||membership.leader_id!==playerId)return response({error:"squad_leader_required"},403);
     const now=Math.floor(Date.now()/1000);
     const memberRows=(await env.DB.prepare("SELECT sm.player_id,ps.snapshot_json,p.updated_at FROM player_squad_members sm LEFT JOIN player_saves ps ON ps.player_id=sm.player_id JOIN players p ON p.telegram_id=sm.player_id WHERE sm.squad_id=? ORDER BY sm.joined_at").bind(membership.id).all()).results||[];
+    await expirePlayerPvpDuels(env,memberRows.map(row=>row.player_id),now);
     if(!memberRows.length||memberRows.length>4)return response({error:"squad_members_unavailable"},409);
     const snapshots=[];
     for(const row of memberRows){
@@ -1574,7 +1577,9 @@ async function handle(request, env) {
     if(squadActive)return response({error:"squad_expedition_active"},409);
     const health = Number(snapshot.health), level = Math.max(1, Math.floor(Number(snapshot.level) || 1));
     if (!Number.isFinite(health) || health <= 0) return response({ error: "insufficient_health" }, 409);
-    const scale=enemyScale(level),now=Math.floor(Date.now()/1000),runId=crypto.randomUUID();
+    const now=Math.floor(Date.now()/1000);
+    await expirePlayerPvpDuels(env,[playerId],now);
+    const scale=enemyScale(level),runId=crypto.randomUUID();
     const isStoryBoss=serverBossForExpedition(snapshot,regionId,taskIndex),isBoss=isStoryBoss||randomFloat()<.012;
     let enemy=null,event=null;
     if(isBoss){
