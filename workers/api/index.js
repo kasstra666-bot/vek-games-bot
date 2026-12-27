@@ -539,7 +539,7 @@ const SERVER_ENEMY_MOVES = {
   overload:{mult:1.5},fortify:{heal:.07,guard:true},unstable:{mult:1.65},boss_signal:{mult:1.55,pierce:.35},boss_crown:{mult:1.7,bleed:true},boss_spore:{mult:1.45,pierce:.4,poison:true},boss_core:{mult:1.8,pierce:.3}
 };
 function resolveServerCombatAction(snapshot, combat, action, regionId) {
-  const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,artifact:3,avoid:0,flee:0};
+  const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:0,heal:2,artifact:3,avoid:0,flee:0};
   if (!Object.prototype.hasOwnProperty.call(costs,action)) return {error:"invalid_combat_action"};
   if (combat.defeated || combat.lost) return {error:"combat_finished"};
   const stats = combatPlayerStats(snapshot), maxHp = combatMaxHealth(snapshot,stats);
