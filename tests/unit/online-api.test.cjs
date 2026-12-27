@@ -618,6 +618,25 @@ test('server shop uses rotating stock, hourly limits and authoritative credits',
   assert.equal((await third.json()).error,'shop_hourly_limit');
 });
 
+test('server charges the same story-adjusted shop price shown by the post-campaign UI',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const hour=Math.floor(Date.now()/3600000);
+  const stock=[["helmet",45],["chest",100],["pants",55],["boots",85],["gloves",60],["backpack",140],["medkit",25],["bandage",14],["cell",35],["fabric",12],["scrap",10],["circuit",45],["cap",30],["vest",55],["cargo",42],["trackers",48],["grips",52],["fieldpack",75]]
+    .map(([id,price],i)=>({id,price,rank:((hour*9301+i*49297+233280)%233280)})).sort((a,b)=>a.rank-b.rank).slice(0,12);
+  const item=stock[0],expectedPrice=Math.max(1,Math.round(item.price*.88*.96));
+  const fixture=makeSkillEnv({credits:500,inventory:{},shopHour:hour,shopPurchases:{},
+    story:{decisionIds:{2:'deal'},finalEnding:'rewrite'}},2);
+  const response=await worker.fetch(new Request('https://api.example/api/player/shop/buy',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:item.id,expectedRevision:2})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.price,expectedPrice);
+  assert.equal(fixture.getSnapshot().credits,500-expectedPrice);
+  assert.equal(fixture.getSnapshot().inventory[item.id],1);
+});
+
 test('server resets shop limit by hour and sells only allowlisted resources owned by player', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const fixture=makeSkillEnv({credits:0,inventory:{scrap:2,helmet:1},shopHour:0,shopPurchases:{scrap:2}},8);
