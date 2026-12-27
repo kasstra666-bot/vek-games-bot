@@ -1665,6 +1665,10 @@ async function handle(request, env) {
     const saved = await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!saved) return response({ error: "save_not_migrated" }, 409);
     let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    const now=Math.floor(Date.now()/1000);
+    await expirePlayerPvpDuels(env,[playerId],now);
+    const mutationLock=await playerMutationLock(env,playerId);
+    if(mutationLock)return response({error:mutationLock},409);
     const scoutRank = Math.max(0, Math.min(3, Math.floor(Number(snapshot.shelterStaffProgress?.scout?.rank) || 0)));
     if (taskIndex > 4 + scoutRank) return response({ error: "scout_route_locked" }, 403);
     // Server expedition ownership is enforced by expedition_runs; a legacy local activeRun
@@ -1675,7 +1679,7 @@ async function handle(request, env) {
     if(squadActive)return response({error:"squad_expedition_active"},409);
     const health = Number(snapshot.health), level = Math.max(1, Math.floor(Number(snapshot.level) || 1));
     if (!Number.isFinite(health) || health <= 0) return response({ error: "insufficient_health" }, 409);
-    const scale=enemyScale(level),now=Math.floor(Date.now()/1000),runId=crypto.randomUUID();
+    const scale=enemyScale(level),runId=crypto.randomUUID();
     const isWorldBoss=body.worldBoss===true;
     if(isWorldBoss){ensureServerWorldOps(snapshot);const contract=snapshot.worldOps.contracts[regionId];if(snapshot.story?.completed!==true||contract.runs<2||contract.bossDone)return response({error:"world_contract_boss_unavailable"},409);}
     const isStoryBoss=serverBossForExpedition(snapshot,regionId,taskIndex),isBoss=isWorldBoss||isStoryBoss||randomFloat()<.012;
