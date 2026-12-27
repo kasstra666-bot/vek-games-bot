@@ -687,6 +687,7 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
     snapshot.log=snapshot.log.slice(0,6);
     return {ok:true,action,combat,snapshot,notice:"Победа: +"+xp+" XP, +"+coins+" ₡.",effect};
   }
+  const pendingStatusBeforeEnemyMove=combat.pendingPlayerStatus;
   const special = SERVER_ENEMY_MOVES[combat.skill];
   let enemyMult=1,pierce=0,specialNotice="";
   if (special && ((Number(combat.turns)||0)+1)%3===0) {
@@ -701,7 +702,7 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
   else {
     const dodge=Math.min(.65,stats.agility*.012+combatSkillBonus(snapshot,"dodge")/100), guaranteed=!!combat.guaranteedDodge;
     combat.guaranteedDodge=false;
-    if(guaranteed||randomFloat()<=dodge){combat.pendingPlayerStatus=null;notice+=" Уклонение от атаки.";}
+    if(guaranteed||randomFloat()<=dodge){if(combat.pendingPlayerStatus!==pendingStatusBeforeEnemyMove)combat.pendingPlayerStatus=null;notice+=" Уклонение от атаки.";}
     else {
       const armorMultiplier=combat.playerArmor?.turns>0?1-(combat.playerArmor.reduction||.35):1;
       if(combat.artifactShield){
