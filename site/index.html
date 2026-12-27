@@ -1581,6 +1581,115 @@ button:focus-visible,[role="button"]:focus-visible{
   .character-equipment-key span{font-size:9px;padding:5px 7px}
 }
 
+
+
+/* VEK GAMES — original creature atlas, boss phases and item rarity lighting */
+.combat-enemy-art{
+  background-image:url("./assets/combat-atlas.svg")!important;
+  background-size:400% 400%!important;
+  background-repeat:no-repeat!important;
+  background-color:#0b120f!important;
+  border-color:#647453;
+  box-shadow:inset 0 0 35px #020604aa,0 12px 24px #0009;
+}
+.combat-enemy-art:not(.boss-art){
+  animation:enemyBreath 4.8s ease-in-out infinite;
+}
+@keyframes enemyBreath{
+  0%,100%{filter:drop-shadow(0 12px 15px #0009) saturate(.82) brightness(.92)}
+  50%{filter:drop-shadow(0 14px 19px #000b) saturate(1.04) brightness(1.08)}
+}
+.combat-enemy-art.boss-art{
+  background-size:400% 400%!important;
+  filter:saturate(1.06) contrast(1.08);
+  border-width:2px;
+}
+.combat-enemy-art.boss-art:before{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  opacity:.3;background-size:cover;background-position:center;
+  mix-blend-mode:screen;transition:opacity .45s,filter .45s;
+}
+.combat-enemy-art.boss-station:before{background-image:url("./assets/location-station.webp");filter:hue-rotate(150deg)}
+.combat-enemy-art.boss-market:before{background-image:url("./assets/location-market.webp");filter:hue-rotate(275deg)}
+.combat-enemy-art.boss-park:before{background-image:url("./assets/location-park.webp");filter:hue-rotate(65deg)}
+.combat-enemy-art.boss-factory:before{background-image:url("./assets/location-factory.webp");filter:sepia(.5)}
+.combat-enemy-art.boss-phase-2:before{opacity:.42}
+.combat-enemy-art.boss-phase-3:before{opacity:.62;filter:contrast(1.35) saturate(1.4)}
+.combat-enemy-art.boss-phase-2{
+  box-shadow:0 0 25px currentColor,inset 0 0 30px #ffffff16;
+}
+.combat-enemy-art.boss-phase-3{
+  box-shadow:0 0 34px #f4ca75aa,inset 0 0 42px #ffb64a30;
+}
+.combat-enemy-art.boss-phase-3:after{
+  background:
+    repeating-linear-gradient(45deg,transparent 0 12px,#fff2 13px 14px),
+    radial-gradient(ellipse at center,#ffcf7555,transparent 70%);
+  opacity:.88;
+}
+.combat-enemy-art.boss-station{border-color:#74d7ef;box-shadow:0 0 22px #45c8ed66}
+.combat-enemy-art.boss-market{border-color:#f28be2;box-shadow:0 0 22px #d64ac966}
+.combat-enemy-art.boss-park{border-color:#b6df70;box-shadow:0 0 22px #8ecb4d66}
+.combat-enemy-art.boss-factory{border-color:#f2a35c;box-shadow:0 0 22px #ed7c3d66}
+.combat-enemy-art.boss-phase-3{animation:bossCorePulse 1.25s ease-in-out infinite alternate}
+@keyframes bossCorePulse{
+  from{filter:brightness(1.05) saturate(1.15)}
+  to{filter:brightness(1.42) saturate(1.55)}
+}
+/* Distinct loot silhouettes and rarity tiers */
+.item:has(.r-uncommon),.gear-slot:has(.r-uncommon),.artifact-item:has(.r-uncommon){
+  border-color:#4d986f;
+  box-shadow:inset 0 0 16px #4bd38a10;
+}
+.item:has(.r-rare),.gear-slot:has(.r-rare),.artifact-item:has(.r-rare){
+  border-color:#4d9dc4;
+  box-shadow:inset 0 0 18px #58c9ff17,0 0 12px #58c9ff12;
+}
+.item:has(.r-epic),.gear-slot:has(.r-epic),.artifact-item:has(.r-epic){
+  border-color:#9672c8;
+  box-shadow:inset 0 0 20px #a87bff1d,0 0 14px #a87bff19;
+}
+.item:has(.r-legendary),.gear-slot:has(.r-legendary),.artifact-item:has(.r-legendary){
+  border-color:#b58b42;
+  box-shadow:inset 0 0 22px #f5c75b20,0 0 17px #e8b54b20;
+}
+.item:has(.r-divine),.gear-slot:has(.r-divine),.artifact-item:has(.r-divine){
+  border-color:#d16bbd;
+  box-shadow:inset 0 0 24px #ff82e51f,0 0 20px #ff82e533;
+  animation:divineRelicPulse 2.8s ease-in-out infinite;
+}
+.item:has(.r-legendary) .item-art,.gear-slot:has(.r-legendary) .item-illustration{
+  filter:drop-shadow(0 0 8px #f0c15b77);
+}
+.item:has(.r-epic) .item-art,.gear-slot:has(.r-epic) .item-illustration{
+  filter:drop-shadow(0 0 8px #b18aff77);
+}
+.item:has(.r-divine) .item-art,.gear-slot:has(.r-divine) .item-illustration{
+  filter:drop-shadow(0 0 10px #ff83e5aa);
+}
+@keyframes divineRelicPulse{
+  0%,100%{box-shadow:inset 0 0 18px #ff82e518,0 0 12px #ff82e522}
+  50%{box-shadow:inset 0 0 28px #ff82e52d,0 0 23px #ff82e555}
+}
+.rarity{
+  text-shadow:0 0 9px currentColor;
+}
+.artifact-panel:has(.r-legendary){
+  border-color:#b58b42;
+  background:radial-gradient(ellipse at 0 0,#d5a84a24,transparent 65%),linear-gradient(145deg,#302817,#151a19);
+}
+.artifact-panel:has(.r-divine){
+  border-color:#d16bbd;
+  background:radial-gradient(ellipse at 50% 0,#e66bdc30,transparent 65%),linear-gradient(145deg,#2a1830,#151622);
+}
+@media(max-width:760px){
+  .combat-enemy-art{height:clamp(180px,58vw,250px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .combat-enemy-art,.combat-enemy-art.boss-phase-3,
+  .item:has(.r-divine){animation:none!important}
+}
+
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
