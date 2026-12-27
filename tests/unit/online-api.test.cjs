@@ -2027,7 +2027,7 @@ test('post-campaign regional boss hunt is authorized only by server directive pr
   const deniedSnapshot={...snapshot,worldOps:{contracts:{...snapshot.worldOps.contracts,station:{runs:1,bossDone:false,cycle:0}}}};
   const deniedDB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
     async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:JSON.stringify(deniedSnapshot)};return null;},
-    async run(){throw new Error('a locked world boss must not create an expedition');}
+    async run(){if(sql.includes('INSERT INTO expedition_runs'))throw new Error('a locked world boss must not create an expedition');return {meta:{changes:0}};}
   };}};
   const denied=await worker.fetch(new Request('https://api.example/api/expeditions/start',{
     method:'POST',headers:{authorization:'Bearer world-hunt-token','content-type':'application/json'},
@@ -2086,7 +2086,7 @@ test('player progression mutations are rejected while an expedition activity loc
     async first(){
       calls.push({kind:'first',sql,values:this.values});
       if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
-      if(sql.includes('SELECT snapshot_json, revision, schema_version FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision:1,schema_version:1};
+      if(sql.includes('SELECT snapshot_json, revision FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision:1};
       if(sql.includes('SELECT activity_type FROM player_activity_locks'))return {activity_type:'solo'};
       return null;
     },
