@@ -2957,7 +2957,7 @@ async function loadPvpHistory(){
  }catch(error){root.textContent='ИСТОРИЯ НЕДОСТУПНА: '+error.message;}
 }
 let pvpSyncBusy=false;
-async function loadPvpDuels(refreshStats=true){
+async async function loadPvpDuels(refreshStats=true){
  const root=document.getElementById('pvpDuels'),status=document.getElementById('pvpStatus'),online=window.VEK_ONLINE;
  if(!root||!online?.ready||pvpSyncBusy)return;
  pvpSyncBusy=true;
@@ -3007,7 +3007,7 @@ async function loadPvpDuels(refreshStats=true){
  }catch(error){if(status)status.textContent='НЕ УДАЛОСЬ ОБНОВИТЬ АРЕНУ: '+error.message;}
  finally{pvpSyncBusy=false;}
 }
-async function openPublicProfile(publicId){
+async async function openPublicProfile(publicId){
  if(!/^[a-f0-9]{12}$/.test(String(publicId||'')))return;
  const root=document.getElementById('publicProfileContent');if(!root)return;
  show('playerprofile');root.innerHTML='<p class="social-empty">ЗАГРУЗКА ЛИЧНОГО ДЕЛА…</p>';
