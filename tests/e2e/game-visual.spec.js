@@ -175,6 +175,8 @@ test('inventory and workshop filters preserve all gameplay actions', async ({ pa
     const filterGeometry = await page.locator('#inventoryFilters').evaluate(node => ({
       clientWidth: node.clientWidth,
       scrollWidth: node.scrollWidth,
+      rowLeft: node.getBoundingClientRect().left,
+      rowRight: node.getBoundingClientRect().right,
       buttons: [...node.querySelectorAll('button')].map(button => {
         const rect = button.getBoundingClientRect();
         return {left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom};
@@ -183,8 +185,8 @@ test('inventory and workshop filters preserve all gameplay actions', async ({ pa
     expect(filterGeometry.scrollWidth, 'all inventory filters should fit without horizontal scrolling on mobile').toBeLessThanOrEqual(filterGeometry.clientWidth + 1);
     expect(new Set(filterGeometry.buttons.map(button => button.top)).size, 'mobile filters should wrap into multiple visible rows').toBeGreaterThan(1);
     for (const button of filterGeometry.buttons) {
-      expect(button.left).toBeGreaterThanOrEqual(0);
-      expect(button.right).toBeLessThanOrEqual(filterGeometry.clientWidth + 1);
+      expect(button.left).toBeGreaterThanOrEqual(filterGeometry.rowLeft - 1);
+      expect(button.right).toBeLessThanOrEqual(filterGeometry.rowRight + 1);
     }
   }
   await artifactFilter.click();
