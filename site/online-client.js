@@ -57,7 +57,7 @@
         error.status = result.status;
         if (result.status === 409 && token && path !== '/api/player/save' &&
             (path.startsWith('/api/player/') || path.startsWith('/api/market/') || path === '/api/story/action' ||
-             path === '/api/expeditions/event/resolve' || path === '/api/expeditions/action')) {
+             path === '/api/expeditions/event/resolve' || path === '/api/expeditions/action' || path === '/api/world/contracts/claim')) {
           try {
             const fresh = await request('/api/player/save', token);
             api.snapshot = fresh.snapshot;
