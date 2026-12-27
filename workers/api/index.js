@@ -688,7 +688,10 @@ async function handle(request, env) {
     const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
     const now=Math.floor(Date.now()/1000),regions=await ensureWorldState(env,now);
     const online=await env.DB.prepare("SELECT COUNT(*) AS online_count FROM players WHERE updated_at >= ?").bind(now-90).first();
-    return response({ok:true,cycleSeconds:21600,regions,onlineCount:Math.max(0,Number(online?.online_count)||0),updatedAt:now});
+    const activeRows=await env.DB.prepare("SELECT region_id,COUNT(DISTINCT player_id) AS active_count FROM (SELECT player_id,region_id FROM expedition_runs WHERE status='active' UNION ALL SELECT sm.player_id,se.region_id FROM squad_expedition_members sm JOIN squad_expeditions se ON se.id=sm.run_id WHERE se.status='active' AND sm.status='active') GROUP BY region_id").all();
+    const activeByRegion=Object.fromEntries((activeRows.results||[]).map(row=>[row.region_id,Math.max(0,Number(row.active_count)||0)]));
+    const populatedRegions=regions.map(region=>({...region,active_players:activeByRegion[region.region_id]||0}));
+    return response({ok:true,cycleSeconds:21600,regions:populatedRegions,onlineCount:Math.max(0,Number(online?.online_count)||0),updatedAt:now});
   }
 
   if (url.pathname === "/api/auth/telegram" && request.method === "POST") {
