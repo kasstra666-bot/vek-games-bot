@@ -534,6 +534,21 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
     const regen=Math.min(maxHp-snapshot.health,Math.floor(maxHp*combatSkillBonus(snapshot,"regen")/100));
     if(regen>0)snapshot.health+=regen;
     combat.reward.regen=regen;
+    snapshot.runs=(Number(snapshot.runs)||0)+1;
+    advanceServerStory(snapshot,regionId,Number.isInteger(combat.taskIndex)?combat.taskIndex:0);
+    const staff=snapshot.shelterStaff||{},progress=snapshot.shelterStaffProgress||(snapshot.shelterStaffProgress={});
+    for(const id of ["engineer","quartermaster","scout"]){
+      if(id==="engineer"&&regionId!=="factory")continue;
+      if(!staff[id])continue;
+      const rankState=progress[id]||(progress[id]={progress:0,rank:0});
+      if((Number(rankState.rank)||0)<3){
+        rankState.progress=(Number(rankState.progress)||0)+1;
+        if(rankState.progress>=3){rankState.progress-=3;rankState.rank=Math.min(3,(Number(rankState.rank)||0)+1);}
+      }
+    }
+    snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];
+    snapshot.log.unshift(combat.name+": противник повержен — +"+coins+" ₡, +"+xp+" XP.");
+    snapshot.log=snapshot.log.slice(0,6);
     return {ok:true,action,combat,snapshot,notice:"Победа: +"+xp+" XP, +"+coins+" ₡.",effect};
   }
   const special = SERVER_ENEMY_MOVES[combat.skill];
