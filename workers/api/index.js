@@ -1445,7 +1445,7 @@ async function handle(request, env) {
     const runId = String(body.runId || ""), actionId = String(body.actionId || ""), action = String(body.action || "");
     const expectedSeq = Number(body.expectedSeq);
     if (!runId || runId.length > 64 || !/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId) || !Number.isInteger(expectedSeq) || expectedSeq < 0) return response({ error: "invalid_action_request" }, 400);
-    const run = await env.DB.prepare("SELECT id, region_id, encounter_json, combat_json, action_seq, last_action_id, status FROM expedition_runs WHERE id = ? AND player_id = ?").bind(runId,playerId).first();
+    const run = await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, combat_json, action_seq, last_action_id, status FROM expedition_runs WHERE id = ? AND player_id = ?").bind(runId,playerId).first();
     if (!run) return response({ error: "expedition_not_found" }, 404);
     if (run.last_action_id === actionId && run.combat_json) {
       const previous = JSON.parse(run.combat_json);
