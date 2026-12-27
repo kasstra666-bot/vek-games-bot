@@ -1916,3 +1916,41 @@ test('retrying a shop purchase with the old revision after a lost response canno
   assert.deepEqual(fixture.getSnapshot(),afterFirst);
   assert.equal(fixture.getRevision(),3);
 });
+
+
+test('world presence heartbeat requires an authenticated player and updates activity without touching the save', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const calls=[];
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT COUNT(*) AS online_count'))return {online_count:3};
+      return null;
+    },
+    async run(){calls.push({kind:'run',sql,values:this.values});return {meta:{changes:1}};}
+  };}};
+  const response=await worker.fetch(new Request('https://api.example/api/world/presence',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},body:'{}'
+  }),{DB});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.ok,true);
+  assert.equal(result.onlineCount,3);
+  const update=calls.find(call=>call.kind==='run'&&call.sql.includes('UPDATE players SET updated_at'));
+  assert.ok(update,'heartbeat should update the authenticated player activity timestamp');
+  assert.equal(update.values[2],'424242');
+  assert.equal(calls.some(call=>call.sql.includes('player_saves')),false,'presence must not read or mutate player saves');
+});
+
+test('world presence heartbeat rejects unauthenticated requests', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const calls=[];
+  const DB={prepare(sql){return {bind(){return this;},async first(){calls.push(sql);return null;},async run(){calls.push(sql);return {meta:{changes:0}};}};}};
+  const response=await worker.fetch(new Request('https://api.example/api/world/presence',{
+    method:'POST',headers:{'content-type':'application/json'},body:'{}'
+  }),{DB});
+  assert.equal(response.status,401);
+  assert.equal((await response.json()).error,'unauthorized');
+  assert.equal(calls.some(sql=>sql.includes('UPDATE players')),false);
+});
