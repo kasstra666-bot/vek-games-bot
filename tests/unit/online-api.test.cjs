@@ -1867,6 +1867,7 @@ test('Telegram browser login verifies signed widget data and creates a server se
   assert.equal(result.player.publicId, 'abcdef123456');
   assert.ok(result.token);
   assert.equal(fixture.calls.filter(call => call.kind === 'run' && call.sql.includes('INSERT INTO sessions')).length, 1);
+  assert.ok(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('DELETE FROM sessions WHERE expires_at<=?')), 'expired session tokens are pruned on login');
   assert.notEqual(fixture.calls.find(call => call.sql.includes('INSERT INTO sessions')).values[0], result.token, 'only the token hash is stored');
 });
 
