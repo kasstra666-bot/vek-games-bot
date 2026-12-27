@@ -57,7 +57,7 @@
         error.status = result.status;
         if (result.status === 409 && token && path !== '/api/player/save' &&
             (path.startsWith('/api/player/') || path.startsWith('/api/market/') || path === '/api/story/action' ||
-             path === '/api/expeditions/event/resolve' || path === '/api/expeditions/action')) {
+             path === '/api/expeditions/event/resolve' || path === '/api/expeditions/action' || path === '/api/world/contracts/claim')) {
           try {
             const fresh = await request('/api/player/save', token);
             api.snapshot = fresh.snapshot;
@@ -208,10 +208,12 @@
       presenceBusy=true;
       try{
         const result=await request('/api/world/presence',session.token,{});
-        if(api.worldState&&Number.isFinite(Number(result.onlineCount))){
-          api.worldState={...api.worldState,onlineCount:Number(result.onlineCount)};
+        if(Number.isFinite(Number(result.onlineCount))){
+          if(api.worldState){
+            api.worldState={...api.worldState,onlineCount:Number(result.onlineCount)};
+            window.dispatchEvent(new CustomEvent('vek-world-state-updated',{detail:api.worldState}));
+          }
           setStatus('СЕТЬ: ОНЛАЙН · ИГРОКОВ: '+Number(result.onlineCount),'online');
-          window.dispatchEvent(new CustomEvent('vek-world-state-updated',{detail:api.worldState}));
         }
       }catch{}finally{presenceBusy=false;}
     };
