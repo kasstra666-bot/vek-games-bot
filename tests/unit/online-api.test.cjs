@@ -1309,8 +1309,8 @@ test('social overview exposes only a 90-second online flag for friends and reque
   assert.equal(response.status,200);
   const data=await response.json();
   assert.deepEqual(data.friends.map(friend=>friend.online),[true,false]);
-  assert.equal(data.incoming[0].online,true);
-  assert.equal(data.outgoing[0].online,false);
+  assert.equal('online' in data.incoming[0],false);
+  assert.equal('online' in data.outgoing[0],false);
 });
 
 test('squad roster reports active presence without exposing precise last-seen time', async () => {
