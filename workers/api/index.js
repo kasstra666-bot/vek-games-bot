@@ -701,7 +701,7 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
   else {
     const dodge=Math.min(.65,stats.agility*.012+combatSkillBonus(snapshot,"dodge")/100), guaranteed=!!combat.guaranteedDodge;
     combat.guaranteedDodge=false;
-    if(guaranteed||randomFloat()<=dodge){notice+=" Уклонение от атаки.";}
+    if(guaranteed||randomFloat()<=dodge){combat.pendingPlayerStatus=null;notice+=" Уклонение от атаки.";}
     else {
       const armorMultiplier=combat.playerArmor?.turns>0?1-(combat.playerArmor.reduction||.35):1;
       if(combat.artifactShield){
@@ -1723,7 +1723,10 @@ async function handle(request, env) {
     if (!run) return response({ error: "expedition_not_found" }, 404);
     if (run.last_action_id === actionId && run.combat_json) {
       const previous = JSON.parse(run.combat_json);
-      if (previous.lastResult) return response({ ...previous.lastResult, actionSeq: Number(run.action_seq)||0, replayed: true });
+      if (previous.lastResult) {
+        const replayCombat={...previous};delete replayCombat.lastResult;
+        return response({ ...previous.lastResult, combat:replayCombat, actionSeq:Number(run.action_seq)||0, replayed:true });
+      }
     }
     if (run.status !== "active") return response({ error: "expedition_not_active" }, 409);
     const currentSeq = Number(run.action_seq)||0;
@@ -1757,7 +1760,15 @@ async function handle(request, env) {
     if(!runId||runId.length>64||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_event_request"},400);
     const run=await env.DB.prepare("SELECT id,region_id,task_index,event_json,action_seq,last_action_id,status FROM expedition_runs WHERE id=? AND player_id=?").bind(runId,playerId).first();
     if(!run)return response({error:"expedition_not_found"},404);
-    if(run.last_action_id===actionId&&run.event_json){let prior;try{prior=JSON.parse(run.event_json).lastResult;}catch{}if(prior)return response({...prior,actionSeq:Number(run.action_seq)||0,replayed:true});}
+    if(run.last_action_id===actionId&&run.event_json){
+      let prior;try{prior=JSON.parse(run.event_json).lastResult;}catch{}
+      if(prior){
+        const savedReplay=await env.DB.prepare("SELECT snapshot_json,revision,schema_version FROM player_saves WHERE player_id=?").bind(playerId).first();
+        if(!savedReplay)return response({error:"player_save_unavailable"},404);
+        let replaySnapshot;try{replaySnapshot=JSON.parse(savedReplay.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+        return response({...prior,snapshot:replaySnapshot,cloudSave:{schemaVersion:Number(savedReplay.schema_version)||1,revision:Number(savedReplay.revision)||1,updatedAt:prior.cloudSave?.updatedAt||0},actionSeq:Number(run.action_seq)||0,replayed:true});
+      }
+    }
     if(run.status!=="active")return response({error:"expedition_not_active"},409);
     if(Number(run.action_seq)!==expectedSeq)return response({error:"stale_action",actionSeq:Number(run.action_seq)||0},409);
     const saved=await env.DB.prepare("SELECT snapshot_json,revision,schema_version FROM player_saves WHERE player_id=?").bind(playerId).first();
@@ -2446,7 +2457,7 @@ export class SquadRoom {
 }
 
 
-export { addServerXp, combatPlayerStats, serverStoryRegionFactor, serverMarketFactor, serverGearSlot, serverGeneratedGearBonus, serverGearEffects, serverGearSetBonus };
+export { addServerXp, combatPlayerStats, resolveServerCombatAction, serverStoryRegionFactor, serverMarketFactor, serverGearSlot, serverGeneratedGearBonus, serverGearEffects, serverGearSetBonus };
 
 export default {
   async fetch(request, env) {
