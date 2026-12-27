@@ -74,7 +74,7 @@ def main():
     query_plans = {
         "idx_players_updated_at": "SELECT COUNT(*) FROM players WHERE updated_at>=1",
         "idx_expedition_active_region": "SELECT region_id,player_id FROM expedition_runs WHERE status='active'",
-        "idx_squad_expeditions_active_region": "SELECT region_id,id FROM squad_expeditions WHERE status='active'",
+        "idx_squad_expeditions_status_updated": "SELECT region_id,id FROM squad_expeditions WHERE status='active'",
         "idx_pvp_duel_queue_rating": "SELECT player_id FROM pvp_duel_queue WHERE rating BETWEEN 900 AND 1100",
     }
     for index_name, query in query_plans.items():
