@@ -3903,6 +3903,31 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 .class-card[data-class="medic"] .class-art{background-position:center,100% 50%}
 .class-card.selected .class-art{border-color:#74dce8;filter:saturate(1.02) contrast(1.08);box-shadow:0 0 18px #60eaff24,inset 0 0 18px #0008}
 @media(max-width:390px){.class-card .class-art{height:94px}}
+
+/* CC0 boss phase sprites: Stalker/Crawler and Ruin Warden. */
+.combat-enemy-art.boss-art.boss-station{
+ background-image:
+  url("https://res.cloudinary.com/dol86wsz1/image/upload/c_limit%2Cw_1600%2Cf_auto%2Cq_auto%3Agood/v1789885303/summer_transparent/nobg-42c02c1be124-1789885303284_1789885303284_pmgdny4f.png"),
+  url("./assets/enemy-sheet.webp") !important;
+ background-size:400% 100%,400% 400% !important;
+ background-position:0% 0%,100% 100% !important;
+ background-repeat:no-repeat;
+}
+.combat-enemy-art.boss-art.boss-station.boss-phase-1{background-position:0% 0%,100% 100% !important;filter:saturate(.8) brightness(.82)}
+.combat-enemy-art.boss-art.boss-station.boss-phase-2{background-position:66.666% 0%,100% 100% !important;filter:saturate(1.12) contrast(1.1) drop-shadow(0 0 12px #b3d4df88)}
+.combat-enemy-art.boss-art.boss-station.boss-phase-3{background-position:100% 0%,100% 100% !important;filter:saturate(1.35) contrast(1.18) drop-shadow(0 0 18px #c4efffaa)}
+.combat-enemy-art.boss-art.boss-factory{
+ background-image:
+  url("https://res.cloudinary.com/dol86wsz1/image/upload/c_limit%2Cw_1600%2Cf_auto%2Cq_auto%3Agood/v1786643416/summer_art/img-30c2117e-8207-401b-aa4d-6add90236aa9-1786643416370-0_1786643416371_77hutk19.png"),
+  url("./assets/enemy-sheet.webp") !important;
+ background-size:400% 500%,400% 400% !important;
+ background-position:0% 0%,100% 100% !important;
+ background-repeat:no-repeat;
+}
+.combat-enemy-art.boss-art.boss-factory.boss-phase-1{background-position:0% 0%,100% 100% !important;filter:saturate(.82) brightness(.86)}
+.combat-enemy-art.boss-art.boss-factory.boss-phase-2{background-position:0% 50%,100% 100% !important;filter:saturate(1.2) contrast(1.14) drop-shadow(0 0 13px #a6a4ff99)}
+.combat-enemy-art.boss-art.boss-factory.boss-phase-3{background-position:0% 75%,100% 100% !important;filter:saturate(1.35) contrast(1.2) drop-shadow(0 0 19px #8c8dffbb)}
+@media(prefers-reduced-motion:reduce){.combat-enemy-art.boss-art.boss-station,.combat-enemy-art.boss-art.boss-factory{animation:none}}
 </style>
 
 </body>
