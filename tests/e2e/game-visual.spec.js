@@ -361,3 +361,45 @@ test('all twenty investigation thumbnails use distinct district and point scenes
     expect(frames.filter(frame => frame.region === region)).toHaveLength(5);
   }
 });
+
+
+test('trade terminal and crafting cards remain readable and tappable on narrow screens', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="shop"]').click();
+  await expect(page.locator('.shop-tabs')).toBeVisible();
+  await expect(page.locator('.shop-tabs .shop-tab')).toHaveCount(3);
+  const tabs = await page.locator('.shop-tabs .shop-tab').evaluateAll(nodes => nodes.map(node => ({
+    height: node.getBoundingClientRect().height,
+    width: node.getBoundingClientRect().width
+  })));
+  for (const tab of tabs) {
+    expect(tab.height, 'shop tabs should remain easy to tap').toBeGreaterThanOrEqual(44);
+    expect(tab.width, 'shop tabs should keep a usable width').toBeGreaterThan(65);
+  }
+
+  await page.locator('#shopMarketTab').click();
+  await expect(page.locator('#shopMarketPanel')).toBeVisible();
+  const marketFields = await page.locator('.market-create :is(select,input)').evaluateAll(nodes => nodes.map(node => {
+    const rect = node.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  }));
+  for (const field of marketFields) {
+    expect(field.width, 'market fields must not collapse').toBeGreaterThan(60);
+    expect(field.height, 'market fields must remain touch-friendly').toBeGreaterThanOrEqual(36);
+  }
+  const marketWidth = await page.locator('#shopMarketPanel').evaluate(el => ({
+    panel: el.getBoundingClientRect().width,
+    scroll: el.scrollWidth
+  }));
+  expect(marketWidth.scroll, 'market panel must not create horizontal overflow').toBeLessThanOrEqual(marketWidth.panel + 1);
+
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="craft"]').click();
+  const firstRecipe = page.locator('#craftRecipes .recipe-card').first();
+  await expect(firstRecipe).toBeVisible();
+  const craftButton = firstRecipe.locator('.craft-btn');
+  await expect(craftButton).toBeVisible();
+  const craftButtonHeight = await craftButton.evaluate(el => el.getBoundingClientRect().height);
+  expect(craftButtonHeight, 'craft action should remain easy to tap').toBeGreaterThanOrEqual(44);
+});
