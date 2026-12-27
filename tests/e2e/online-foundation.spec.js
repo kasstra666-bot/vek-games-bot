@@ -536,13 +536,17 @@ test('Telegram profile exposes a private contact code and supports sending frien
   await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
   await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
   let sent=null;
-  await page.route('**/api/social/overview',route=>route.fulfill({json:{ok:true,profile:{publicId:'a1b2c3d4e5f6'},friends:[],incoming:[],outgoing:sent?[{publicId:'0f1e2d3c4b5a',firstName:'Сана'}]:[]}}));
+  await page.route('**/api/social/overview',route=>route.fulfill({json:{ok:true,profile:{publicId:'a1b2c3d4e5f6'},friends:[{publicId:'onlinefriend01',firstName:'Ворон',online:true,level:8,playerClass:'scout'},{publicId:'offlinefriend1',firstName:'Пепел',online:false,level:3,playerClass:'medic'}],incoming:[],outgoing:sent?[{publicId:'0f1e2d3c4b5a',firstName:'Сана'}]:[]}}));
   await page.route('**/api/social/friends/request',async route=>{sent=route.request().postDataJSON();await route.fulfill({status:201,json:{ok:true,status:'pending',publicId:sent.publicId}});});
   await page.goto('/');
   await page.getByRole('button',{name:'Пропустить'}).click();
   await page.locator('.more-nav-trigger').click();
   await page.locator('#moreNav button[data-page="profile"]').click();
   await expect(page.locator('#socialOwnCode')).toContainText('a1b2c3d4e5f6');
+  await expect(page.locator('#socialFriends')).toContainText('Ворон');
+  await expect(page.locator('#socialFriends')).toContainText('В СЕТИ');
+  await expect(page.locator('#socialFriends')).toContainText('Пепел');
+  await expect(page.locator('#socialFriends')).toContainText('НЕ В СЕТИ');
   await page.locator('#friendCodeInput').fill('0f1e2d3c4b5a');
   await page.locator('#friendRequestButton').click();
   await expect(page.locator('#socialStatus')).toContainText('ЗАПРОС ОТПРАВЛЕН');
@@ -556,7 +560,7 @@ test('Telegram squad panel starts a shared assault and submits a server-authorit
   await page.route('**/api/auth/telegram',route=>route.fulfill({json:{ok:true,token:'squad-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'squad-player'}}}));
   let revision=1,assault=null,startPayload=null,actionPayload=null,eventPayload=null;
   let snapshot={credits:100,xp:0,level:1,health:100,playerClass:'soldier',classSelectionConfirmed:true,skillPoints:0,skills:{},inventory:{medkit:1,scrap:4},equipment:{},shelter:{},shelterStaffProgress:{},artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},story:{chapter:1,step:0,clues:[],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
-  const squad={id:7,name:'Пепел',leader:true,members:[{publicId:'aaaaaaaaaaaa',firstName:'Командир',role:'leader',level:1,playerClass:'soldier'}]};
+  const squad={id:7,name:'Пепел',leader:true,members:[{publicId:'aaaaaaaaaaaa',firstName:'Командир',role:'leader',level:1,playerClass:'soldier',online:true}]};
   await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision,updatedAt:revision},snapshot}}));
   await page.route('**/api/player/save',route=>route.fulfill({json:{ok:true,schemaVersion:1,revision,updatedAt:revision,snapshot}}));
   await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
@@ -588,6 +592,7 @@ test('Telegram squad panel starts a shared assault and submits a server-authorit
   await page.locator('.more-nav-trigger').click();
   await page.locator('#moreNav button[data-page="profile"]').click();
   await expect(page.locator('#squadAssaultPanel')).toBeVisible();
+  await expect(page.locator('#squadContent')).toContainText('В СЕТИ');
   await page.locator('#squadAssaultRegion').selectOption('market');
   await page.getByRole('button',{name:'НАЧАТЬ ВЫЛАЗКУ'}).click();
   await expect.poll(()=>startPayload).toEqual({regionId:'market',taskIndex:0});
