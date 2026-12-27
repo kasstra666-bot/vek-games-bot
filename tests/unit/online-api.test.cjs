@@ -668,13 +668,15 @@ test('shared world endpoint initializes four persistent regions and rotates six-
       }
       return {meta:{changes:1}};
     },
-    async all(){return {results:Object.values(rows).sort((a,b)=>['station','market','park','factory'].indexOf(a.region_id)-['station','market','park','factory'].indexOf(b.region_id))};}
+    async all(){if(sql.includes('COUNT(DISTINCT player_id) AS active_count'))return {results:[{region_id:'station',active_count:2},{region_id:'factory',active_count:1}]};return {results:Object.values(rows).sort((a,b)=>['station','market','park','factory'].indexOf(a.region_id)-['station','market','park','factory'].indexOf(b.region_id))};}
   };}};
   const request=()=>worker.fetch(new Request('https://api.example/api/world/state',{headers:{authorization:'Bearer test-session-token'}}),{DB});
   const first=await request();assert.equal(first.status,200);
   const payload=await first.json();assert.equal(payload.regions.length,4);assert.equal(payload.cycleSeconds,21600);assert.equal(payload.onlineCount,3);
   assert.deepEqual(payload.regions.map(r=>r.region_id),['station','market','park','factory']);
+  assert.deepEqual(payload.regions.map(r=>r.active_players),[2,0,0,1]);
   assert.ok(payload.regions.every(r=>r.event_id&&r.event_title&&r.event_expires_at-r.event_started_at===21600));
+  assert.ok(payload.regions.every(r=>Number.isInteger(r.active_players)&&r.active_players>=0));
   const revisions=payload.regions.map(r=>r.revision);
   const second=await request();assert.equal(second.status,200);
   const again=await second.json();assert.deepEqual(again.regions.map(r=>r.revision),revisions);
