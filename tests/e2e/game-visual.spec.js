@@ -226,6 +226,7 @@ test('character dossier is personal and social systems live in the arena page', 
   await expect(page.locator('#profile #squadPanel')).toHaveCount(0);
   await expect(page.locator('#arena #socialPanel')).toHaveCount(1);
   await expect(page.locator('#arena #squadPanel')).toHaveCount(1);
+  await page.locator('.more-nav-trigger').click();
   await page.locator('#moreNav button[data-page="arena"]').click();
   await expect(page.locator('#arena')).toHaveClass(/active/);
 });
