@@ -2963,7 +2963,9 @@ async function loadPvpDuels(refreshStats=true){
  pvpSyncBusy=true;
  try{
   if(refreshStats)await Promise.all([loadPvpLeaderboard(),loadPvpHistory()]);
-  const data=await online.request('/api/pvp');online.pvpDuels=Array.isArray(data.duels)?data.duels:[];
+  const previousDuels=online.pvpDuels||[],data=await online.request('/api/pvp');online.pvpDuels=Array.isArray(data.duels)?data.duels:[];
+  const wasFighting=previousDuels.some(item=>item.status==='active'),stillFighting=online.pvpDuels.some(item=>item.status==='active');
+  if(wasFighting&&!stillFighting)await Promise.all([loadPvpLeaderboard(),loadPvpHistory()]);
   root.replaceChildren();
   if(!data.duels?.length){const empty=document.createElement('p');empty.className='social-empty';empty.textContent='АКТИВНЫХ ДУЭЛЕЙ НЕТ. НАЧНИ ПОИСК СОПЕРНИКА.';root.append(empty);return;}
   const regions={station:'СТАНЦИЯ «ЭХО»',market:'НЕОН-МАРКЕТ',park:'ЗАРОСШИЙ ПАРК',factory:'СТАРАЯ ФАБРИКА'};
