@@ -2979,8 +2979,9 @@ async function loadPvpDuels(refreshStats=true){
    if(duel.status!=='pending'){const profile=document.createElement('button');profile.className='duel-profile-link';profile.textContent='ДОСЬЕ ОПЕРАТИВНИКА ↗';profile.onclick=()=>openPublicProfile(duel.opponent?.publicId);card.append(profile);}
    if(duel.status==='pending'){
     const actions=document.createElement('div');actions.className='social-contact-actions';
-    if(duel.incoming)actions.append(pvpButton('ПРИНЯТЬ ДУЭЛЬ',()=>respondPvpChallenge(duel.id,true)),pvpButton('ОТКАЗАТЬСЯ',()=>respondPvpChallenge(duel.id,false)));
-    else actions.append(pvpButton('ОТМЕНИТЬ ВЫЗОВ',()=>cancelPvpChallenge(duel.id)));
+    if(!duel.acceptedByYou)actions.append(pvpButton('СОГЛАСИТЬСЯ НА ДУЭЛЬ',()=>respondPvpChallenge(duel.id,true)));
+    else{const waiting=document.createElement('small');waiting.textContent='ТВОЁ СОГЛАСИЕ ПРИНЯТО · ЖДЁМ СОПЕРНИКА';actions.append(waiting);}
+    actions.append(pvpButton('ОТКАЗАТЬСЯ',()=>respondPvpChallenge(duel.id,false)));
     card.append(actions);
    }else if(duel.status==='active'){
     const detail=await online.request('/api/pvp/duel?duelId='+encodeURIComponent(duel.id)),state=detail.duel,combat=state.combat,players=Object.values(combat?.players||{});
@@ -3055,7 +3056,7 @@ async function cancelPvpQueue(){
 }
 async function respondPvpChallenge(duelId,accept){
  const status=document.getElementById('pvpStatus');
- try{await window.VEK_ONLINE.request('/api/pvp/respond',{duelId,accept});if(status)status.textContent=accept?'ВЫЗОВ ПРИНЯТ. ДУЭЛЬ НАЧАЛАСЬ.':'ВЫЗОВ ОТКЛОНЁН.';await loadPvpDuels();}
+ try{const result=await window.VEK_ONLINE.request('/api/pvp/respond',{duelId,accept});if(status)status.textContent=result.notice||(result.status==='active'?'ОБА ИГРОКА СОГЛАСИЛИСЬ. ДУЭЛЬ НАЧАЛАСЬ.':result.status==='waiting'?'СОГЛАСИЕ ПРИНЯТО. ЖДЁМ СОПЕРНИКА.':'ВЫЗОВ ОТКЛОНЁН.');await loadPvpDuels();}
  catch(error){if(status)status.textContent='НЕ УДАЛОСЬ ОБРАБОТАТЬ ВЫЗОВ: '+error.message;await loadPvpDuels();}
 }
 async function cancelPvpChallenge(duelId){
