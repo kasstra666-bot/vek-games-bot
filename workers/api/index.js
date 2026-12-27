@@ -882,6 +882,18 @@ async function handle(request, env) {
     return response({ok:true,regionId,contract:{runs:0,bossDone:false,cycle},reward:{coins,xp,itemId,quantity:1},snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
   }
 
+  if (url.pathname === "/api/auth/dev" && request.method === "POST") {
+    const expectedOrigin = String(env.DEV_ORIGIN || "");
+    const origin = request.headers.get("Origin") || "";
+    if (env.DEV_MODE !== "true") return response({ error: "not_found" }, 404);
+    if (!env.DB || !expectedOrigin || origin !== expectedOrigin) return response({ error: "dev_origin_required" }, 403);
+    return response(await createTelegramSession({
+      id: "9000000001",
+      username: "vek_developer",
+      firstName: "Разработчик"
+    }, env));
+  }
+
   if (url.pathname === "/api/auth/telegram" && request.method === "POST") {
     if (!env.DB || !env.BOT_TOKEN) return response({ error: "server_not_configured" }, 503);
     let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
