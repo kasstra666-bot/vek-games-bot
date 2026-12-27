@@ -858,3 +858,40 @@ test('post-campaign shop displays the exact story-adjusted price charged by the 
   expect(final.credits).toBe(5000-selected.expected);
   expect(final.revision).toBe(2);
 });
+
+
+test('expedition start recovers the server run when the start response is lost',async({page})=>{
+  await page.route('https://telegram.org/js/telegram-web-app.js',route=>route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-start-recovery", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram',route=>route.fulfill({json:{
+    ok:true,token:'start-recovery-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'start-recovery-player'}
+  }}));
+  const snapshot={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},artifacts:[],tutorialCompleted:true};
+  await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot}}));
+  let activeReads=0,startCalls=0;
+  const recovered={runId:'start-recovery-run',regionId:'station',taskIndex:0,
+    enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,baseAttack:7,agility:8,skill:'ambush',rarity:'common'},
+    combat:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,baseAttack:7,agility:8,skill:'ambush',rarity:'common',
+      energy:2,maxEnergy:6,turns:0,phase:1,enemyStatuses:{},playerStatuses:{}},actionSeq:0,combatFeatures:['stealthAvoid']};
+  await page.route('**/api/expeditions/active',async route=>{
+    activeReads++;
+    await route.fulfill({json:{ok:true,expedition:activeReads===1?null:recovered}});
+  });
+  await page.route('**/api/expeditions/start',async route=>{
+    startCalls++;
+    await route.abort('failed');
+  });
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await page.locator('.nav button[data-page="worldmap"]').click();
+  await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
+  await page.locator('#missionArea .mission-option').first().click();
+  await expect(page.locator('#missionArea')).toContainText('Туннельный мародёр');
+  await expect.poll(()=>startCalls).toBe(1);
+  await expect.poll(()=>activeReads).toBe(2);
+  await expect(page.locator('.mission-start-status')).toHaveCount(0);
+  await expect(page.locator('#missionArea')).not.toContainText('Сервер не разрешил экспедицию');
+});
