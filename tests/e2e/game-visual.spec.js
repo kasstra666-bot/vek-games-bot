@@ -146,6 +146,51 @@ test('inventory and workshop filters preserve all gameplay actions', async ({ pa
   await expect(page.locator('#inventoryToolbar')).toBeVisible();
   await page.locator('#inventoryFilters button[data-filter="equipment"]').click();
   await expect(page.locator('#inventoryFilters button[data-filter="equipment"]')).toHaveClass(/active/);
+
+  const emptyGearSlot = page.locator('#equipmentSlots .gear-slot.empty').first();
+  await expect(emptyGearSlot.locator('.gear-slot-copy b')).toHaveText('Пусто');
+  await expect(emptyGearSlot.locator('.gear-slot-copy .muted')).toHaveText('Слот свободен');
+  const emptyStatusGeometry = await emptyGearSlot.locator('.gear-slot-copy .muted').evaluate(node => {
+    const status = node.getBoundingClientRect();
+    const card = node.closest('.gear-slot').getBoundingClientRect();
+    return {left: status.left, right: status.right, cardLeft: card.left, cardRight: card.right, width: status.width, scrollWidth: node.scrollWidth, clientWidth: node.clientWidth};
+  });
+  expect(emptyStatusGeometry.width, 'empty-slot status must have usable width').toBeGreaterThan(20);
+  expect(emptyStatusGeometry.left).toBeGreaterThanOrEqual(emptyStatusGeometry.cardLeft - 1);
+  expect(emptyStatusGeometry.right).toBeLessThanOrEqual(emptyStatusGeometry.cardRight + 1);
+  expect(emptyStatusGeometry.scrollWidth).toBeLessThanOrEqual(emptyStatusGeometry.clientWidth + 1);
+
+  const starterJacket = page.locator('#inventoryList .item').filter({ hasText: 'Куртка новичка' });
+  await expect(starterJacket.getByRole('button', { name: 'Надеть' })).toBeVisible();
+  await starterJacket.getByRole('button', { name: 'Надеть' }).click();
+  const equippedJacketSlot = page.locator('#equipmentSlots .gear-slot-body').filter({ hasText: 'Куртка новичка' });
+  await expect(equippedJacketSlot).toBeVisible();
+  await expect(page.locator('#inventoryList .item').filter({ hasText: 'Куртка новичка' })).toHaveCount(0);
+  await equippedJacketSlot.locator('.unequip-gear-btn').click();
+  await expect(page.locator('#inventoryList .item').filter({ hasText: 'Куртка новичка' }).getByRole('button', { name: 'Надеть' })).toBeVisible();
+
+  const artifactFilter = page.locator('#inventoryFilters button[data-filter="artifacts"]');
+  await expect(artifactFilter).toBeVisible();
+  if (testInfo.project.name === 'mobile-chromium') {
+    const filterGeometry = await page.locator('#inventoryFilters').evaluate(node => ({
+      clientWidth: node.clientWidth,
+      scrollWidth: node.scrollWidth,
+      buttons: [...node.querySelectorAll('button')].map(button => {
+        const rect = button.getBoundingClientRect();
+        return {left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom};
+      })
+    }));
+    expect(filterGeometry.scrollWidth, 'all inventory filters should fit without horizontal scrolling on mobile').toBeLessThanOrEqual(filterGeometry.clientWidth + 1);
+    expect(new Set(filterGeometry.buttons.map(button => button.top)).size, 'mobile filters should wrap into multiple visible rows').toBeGreaterThan(1);
+    for (const button of filterGeometry.buttons) {
+      expect(button.left).toBeGreaterThanOrEqual(0);
+      expect(button.right).toBeLessThanOrEqual(filterGeometry.clientWidth + 1);
+    }
+  }
+  await artifactFilter.click();
+  await expect(artifactFilter).toHaveClass(/active/);
+  await page.locator('#inventoryFilters button[data-filter="all"]').click();
+
   await page.locator('#inventorySearch').fill('no-such-item-vek');
   await expect(page.locator('#inventoryList')).toContainText('По выбранной категории предметов нет');
   await page.locator('#inventorySearch').fill('');
