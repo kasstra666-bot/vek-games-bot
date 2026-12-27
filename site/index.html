@@ -3068,6 +3068,18 @@ function renderSquadAssaultStart(root){
  const button=document.createElement('button');button.textContent='НАЧАТЬ ВЫЛАЗКУ';button.onclick=startSquadAssault;
  row.append(select,button);root.append(row);
 }
+function renderSquadRewardReceipt(root,reward){
+ const shares=Array.isArray(reward?.shares)?reward.shares:[];if(!shares.length)return;
+ const card=document.createElement('section');card.className='squad-reward-receipt';
+ const heading=document.createElement('h5');heading.textContent='РАСПРЕДЕЛЕНИЕ ДОБЫЧИ · ПО ВКЛАДУ';card.append(heading);
+ for(const share of shares){
+  const line=document.createElement('div');line.className='squad-reward-line';
+  const name=document.createElement('b');name.textContent=share.firstName||'Выживший';
+  const amount=document.createElement('small');amount.textContent='+'+(Number(share.xp)||0)+' XP · +'+(Number(share.credits)||0)+' ₡';
+  line.append(name,amount);card.append(line);
+ }
+ root.append(card);
+}
 function renderSquadAssault(assault){
  const panel=document.getElementById('squadAssaultPanel'),root=document.getElementById('squadAssaultContent'),squad=window.VEK_ONLINE?.squad?.squad;
  if(!panel||!root)return;panel.style.display=squad?'block':'none';if(!squad)return;root.replaceChildren();
@@ -3076,8 +3088,10 @@ function renderSquadAssault(assault){
  const stage=assault.stageType||'combat',stateLabel=assault.status==='completed'?'МАРШРУТ ЗАВЕРШЁН':assault.status==='failed'?'ОТРЯД ВЫБЫЛ':stage==='intermission'?'ЭТАП ЗАВЕРШЁН':stage==='event'?'СОБЫТИЕ МАРШРУТА':'БОЙ ИДЁТ';
  const status=document.createElement('p');status.textContent='ЭТАП '+(Number(assault.taskIndex||0)+1)+'/8 · '+stateLabel+' · '+(names[assault.regionId]||assault.regionId)+' · ХОД '+assault.actionSeq;root.append(status);
  const roster=document.createElement('div');roster.className='squad-assault-members';
- for(const member of assault.members||[]){const row=document.createElement('div');row.className='squad-assault-member';const name=document.createElement('b');name.textContent=(member.firstName||'Выживший')+(member.self?' · ТЫ':'')+(member.status==='down'?' · ВЫБЫЛ':'')+(member.online?' · В СЕТИ':' · НЕ В СЕТИ');const meta=document.createElement('small');meta.textContent='HP '+member.health+' · ЭНЕРГИЯ '+member.energy+' · УРОН '+member.contribution;row.append(name,meta);roster.append(row);}
+ const squadMembers=assault.members||[],totalDamage=squadMembers.reduce((sum,member)=>sum+Math.max(0,Number(member.contribution)||0),0);
+ for(const member of squadMembers){const row=document.createElement('div');row.className='squad-assault-member';const name=document.createElement('b');name.textContent=(member.firstName||'Выживший')+(member.self?' · ТЫ':'')+(member.status==='down'?' · ВЫБЫЛ':'')+(member.online?' · В СЕТИ':' · НЕТ СВЯЗИ');const stats=document.createElement('div');stats.className='squad-assault-member-stats';const meta=document.createElement('small');meta.textContent='HP '+member.health+' · ЭНЕРГИЯ '+member.energy+' · УРОН '+member.contribution;const percent=totalDamage>0?Math.round(Math.max(0,Number(member.contribution)||0)/totalDamage*100):0;const bar=document.createElement('div');bar.className='squad-assault-contribution';bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','Доля урона '+(member.firstName||'выжившего'));bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(percent));const fill=document.createElement('span');fill.style.width=percent+'%';bar.append(fill);const label=document.createElement('small');label.className='squad-assault-contribution-label';label.textContent='ВКЛАД В УРОН · '+percent+'%';stats.append(meta,bar,label);row.append(name,stats);roster.append(row);}
  root.append(roster);
+ renderSquadRewardReceipt(root,window.VEK_ONLINE?.squadAssaultReward);
  if(assault.status==='completed'||assault.status==='failed'){
   const note=document.createElement('p');note.textContent=assault.status==='completed'?'Восемь этапов пройдены. Отряд вернулся с добычей.':'Все участники отряда выбыли. Операция сорвана.';root.append(note);renderSquadAssaultStart(root);return;
  }
@@ -3139,12 +3153,13 @@ async function loadSquadAssault(refreshSnapshot=true){
  catch(error){root.textContent='НЕ УДАЛОСЬ СИНХРОНИЗИРОВАТЬ ВЫЛАЗКУ: '+error.message;}
 }
 async function startSquadAssault(){
+ const online=window.VEK_ONLINE;online.squadAssaultReward=null;
  const regionId=document.getElementById('squadAssaultRegion')?.value||'station',status=document.getElementById('squadAssaultStatus');
  try{await window.VEK_ONLINE.request('/api/social/squad/assault/start',{regionId,taskIndex:0});if(status)status.textContent='ОТРЯД ВЫШЕЛ НА МАРШРУТ.';await loadSquadAssault();}
  catch(error){const messages={squad_member_offline:'Все участники должны открыть игру и оставаться в сети перед совместным выходом.',squad_member_save_missing:'У одного из участников ещё не создано облачное сохранение.',squad_members_unavailable:'Состав отряда недоступен. Обнови список участников.',player_already_on_expedition:'Один из участников уже находится в другой операции.'};if(status)status.textContent='НЕ УДАЛОСЬ НАЧАТЬ ВЫЛАЗКУ: '+(messages[error.message]||error.message);}
 }
 async function advanceSquadAssault(){
- const online=window.VEK_ONLINE,assault=online?.squadAssault,status=document.getElementById('squadAssaultStatus');if(!assault||assault.status!=='active'||assault.stageType!=='intermission')return;
+ const online=window.VEK_ONLINE;online.squadAssaultReward=null;const assault=online?.squadAssault,status=document.getElementById('squadAssaultStatus');if(!assault||assault.status!=='active'||assault.stageType!=='intermission')return;
  const actionId='squad-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
  try{await online.request('/api/social/squad/assault/advance',{runId:assault.runId,actionId,expectedSeq:assault.actionSeq});if(status)status.textContent='СЛЕДУЮЩИЙ УЧАСТОК МАРШРУТА ОТКРЫТ.';await loadSquadAssault();}
  catch(error){if(status)status.textContent='НЕ УДАЛОСЬ ПРОДОЛЖИТЬ: '+error.message;await loadSquadAssault();}
@@ -3152,13 +3167,13 @@ async function advanceSquadAssault(){
 async function resolveSquadAssaultEvent(choiceId){
  const online=window.VEK_ONLINE,assault=online?.squadAssault,status=document.getElementById('squadAssaultStatus');if(!assault||assault.status!=='active'||assault.stageType!=='event')return;
  const actionId='squad-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
- try{const result=await online.request('/api/social/squad/assault/event/resolve',{runId:assault.runId,actionId,expectedSeq:assault.actionSeq,choiceId});if(result.snapshot){online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);}if(status)status.textContent='СОБЫТИЕ РАЗРЕШЕНО. НАГРАДА РАСПРЕДЕЛЕНА.';await loadSquadAssault();}
+ try{const result=await online.request('/api/social/squad/assault/event/resolve',{runId:assault.runId,actionId,expectedSeq:assault.actionSeq,choiceId});online.squadAssaultReward=result.reward||null;if(result.snapshot){online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);}if(status)status.textContent='СОБЫТИЕ РАЗРЕШЕНО. НАГРАДА РАСПРЕДЕЛЕНА.';await loadSquadAssault();}
  catch(error){if(status)status.textContent='НЕ УДАЛОСЬ РАЗРЕШИТЬ СОБЫТИЕ: '+error.message;await loadSquadAssault();}
 }
 async function performSquadAssaultAction(action){
  const online=window.VEK_ONLINE,assault=online?.squadAssault,status=document.getElementById('squadAssaultStatus');if(!assault||assault.status!=='active')return;
  const actionId='squad-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
- try{const result=await online.request('/api/social/squad/assault/action',{runId:assault.runId,actionId,expectedSeq:assault.actionSeq,action});
+ try{const result=await online.request('/api/social/squad/assault/action',{runId:assault.runId,actionId,expectedSeq:assault.actionSeq,action});online.squadAssaultReward=result.reward||null;
   if(result.snapshot){online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);}
   if(status)status.textContent=result.notice||'ХОД ОТРЯДА ПРИНЯТ.';
   await loadSquadAssault();
