@@ -457,3 +457,34 @@ test('shelter facilities and personnel dossiers fit mobile screens', async ({ pa
   expect(portrait.width).toBeGreaterThanOrEqual(68);
   expect(portrait.height).toBeGreaterThanOrEqual(80);
 });
+
+test('operative dossier social, arena and squad controls stay usable on mobile', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="profile"]').click();
+
+  await expect(page.locator('#socialPanel')).toBeVisible();
+  await expect(page.locator('#pvpPanel')).toBeVisible();
+  await expect(page.locator('#squadPanel')).toBeVisible();
+  await expect(page.locator('#friendCodeInput')).toBeVisible();
+  await expect(page.locator('#pvpQueueJoin')).toBeVisible();
+
+  const profile = await page.locator('#profile').evaluate(el => ({
+    width: el.clientWidth,
+    scroll: el.scrollWidth
+  }));
+  expect(profile.scroll, 'operative dossier must not overflow horizontally').toBeLessThanOrEqual(profile.width + 1);
+
+  const controls = await page.locator('#socialPanel .social-add-row input, #socialPanel .social-add-row button, #pvpPanel button, #pvpPanel select, #squadPanel button, #squadPanel input').evaluateAll(nodes =>
+    nodes.filter(node => getComputedStyle(node).display !== 'none').map(node => ({
+      name: node.id || node.tagName,
+      width: node.getBoundingClientRect().width,
+      height: node.getBoundingClientRect().height
+    }))
+  );
+  expect(controls.length).toBeGreaterThanOrEqual(7);
+  for (const control of controls) {
+    expect(control.width, control.name + ' must remain wide enough to tap').toBeGreaterThanOrEqual(44);
+    expect(control.height, control.name + ' must remain touch-friendly').toBeGreaterThanOrEqual(40);
+  }
+});
