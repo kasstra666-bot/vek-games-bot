@@ -430,3 +430,30 @@ test('skill branch stays expanded after an online-style tree refresh on upgrade'
   await expect(page.locator('#skillPoints')).toHaveText('0');
   await expect(assault).toHaveAttribute('open', '');
 });
+
+ 
+test('shelter facilities and personnel dossiers fit mobile screens', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.nav button[data-page="shelter"]').click();
+  await expect(page.locator('#shelter')).toHaveClass(/active/);
+  await expect(page.locator('#shelterFacilities .shelter-facility')).toHaveCount(4);
+  await expect(page.locator('#shelterStaff .shelter-staff-card')).toHaveCount(4);
+  await expect(page.locator('#shelterStaff .staff-portrait')).toHaveCount(4);
+  const portraitLabels = await page.locator('#shelterStaff .staff-portrait').evaluateAll(nodes =>
+    nodes.map(node => node.getAttribute('aria-label'))
+  );
+  expect(new Set(portraitLabels).size, 'each shelter specialist should have a distinct portrait label').toBe(4);
+  const bounds = await page.locator('#shelter .shelter-section').evaluate(el => ({
+    width: el.getBoundingClientRect().width,
+    scroll: el.scrollWidth
+  }));
+  expect(bounds.scroll, 'shelter content must not overflow horizontally').toBeLessThanOrEqual(bounds.width + 1);
+  const staffCard = page.locator('#shelterStaff .shelter-staff-card').first();
+  await expect(staffCard.locator('.staff-portrait')).toBeVisible();
+  const portrait = await staffCard.locator('.staff-portrait').evaluate(el => ({
+    width: el.getBoundingClientRect().width,
+    height: el.getBoundingClientRect().height
+  }));
+  expect(portrait.width).toBeGreaterThanOrEqual(68);
+  expect(portrait.height).toBeGreaterThanOrEqual(80);
+});
