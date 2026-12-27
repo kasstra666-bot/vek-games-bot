@@ -59,7 +59,7 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
     expect(navGeometry[i].scrollWidth, 'navigation label must fit its button').toBeLessThanOrEqual(navGeometry[i].clientWidth+1);
     if(i>0)expect(navGeometry[i-1].right, 'navigation buttons must not overlap').toBeLessThanOrEqual(navGeometry[i].left+1);
   }
-  await expect(page.locator('#moreNav button[data-page]')).toHaveCount(5);
+  await expect(page.locator('#moreNav button[data-page]')).toHaveCount(6);
 
   const screenshotDir = testInfo.outputPath('screenshots');
   fs.mkdirSync(screenshotDir, { recursive: true });
@@ -227,4 +227,19 @@ test('visual world interface uses real location artwork across game screens', as
   }
 
   expect(pageErrors, 'uncaught errors in visual world interface').toEqual([]);
+});
+
+test('personal character page is isolated from social systems',async({page})=>{
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="profile"]').click();
+  await expect(page.locator('#profile')).toHaveClass(/active/);
+  await expect(page.locator('#profile #socialPanel')).toHaveCount(0);
+  await expect(page.locator('#profile #squadPanel')).toHaveCount(0);
+  await expect(page.locator('#profile #characterPower')).toHaveCount(1);
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="network"]').click();
+  await expect(page.locator('#network')).toHaveClass(/active/);
+  await expect(page.locator('#network #socialPanel')).toHaveCount(1);
+  await expect(page.locator('#playerprofile #publicProfileContent')).toHaveCount(1);
 });
