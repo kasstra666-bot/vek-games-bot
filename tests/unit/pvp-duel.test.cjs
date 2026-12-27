@@ -552,8 +552,8 @@ test('PvP applies generated gear critical, double-strike and counterattack trait
   combat.players[challenger].stats.gearEffects={critChance:100,critDamage:50,doubleChance:100};
   combat.players[challenged].stats.gearEffects={counterChance:100,damageReduction:0};
   f.duel.combat_json=JSON.stringify(combat);
-  const originalRandom=Math.random;
-  Math.random=()=>0;
+  const originalRandom=crypto.getRandomValues;
+  crypto.getRandomValues=bytes=>{bytes[0]=0;return bytes;};
   try{
     const response=await call(f,{duelId:f.duel.id,actionId:'pvp-gear-effects-0001',expectedSeq:0,action:'attack'});
     assert.equal(response.status,200);
@@ -564,5 +564,5 @@ test('PvP applies generated gear critical, double-strike and counterattack trait
     const saved=JSON.parse(f.duel.combat_json);
     assert.ok(saved.players[challenger].health<100,'counterattack damages the attacker');
     assert.ok(saved.players[challenged].health<100,'critical and double strike damage the defender');
-  }finally{Math.random=originalRandom;}
+  }finally{crypto.getRandomValues=originalRandom;}
 });
