@@ -1212,7 +1212,262 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .panel.command-home:not(.active){display:none}
 .nav button{flex:1 1 0;min-width:0;max-width:210px;white-space:normal}
 @media(max-width:760px){.nav{justify-content:space-around;gap:2px}.nav button{flex:1 1 0;max-width:none}}
-</style></head>
+</style><style>
+
+/* VEK GAMES — CINEMATIC VISUAL PASS 04 */
+/* Main command screen: use the existing city atlas as environmental artwork. */
+.command-home-hero{
+  min-height:318px;
+  border-color:#687653;
+  background:#17231d;
+  box-shadow:inset 0 1px #ffffff12,0 18px 42px #0007;
+}
+.command-home-hero:before{
+  background-image:
+    linear-gradient(90deg,#101a15f5 0%,#17231dcc 42%,#17231d66 100%),
+    linear-gradient(0deg,#0b120ed9,transparent 58%),
+    url("./assets/city-map.webp");
+  background-size:cover,cover,cover;
+  background-position:center,center,58% 48%;
+  opacity:.92;
+}
+.command-home-hero:after{
+  background:
+    linear-gradient(115deg,transparent 0 48%,#d9c88a12 48.2%,transparent 48.7%),
+    repeating-linear-gradient(0deg,transparent 0 5px,#dce5d00a 6px 7px),
+    radial-gradient(ellipse at 78% 55%,#b4c58b30,transparent 36%);
+}
+.command-home-seal{
+  width:clamp(112px,30vw,156px);
+  height:clamp(112px,30vw,156px);
+  right:7%;
+  top:25%;
+  background:radial-gradient(circle,#17231dcc 0 48%,#10190fc9 70%);
+  backdrop-filter:blur(2px);
+}
+.command-home-copy{max-width:470px}
+.command-home-copy h1{max-width:420px}
+.command-home-actions{gap:10px}
+.command-primary,.command-secondary,.story-home-gateway{
+  position:relative;
+  overflow:hidden;
+  box-shadow:0 9px 22px #0004,inset 0 1px #ffffff0c;
+}
+.command-primary:after,.command-secondary:after,.story-home-gateway:after{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(110deg,transparent 35%,#ffffff0b 50%,transparent 66%);
+  transform:translateX(-100%);
+  transition:transform .55s ease;
+}
+.command-primary:hover:after,.command-secondary:hover:after,.story-home-gateway:hover:after{transform:translateX(100%)}
+.command-home-quick button{
+  min-height:100px;
+  background:linear-gradient(155deg,#1d3025,#111b17);
+  border-color:#4c6048;
+  box-shadow:inset 0 1px #ffffff0b,0 8px 18px #0003;
+}
+.command-home-quick button>span:first-child{
+  display:grid;
+  place-items:center;
+  width:38px;height:38px;
+  border:1px solid #71836588;
+  border-radius:10px;
+  background:linear-gradient(145deg,#344632,#17241a);
+  filter:drop-shadow(0 3px 5px #0008);
+}
+.command-home-fold{
+  border-color:#465641;
+  background:linear-gradient(145deg,#18251d,#101914);
+  box-shadow:0 8px 20px #0003;
+}
+.command-home-fold>summary{min-height:64px}
+.home-dossier,.home-ops-card{
+  border-color:#435440;
+  background:linear-gradient(145deg,#1b2a20,#111a15);
+}
+
+/* City atlas: make the existing artwork feel like a physical tactical map. */
+.city-map-frame{
+  border:1px solid #7b8962;
+  border-radius:13px;
+  box-shadow:0 18px 38px #0009,inset 0 0 0 1px #ffffff0a;
+}
+.city-map{isolation:isolate}
+.city-map:after{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:1;
+  pointer-events:none;
+  background:
+    repeating-linear-gradient(0deg,transparent 0 39px,#d7dfc012 40px 41px),
+    repeating-linear-gradient(90deg,transparent 0 39px,#d7dfc012 40px 41px),
+    linear-gradient(180deg,#10180d18,transparent 45%,#090f0b44);
+  mix-blend-mode:screen;
+}
+.city-map-art{filter:saturate(.82) contrast(1.08)}
+.map-sector{
+  z-index:2;
+  min-height:76px;
+  border-radius:9px;
+  backdrop-filter:blur(5px);
+  box-shadow:0 8px 20px #000b,inset 0 1px #ffffff18;
+}
+.map-sector:before{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  background:linear-gradient(145deg,#ffffff12,transparent 55%);
+}
+.map-sector-ring{animation:map-beacon 2.8s ease-in-out infinite}
+@keyframes map-beacon{
+  0%,100%{box-shadow:0 0 0 3px #d9c88b20,0 0 9px #e9d89b}
+  50%{box-shadow:0 0 0 8px #d9c88b08,0 0 17px #e9d89b}
+}
+.map-legend{
+  padding:11px 12px;
+  border:1px solid #43513d;
+  border-radius:9px;
+  background:linear-gradient(110deg,#17231b,#101812);
+}
+
+/* District cards and expedition artwork gain depth without changing their content. */
+.region{
+  min-height:178px;
+  border-color:#596e58;
+  box-shadow:0 10px 22px #0005,inset 0 1px #ffffff12;
+}
+.region:before{transform:scale(1.015);filter:saturate(.86) contrast(1.08)}
+.region:hover:before{transform:scale(1.075)}
+.region:after{
+  background:linear-gradient(180deg,#08100b08 0%,#08100b1c 34%,#080d19f5 100%);
+}
+.region b{font-size:14px;letter-spacing:.2px}
+.region.selected{box-shadow:0 0 0 2px #9be8df66,0 12px 28px #0008,0 0 24px #70e7f433}
+.location-card{
+  border-color:#536d65;
+  box-shadow:0 16px 34px #0007,inset 0 1px #ffffff12;
+}
+.location-card .atlas-mission{
+  height:235px;
+  filter:saturate(.88) contrast(1.07);
+}
+.location-overlay{
+  margin-top:-82px;
+  padding:60px 17px 17px;
+  background:linear-gradient(0deg,#0b1422 82%,#0b1422d9 90%,transparent);
+}
+.location-overlay h3{font-size:clamp(21px,6vw,27px);text-shadow:0 3px 12px #000}
+.mission-option{
+  min-height:94px;
+  border-color:#405a67;
+  background:linear-gradient(110deg,#1c3043,#111d30);
+  box-shadow:0 7px 16px #0003,inset 0 1px #ffffff0a;
+}
+.mission-option-art{
+  width:64px;height:64px;flex-basis:64px;
+  border-color:#65849a;
+  box-shadow:inset 0 0 20px #7bdfff22,0 4px 10px #0006;
+}
+.mission-option.selected{box-shadow:0 0 0 1px #70e7f455,0 9px 20px #0005}
+.mission-card{
+  border-color:#536a7d;
+  box-shadow:0 12px 28px #0005,inset 0 1px #ffffff0a;
+}
+.event-box{
+  border-width:1px;
+  box-shadow:0 12px 28px #0006,inset 0 1px #ffffff12;
+}
+.event-box:before{
+  height:174px;
+  background-position:center 38%;
+  filter:saturate(.9) contrast(1.08);
+}
+.event-box:after{
+  content:"";
+  position:absolute;
+  z-index:0;
+  pointer-events:none;
+  top:0;left:0;right:0;height:190px;
+  background:linear-gradient(180deg,transparent 35%,#101827 100%);
+}
+.event-box>*{z-index:1}
+.event-choice{
+  background:linear-gradient(110deg,#20354b,#142238);
+  box-shadow:0 5px 13px #0003,inset 0 1px #ffffff0a;
+}
+.event-choice:active{transform:scale(.99)}
+.combat-enemy-art{
+  border-radius:14px;
+  box-shadow:0 12px 30px #0008,inset 0 0 0 1px #ffffff16;
+}
+.combat-enemy{
+  position:relative;
+  overflow:hidden;
+  border:1px solid #4b5364;
+  border-radius:15px;
+  background:
+    radial-gradient(ellipse at 50% 5%,#6b485044,transparent 54%),
+    linear-gradient(155deg,#1a202b,#101722 72%);
+}
+.combat-enemy:before{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent 0 5px,#ffffff07 6px 7px);
+}
+.combat-enemy>*{position:relative;z-index:1}
+.character{
+  position:relative;
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse at 50% 75%,#648b8b35,transparent 54%),
+    linear-gradient(145deg,#172a31,#101923 70%);
+}
+.character:before{
+  content:"";
+  position:absolute;
+  inset:8% 10%;
+  border:1px solid #8db6a51c;
+  border-radius:48% 48% 18% 18%;
+  background:repeating-linear-gradient(0deg,transparent 0 23px,#a9d1c10a 24px 25px);
+  pointer-events:none;
+}
+.gear-slot{
+  box-shadow:inset 0 1px #ffffff0a,0 7px 16px #0003;
+}
+.item-art{
+  box-shadow:inset 0 0 18px #9fc4d31a,0 5px 12px #0004;
+}
+@media(max-width:520px){
+  .command-home-hero{min-height:300px;padding:19px}
+  .command-home-copy{max-width:72%;margin:26px 0 24px}
+  .command-home-copy h1{font-size:clamp(32px,9vw,43px)}
+  .command-home-seal{right:4%;top:29%;opacity:.82}
+  .city-map-frame{border-radius:10px}
+  .map-sector{min-height:66px;padding:6px 4px}
+  .map-sector small{font-size:5px}
+  .map-sector b{font-size:8px}
+  .location-card .atlas-mission{height:190px}
+  .location-overlay{margin-top:-70px;padding:51px 13px 14px}
+  .mission-option{min-height:86px;padding:9px}
+  .mission-option-art{width:54px;height:54px;flex-basis:54px}
+  .event-box:before{height:145px}
+  .event-box:after{height:160px}
+}
+@media(prefers-reduced-motion:reduce){
+  .map-sector-ring{animation:none}
+  .region:before{transition:none}
+}
+
+</style>
+</head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
 <section id="home" class="panel active command-home">
