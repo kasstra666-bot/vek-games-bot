@@ -1141,7 +1141,7 @@ async function handle(request, env) {
         notice=(action==="heavy"?"Сильный удар":"Атака")+" наносит "+damage+" урона."+extra;
         effect=critical?"critical":extra?"double":"hit";
         if(target.health>0&&randomFloat()<Math.min(.5,Math.max(0,Number(targetGear.counterChance)||0)/100)){
-          const attackerDefense=Math.max(0,Number(targetStats.defense)||0),counterBase=Math.max(1,Math.round((Number(targetStats.strength)||1)*.65+randomFloat()*2));
+          const attackerDefense=Math.max(0,Number(stats.defense)||0),counterBase=Math.max(1,Math.round((Number(targetStats.strength)||1)*.65+randomFloat()*2));
           const attackerReduction=Math.min(.65,attackerDefense/(attackerDefense+18)),attackerGearReduction=Math.max(0,Math.min(.5,(Number(actorGear.damageReduction)||0)/100));
           const counterDamage=Math.max(1,Math.round(counterBase*(1-attackerReduction)*(1-attackerGearReduction)));
           actor.health=Math.max(0,actor.health-counterDamage);notice+=" Контратака противника: -"+counterDamage+" HP.";effect="counter";
