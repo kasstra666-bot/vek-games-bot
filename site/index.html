@@ -2243,7 +2243,7 @@ async function resolveShelterRelation(key,choice){
 function renderShelterStaff(){
  const root=document.getElementById("shelterStaff");if(!root)return;
  root.innerHTML=shelterPersonnel.map(p=>{const hired=!!state.shelterStaff[p.id],enough=Object.entries(p.cost).every(([k,v])=>k==="credits"?state.credits>=v:(state.inventory[k]||0)>=v),cost=Object.entries(p.cost).map(([k,v])=>k==="credits"?"₡ "+v:v+" "+(shelterResourceLabels[k]||k)).join(" · "),rank=shelterStaffRank(p.id),prog=state.shelterStaffProgress[p.id]?.progress||0,order=shelterStaffOrders[p.id];
- return '<article class="shelter-staff-card '+(hired?"hired":"")+(rank===3?" veteran":"")+'"><div class="shelter-staff-person"><span>'+p.icon+'</span><div><b>'+p.name+'</b><small>'+p.role+(hired?" · РАНГ "+rank+"/3":"") +'</small></div></div><p>'+p.story+'</p><div class="shelter-staff-bonus">'+(hired?shelterStaffBonusText(p):p.bonus)+'</div>'+(hired?'<div class="staff-order"><b>ЛИЧНОЕ ПОРУЧЕНИЕ · '+order.title+'</b><small>'+(rank===3?"ПОРУЧЕНИЕ ЗАВЕРШЕНО · МАКСИМАЛЬНАЯ КВАЛИФИКАЦИЯ":order.task)+'</small><div class="staff-order-track"><i style="width:'+(rank===3?100:prog/3*100)+'%"></i></div><small>'+(rank===3?"3/3 РАНГОВ":prog+"/3 · "+order.unit+" до повышения") +'</small></div>'+renderShelterStory(p.id):'')+'<div class="shelter-cost">'+(hired?"НАНЯТ · НА ПОСТУ":cost)+'</div><button class="shelter-upgrade" '+(hired||!enough?"disabled":"")+' onclick="hireShelterStaff(&quot;'+p.id+ '&quot;)">'+(hired?"СОТРУДНИЧАЕТ":"ПРЕДЛОЖИТЬ КОНТРАКТ")+'</button></article>';}).join("");
+ return '<article class="shelter-staff-card '+(hired?"hired":"")+(rank===3?" veteran":"")+'"><div class="shelter-staff-person"><span class="shelter-staff-portrait portrait-'+p.id+'" role="img" aria-label="'+p.name+'"></span><div><b>'+p.name+'</b><small>'+p.role+(hired?" · РАНГ "+rank+"/3":"") +'</small></div></div><p>'+p.story+'</p><div class="shelter-staff-bonus">'+(hired?shelterStaffBonusText(p):p.bonus)+'</div>'+(hired?'<div class="staff-order"><b>ЛИЧНОЕ ПОРУЧЕНИЕ · '+order.title+'</b><small>'+(rank===3?"ПОРУЧЕНИЕ ЗАВЕРШЕНО · МАКСИМАЛЬНАЯ КВАЛИФИКАЦИЯ":order.task)+'</small><div class="staff-order-track"><i style="width:'+(rank===3?100:prog/3*100)+'%"></i></div><small>'+(rank===3?"3/3 РАНГОВ":prog+"/3 · "+order.unit+" до повышения") +'</small></div>'+renderShelterStory(p.id):'')+'<div class="shelter-cost">'+(hired?"НАНЯТ · НА ПОСТУ":cost)+'</div><button class="shelter-upgrade" '+(hired||!enough?"disabled":"")+' onclick="hireShelterStaff(&quot;'+p.id+ '&quot;)">'+(hired?"СОТРУДНИЧАЕТ":"ПРЕДЛОЖИТЬ КОНТРАКТ")+'</button></article>';}).join("");
 }
 async function hireShelterStaff(id){
  const p=shelterPersonnel.find(x=>x.id===id);if(!p||state.shelterStaff[id])return;
@@ -3523,6 +3523,28 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 @media(prefers-reduced-motion:reduce){
   .combat-enemy-art,.combat-box:has(.boss-phase-2) .combat-enemy-art,.combat-box:has(.boss-phase-3) .combat-enemy-art{animation:none!important;transition:none!important}
 }
+
+/* VEK GAMES — portraits from FieraRyan, Post-Apocalyptic Character Portraits (CC0 1.0)
+   Preview sheet hosted by GetAssetPack: https://getassetpack.com/asset/post-apocalyptic-character-portraits */
+.shelter-staff-person{align-items:flex-start;gap:10px}
+.shelter-staff-person>span.shelter-staff-portrait{
+  width:82px;height:112px;flex:0 0 82px;display:block;overflow:hidden;
+  border:1px solid #66715c;border-radius:10px;
+  background-color:#17211d;
+  background-image:linear-gradient(180deg,#101a1420 45%,#101a14a8 100%),url('https://cdn.getassetpack.com/images/3e4acd4ea76299849df559b5f3eba759.webp');
+  background-repeat:no-repeat;background-size:100% 100%,400% 300%;
+  box-shadow:0 5px 14px #0008,inset 0 0 16px #0005;
+  filter:saturate(.78) contrast(1.04);
+}
+.shelter-staff-person>span.shelter-staff-portrait.portrait-medic{background-position:center,0% 0%}
+.shelter-staff-person>span.shelter-staff-portrait.portrait-engineer{background-position:center,33.333% 0%}
+.shelter-staff-person>span.shelter-staff-portrait.portrait-quartermaster{background-position:center,66.666% 0%}
+.shelter-staff-person>span.shelter-staff-portrait.portrait-scout{background-position:center,100% 0%}
+.shelter-staff-person>div{min-width:0;padding-top:5px}
+@media(max-width:390px){
+ .shelter-staff-person>span.shelter-staff-portrait{width:70px;height:100px;flex-basis:70px}
+}
+
 </style>
 
 </body>
