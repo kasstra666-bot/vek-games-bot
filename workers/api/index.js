@@ -388,7 +388,9 @@ function ensureServerMiniTaskState(snapshot){
 const COMBAT_GEAR = {
   jacket:{defense:2},cap:{agility:1},vest:{defense:3,health:3},cargo:{agility:2},trackers:{agility:2},grips:{defense:2,strength:1},
   fieldpack:{health:8,agility:2},helmet:{defense:3},chest:{defense:6,health:5},pants:{defense:2,agility:1},
-  boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1}
+  boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1},
+  echo_visor:{defense:5,agility:2},neon_carapace:{defense:8,health:8,strength:2},
+  bio_frame:{health:22,agility:4},omega_grips:{defense:13,strength:5}
 };
 function serverGeneratedGearBonus(itemId) {
   const match=/^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(String(itemId||""));
@@ -2444,7 +2446,7 @@ export class SquadRoom {
 }
 
 
-export { addServerXp, serverStoryRegionFactor, serverMarketFactor, serverGearSlot, serverGeneratedGearBonus, serverGearEffects, serverGearSetBonus };
+export { addServerXp, combatPlayerStats, serverStoryRegionFactor, serverMarketFactor, serverGearSlot, serverGeneratedGearBonus, serverGearEffects, serverGearSetBonus };
 
 export default {
   async fetch(request, env) {
