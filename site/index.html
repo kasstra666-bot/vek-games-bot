@@ -1218,6 +1218,9 @@ button:focus-visible,[role="button"]:focus-visible{
   .command-home-quick button,.event-choice,.equip-btn,.item button{transition:none}
 }
 
+
+/* Keep the six-slot dossier in two columns on desktop as well as mobile. */
+#inventory #equipmentSlots{grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
