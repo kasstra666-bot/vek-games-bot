@@ -7,6 +7,27 @@ import sqlite3
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATIONS = ROOT / "migrations"
+REQUIRED_MIGRATIONS = {
+    "0001_online_foundation.sql",
+    "0002_expedition_runs.sql",
+    "0003_scout_expedition_task_range.sql",
+    "0004_expedition_combat_state.sql",
+    "0005_expedition_event_state.sql",
+    "0006_shared_world_state.sql",
+    "0007_social_profiles_friends.sql",
+    "0008_player_market.sql",
+    "0009_squads.sql",
+    "0010_squad_expeditions.sql",
+    "0011_squad_expedition_stages.sql",
+    "0012_pvp_duels.sql",
+    "0013_pvp_duel_actions.sql",
+    "0014_pvp_ratings.sql",
+    "0015_squad_chat.sql",
+    "0016_squad_chat_tickets.sql",
+    "0017_pvp_duel_queue.sql",
+    "0018_pvp_duel_player_locks.sql",
+    "0019_player_activity_locks.sql",
+}
 
 
 def blocked(db, sql, values=(), expected="player_already_on_expedition"):
@@ -23,8 +44,9 @@ def main():
     db.execute("PRAGMA foreign_keys = ON")
 
     migration_files = sorted(MIGRATIONS.glob("*.sql"))
-    assert len(migration_files) == 19, (
-        f"expected 19 ordered migrations, found {len(migration_files)}"
+    migration_names = {path.name for path in migration_files}
+    assert REQUIRED_MIGRATIONS <= migration_names, (
+        f"missing migrations: {sorted(REQUIRED_MIGRATIONS - migration_names)}"
     )
     for migration in migration_files:
         db.executescript(migration.read_text(encoding="utf-8"))
