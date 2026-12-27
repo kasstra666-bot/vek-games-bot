@@ -56,6 +56,9 @@ jobs:
       - name: Test complete database migration chain
         run: python tests/unit/migrations_test.py
 
+      - name: Test district restoration contribution scoring
+        run: python tests/unit/world_contribution_test.py
+
       - name: Install test dependencies
         run: npm install --no-package-lock
 
