@@ -419,6 +419,7 @@ function addServerXp(snapshot, amount) {
     const level = snapshot.level, points = level === 100 ? 10 : level % 10 === 0 ? 3 : level % 5 === 0 ? 2 : 1;
     snapshot.skillPoints = (Number(snapshot.skillPoints)||0) + points;
   }
+  if((Number(snapshot.level)||1)>=100)snapshot.xp=Math.min(99,snapshot.xp);
   return levels;
 }
 function splitSquadReward(total,entries){
