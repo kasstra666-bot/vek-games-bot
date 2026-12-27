@@ -677,10 +677,18 @@ async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
   if (url.pathname === "/api/health" && request.method === "GET") return response({ ok: true, service: "vek-games-online", apiVersion: 1 });
+  if(url.pathname==="/api/world/presence"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    const now=Math.floor(Date.now()/1000);
+    await env.DB.prepare("UPDATE players SET updated_at=CASE WHEN updated_at < ? THEN ? ELSE updated_at END WHERE telegram_id=?").bind(now-30,now,playerId).run();
+    const online=await env.DB.prepare("SELECT COUNT(*) AS online_count FROM players WHERE updated_at >= ?").bind(now-90).first();
+    return response({ok:true,onlineCount:Math.max(0,Number(online?.online_count)||0),lastSeenAt:now});
+  }
   if(url.pathname==="/api/world/state"&&request.method==="GET"){
     const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
     const now=Math.floor(Date.now()/1000),regions=await ensureWorldState(env,now);
-    return response({ok:true,cycleSeconds:21600,regions,updatedAt:now});
+    const online=await env.DB.prepare("SELECT COUNT(*) AS online_count FROM players WHERE updated_at >= ?").bind(now-90).first();
+    return response({ok:true,cycleSeconds:21600,regions,onlineCount:Math.max(0,Number(online?.online_count)||0),updatedAt:now});
   }
 
   if (url.pathname === "/api/auth/telegram" && request.method === "POST") {
