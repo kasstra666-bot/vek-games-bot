@@ -164,6 +164,7 @@ test('first authenticated player load creates a server-authored clean starter ch
   assert.equal(result.snapshot.skillPoints, 0);
   assert.equal(result.snapshot.credits, 100);
   assert.deepEqual(result.snapshot.inventory, { jacket: 1, medkit: 1, cell: 2, scrap: 4, fabric: 3 });
+  assert.deepEqual(result.snapshot.worldOps.contracts.station,{runs:0,bossDone:false,cycle:0});
   assert.equal(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT OR IGNORE INTO player_saves')), true);
 });
 
@@ -178,6 +179,7 @@ test('existing cloud character is never overwritten by starter initialization', 
   assert.equal(result.snapshot.credits, 999);
   assert.equal(result.cloudSave.revision, 9);
   assert.deepEqual(result.snapshot.miniTaskBaselines,{runs_1:0});
+  assert.deepEqual(result.snapshot.worldOps.contracts.factory,{runs:0,bossDone:false,cycle:0});
   assert.equal(fixture.getSave().revision,9);
   assert.equal(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT OR IGNORE INTO player_saves')), true);
 });
@@ -194,19 +196,27 @@ for (const retiredPath of ['/api/player/migrate', '/api/player/import-local']) {
   });
 }
 
-function makeSkillEnv(snapshot, revision = 1) {
+function makeSkillEnv(snapshot, revision = 1, locks = {}) {
   const calls = [], token = 'test-session-token';
-  let stored = JSON.stringify(snapshot), currentRevision = revision;
+  let stored = JSON.stringify(snapshot), currentRevision = revision, activityLockReads = 0, raceLockActivated = false;
   const DB = { prepare(sql) { const q = { sql, values: [], bind(...values) { this.values = values; return this; },
     async first() {
       calls.push({ kind: 'first', sql: this.sql, values: this.values });
       if (this.sql.includes('SELECT player_id FROM sessions')) return { player_id: '424242' };
       if (this.sql.includes('SELECT snapshot_json, revision FROM player_saves')) return { snapshot_json: stored, revision: currentRevision };
+      if (this.sql.includes('FROM player_activity_locks')) {
+        activityLockReads++;
+        if (locks.activity || (locks.raceActivity && raceLockActivated && activityLockReads > 1)) return { activity_type: 'solo' };
+      }
+      if (this.sql.includes('FROM pvp_duel_player_locks') && locks.pvp) return { duel_id: 'locked-duel' };
       return null;
     },
     async run() {
       calls.push({ kind: 'run', sql: this.sql, values: this.values });
       if (this.sql.includes('UPDATE player_saves')) {
+        if (locks.raceActivity && this.sql.includes('NOT EXISTS (SELECT 1 FROM player_activity_locks')) {
+          raceLockActivated = true; return { meta: { changes: 0 } };
+        }
         if (currentRevision !== this.values[3]) return { meta: { changes: 0 } };
         stored = this.values[0]; currentRevision++; return { meta: { changes: 1 } };
       }
@@ -215,6 +225,40 @@ function makeSkillEnv(snapshot, revision = 1) {
   }; return q; } };
   return { env: { DB }, calls, token, getSnapshot: () => JSON.parse(stored), getRevision: () => currentRevision };
 }
+
+test('combat loadout and health mutations are locked during expeditions and PvP duels',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const gear=makeSkillEnv({health:80,inventory:{helmet:1},equipment:{}},1,{raceActivity:true});
+  const gearResponse=await worker.fetch(new Request('https://api.example/api/player/gear',{
+    method:'POST',headers:{authorization:'Bearer '+gear.token,'content-type':'application/json'},
+    body:JSON.stringify({action:'equip',itemId:'helmet',expectedRevision:1})
+  }),gear.env);
+  assert.equal(gearResponse.status,409);
+  assert.equal((await gearResponse.json()).error,'player_in_expedition');
+  assert.equal(gear.getRevision(),1);
+  assert.equal(gear.getSnapshot().inventory.helmet,1);
+  const gearUpdate=gear.calls.find(call=>call.kind==='run'&&call.sql.includes('UPDATE player_saves'));
+  assert.match(gearUpdate.sql,/NOT EXISTS \(SELECT 1 FROM player_activity_locks/);
+  assert.match(gearUpdate.sql,/NOT EXISTS \(SELECT 1 FROM pvp_duel_player_locks/);
+
+  const skills=makeSkillEnv({skillPoints:3,skills:{power:1}},1,{pvp:true});
+  const skillResponse=await worker.fetch(new Request('https://api.example/api/player/skills/upgrade',{
+    method:'POST',headers:{authorization:'Bearer '+skills.token,'content-type':'application/json'},
+    body:JSON.stringify({skillId:'combat',expectedRevision:1})
+  }),skills.env);
+  assert.equal(skillResponse.status,409);
+  assert.equal((await skillResponse.json()).error,'player_in_pvp_duel');
+  assert.equal(skills.getSnapshot().skillPoints,3);
+
+  const healing=makeSkillEnv({health:10,inventory:{medkit:1}},1,{activity:true});
+  const healResponse=await worker.fetch(new Request('https://api.example/api/player/heal',{
+    method:'POST',headers:{authorization:'Bearer '+healing.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:'medkit',expectedRevision:1})
+  }),healing.env);
+  assert.equal(healResponse.status,409);
+  assert.equal((await healResponse.json()).error,'player_in_expedition');
+  assert.equal(healing.getSnapshot().inventory.medkit,1);
+});
 
 test('server awards skill upgrades only after validating points and prerequisites', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
@@ -618,6 +662,25 @@ test('server shop uses rotating stock, hourly limits and authoritative credits',
   assert.equal((await third.json()).error,'shop_hourly_limit');
 });
 
+test('server charges the same story-adjusted shop price shown by the post-campaign UI',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const hour=Math.floor(Date.now()/3600000);
+  const stock=[["helmet",45],["chest",100],["pants",55],["boots",85],["gloves",60],["backpack",140],["medkit",25],["bandage",14],["cell",35],["fabric",12],["scrap",10],["circuit",45],["cap",30],["vest",55],["cargo",42],["trackers",48],["grips",52],["fieldpack",75]]
+    .map(([id,price],i)=>({id,price,rank:((hour*9301+i*49297+233280)%233280)})).sort((a,b)=>a.rank-b.rank).slice(0,12);
+  const item=stock[0],expectedPrice=Math.max(1,Math.round(item.price*.88*.96));
+  const fixture=makeSkillEnv({credits:500,inventory:{},shopHour:hour,shopPurchases:{},
+    story:{decisionIds:{2:'deal'},finalEnding:'rewrite'}},2);
+  const response=await worker.fetch(new Request('https://api.example/api/player/shop/buy',{
+    method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+    body:JSON.stringify({itemId:item.id,expectedRevision:2})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.price,expectedPrice);
+  assert.equal(fixture.getSnapshot().credits,500-expectedPrice);
+  assert.equal(fixture.getSnapshot().inventory[item.id],1);
+});
+
 test('server resets shop limit by hour and sells only allowlisted resources owned by player', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const fixture=makeSkillEnv({credits:0,inventory:{scrap:2,helmet:1},shopHour:0,shopPurchases:{scrap:2}},8);
@@ -696,7 +759,8 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
   let save = { snapshot_json: JSON.stringify({
     credits:100,xp:0,level:1,health:100,playerClass:'scout',skills:{},inventory:{cell:2,scrap:4,fabric:3},
     shelter:{medbay:0,generator:0,radio:0,workshop:0},shelterStaff:{},shelterStaffProgress:{},shelterStaffStories:{},
-    equipment:{},artifacts:[],runs:0,log:[]
+    equipment:{},artifacts:[],runs:0,log:[],story:{completed:true},
+    worldOps:{contracts:{station:{runs:0,bossDone:false,cycle:0},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}}
   }), revision:1, schema_version:1 };
   let run = { id:'event-run-0001',region_id:'station',task_index:0,event_json:JSON.stringify({
     rarity:'common',title:'Брошенный рюкзак',place:'Платформа станции «Эхо»',desc:'Находка',choices:[['careful','Проверить рюкзак','Осмотреть.'],['search','Вскрыть','Забрать.']]
@@ -743,6 +807,7 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
   assert.ok(payload.snapshot.credits>100&&payload.snapshot.credits<10000);
   assert.ok(payload.snapshot.inventory.cell>=3);
   assert.equal(payload.snapshot.inventory.singularityCore,undefined);
+  assert.equal(payload.snapshot.worldOps.contracts.station.runs,1,'successful post-campaign investigations advance the server contract');
   assert.equal(payload.cloudSave.revision,2);
   assert.deepEqual(payload.worldContribution,{regionId:'station',stability:2,threat:-2});
   assert.equal(world.stability,74);
@@ -758,6 +823,115 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
 });
 
 
+
+test('post-campaign world boss is started only when the server contract is ready',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const makeDb=(runs,bossDone=false)=>{
+    const snapshot={health:100,level:1,story:{completed:true},worldOps:{contracts:{
+      station:{runs,bossDone,cycle:0},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}
+    }},shelterStaffProgress:{scout:{rank:0}}};
+    let inserted=null;
+    const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+      async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+        if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot)};
+        if(sql.includes('SELECT id FROM expedition_runs'))return null;
+        if(sql.includes('SELECT se.id FROM squad_expedition_members'))return null;
+        return null;},
+      async run(){if(sql.includes('INSERT INTO expedition_runs'))inserted=this.values;return {meta:{changes:1}};}
+    };}};
+    return {DB,get inserted(){return inserted;}};
+  };
+  const send=fixture=>worker.fetch(new Request('https://api.example/api/expeditions/start',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',taskIndex:0,worldBoss:true})
+  }),{DB:fixture.DB});
+  const locked=makeDb(1),denied=await send(locked);
+  assert.equal(denied.status,409);
+  assert.equal((await denied.json()).error,'world_contract_boss_unavailable');
+  assert.equal(locked.inserted,null);
+  const ready=makeDb(2),started=await send(ready);
+  assert.equal(started.status,201);
+  const result=await started.json();
+  assert.equal(result.enemy.boss,true);
+  assert.equal(result.enemy.worldBoss,true);
+  assert.equal(result.enemy.name,'Смотритель Нулевой платформы');
+  assert.equal(JSON.parse(ready.inserted[4]).worldBoss,true);
+});
+
+test('post-campaign contract claim grants rewards and resets progress exactly once',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let snapshot={credits:100,xp:95,level:100,skillPoints:4,inventory:{},story:{completed:true},log:[],
+    worldOps:{contracts:{station:{runs:'2',bossDone:true,cycle:'1'},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}}};
+  let revision=7,writes=0;
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT schema_version,revision,snapshot_json FROM player_saves'))return {schema_version:1,revision,snapshot_json:JSON.stringify(snapshot)};
+      return null;},
+    async run(){if(sql.includes('UPDATE player_saves SET snapshot_json')){snapshot=JSON.parse(this.values[0]);revision++;writes++;return {meta:{changes:1}};}return {meta:{changes:1}};}
+  };}};
+  const send=expectedRevision=>worker.fetch(new Request('https://api.example/api/world/contracts/claim',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',expectedRevision})
+  }),{DB});
+  const first=await send(7);
+  assert.equal(first.status,200);
+  const result=await first.json();
+  assert.deepEqual(result.reward,{coins:185,xp:115,itemId:'signalCrystal',quantity:1});
+  assert.equal(snapshot.credits,285);
+  assert.equal(snapshot.xp,99,'experience must not overflow the level-100 progress bar');
+  assert.equal(snapshot.level,100);
+  assert.equal(snapshot.skillPoints,4);
+  assert.equal(snapshot.inventory.signalCrystal,1);
+  assert.deepEqual(snapshot.worldOps.contracts.station,{runs:0,bossDone:false,cycle:2});
+  assert.equal(result.cloudSave.revision,8);
+  const replay=await send(7);
+  assert.equal(replay.status,409);
+  assert.equal((await replay.json()).error,'cloud_save_conflict');
+  assert.equal(writes,1);
+});
+
+test('post-campaign boss victory marks the server contract complete',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let snapshot={credits:100,xp:0,level:1,health:100,playerClass:'soldier',skills:{},inventory:{},equipment:{},artifacts:[],bossesDefeated:0,runs:0,
+    story:{completed:true},worldOps:{contracts:{station:{runs:2,bossDone:false,cycle:0},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}},log:[]};
+  let revision=2,batches=0;
+  const run={id:'world-boss-run-01',region_id:'station',task_index:0,
+    encounter_json:JSON.stringify({name:'Смотритель Нулевой платформы',boss:true,worldBoss:true,bossRegion:'station',hp:1,maxHp:100,attack:1,baseAttack:1,agility:1,skill:'boss_signal',rarity:'divine'}),
+    combat_json:JSON.stringify({name:'Смотритель Нулевой платформы',boss:true,worldBoss:true,bossRegion:'station',hp:1,maxHp:100,attack:1,baseAttack:1,agility:1,skill:'boss_signal',rarity:'divine',phase:1,taskIndex:0,energy:6,maxEnergy:6,turns:0,enemyStatuses:{},playerStatuses:{}}),
+    action_seq:0,last_action_id:null,status:'active'};
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT id, region_id, task_index, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
+      if(sql.includes('SELECT snapshot_json, revision FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision};
+      return null;}
+  };},async batch(statements){batches++;snapshot=JSON.parse(statements[0].values[0]);revision++;Object.assign(run,{combat_json:statements[1].values[0],action_seq:1,last_action_id:statements[1].values[1],status:'completed'});return [{meta:{changes:1}},{meta:{changes:1}}];}};
+  const original=globalThis.crypto.getRandomValues;
+  globalThis.crypto.getRandomValues=function(bytes){bytes.fill(0);return bytes;};
+  try{
+    const result=await worker.fetch(new Request('https://api.example/api/expeditions/action',{
+      method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+      body:JSON.stringify({runId:run.id,actionId:'world-boss-action-01',expectedSeq:0,action:'attack'})
+    }),{DB});
+    assert.equal(result.status,200);
+    assert.equal(snapshot.worldOps.contracts.station.bossDone,true);
+    assert.equal(snapshot.worldOps.contracts.station.runs,2);
+    assert.equal(snapshot.bossesDefeated,1);
+    assert.equal(batches,1);
+  }finally{globalThis.crypto.getRandomValues=original;}
+});
+
+test('server story outcome factors match the published district and shop rules',async()=>{
+  const {serverStoryRegionFactor,serverMarketFactor}=await import('../../workers/api/index.js');
+  assert.deepEqual(serverStoryRegionFactor({story:{decisionIds:{2:'deal'}}},'market'),{reward:1.12,risk:.92});
+  assert.deepEqual(serverStoryRegionFactor({story:{decisionIds:{2:'help'}}},'market'),{reward:1.04,risk:1});
+  assert.deepEqual(serverStoryRegionFactor({story:{decisionIds:{3:'preserve'}}},'park'),{reward:1.15,risk:1.08});
+  assert.deepEqual(serverStoryRegionFactor({story:{decisionIds:{3:'contain'}}},'park'),{reward:.92,risk:.78});
+  assert.deepEqual(serverStoryRegionFactor({story:{finalEnding:'shutdown'}},'factory'),{reward:1.18,risk:1.15});
+  assert.deepEqual(serverStoryRegionFactor({story:{finalEnding:'rewrite'}},'factory'),{reward:1.08,risk:.88});
+  assert.deepEqual(serverStoryRegionFactor({story:{finalEnding:'merge'}},'factory'),{reward:1.22,risk:.82});
+  assert.equal(serverMarketFactor({story:{decisionIds:{2:'deal'},finalEnding:'rewrite'}}),.8448);
+  assert.equal(serverMarketFactor({story:{finalEnding:'merge'}}),.92);
+});
 
 test('campaign final mission starts the matching boss from server story state only', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
@@ -1303,6 +1477,46 @@ test('campaign briefing and chapter choices are validated and saved by the serve
 });
 
 
+test('social overview exposes only a 90-second online flag for friends and requests', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const now=Math.floor(Date.now()/1000);
+  const friendRows=[
+    {public_id:'onlinefriend1',username:'raven',first_name:'Ворон',updated_at:now-20,snapshot_json:JSON.stringify({level:8,playerClass:'scout',bossesDefeated:2})},
+    {public_id:'offlinefriend',username:'ash',first_name:'Пепел',updated_at:now-180,snapshot_json:JSON.stringify({level:3,playerClass:'medic'})}
+  ];
+  const incomingRows=[{public_id:'incomingfriend',username:'north',first_name:'Север',updated_at:now-40}];
+  const outgoingRows=[{public_id:'outgoingfriend',username:'echo',first_name:'Эхо',updated_at:now-300}];
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT public_id FROM players'))return {public_id:'selfcode12345'};return null;},
+    async all(){if(sql.includes("f.status = 'accepted'"))return {results:friendRows};if(sql.includes("f.status = 'pending' AND f.requested_by <> ?"))return {results:incomingRows};if(sql.includes("f.status = 'pending' AND f.requested_by = ?"))return {results:outgoingRows};return {results:[]};}
+  };}};
+  const response=await worker.fetch(new Request('https://api.example/api/social/overview',{headers:{authorization:'Bearer social-presence-token'}}),{DB});
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.deepEqual(data.friends.map(friend=>friend.online),[true,false]);
+  assert.equal('online' in data.incoming[0],false);
+  assert.equal('online' in data.outgoing[0],false);
+});
+
+test('squad roster reports active presence without exposing precise last-seen time', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const now=Math.floor(Date.now()/1000);
+  const rows=[
+    {public_id:'leaderpublic1',username:'leader',first_name:'Командир',updated_at:now-10,role:'leader',snapshot_json:JSON.stringify({level:12,playerClass:'soldier'})},
+    {public_id:'memberpublic2',username:'member',first_name:'Разведчик',updated_at:now-240,role:'member',snapshot_json:JSON.stringify({level:6,playerClass:'scout'})}
+  ];
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('FROM player_squad_members m JOIN player_squads'))return {id:9,name:'Пепел',leader_id:'424242',created_at:now,role:'leader'};return null;},
+    async all(){if(sql.includes('FROM player_squad_invites'))return {results:[]};if(sql.includes('FROM player_squad_members m JOIN players'))return {results:rows};return {results:[]};}
+  };}};
+  const fixture={env:{DB}};
+  const response=await squadRequest(fixture,'/api/social/squad');
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.deepEqual(data.squad.members.map(member=>member.online),[true,false]);
+  assert.equal('lastSeenAt' in data.squad.members[0],false);
+});
+
 test('social friend requests are created from public codes and reciprocal requests accept safely', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   let actor='111111', relation=null, inserted=0, updated=0;
@@ -1406,6 +1620,53 @@ test('squad invitations require a leader and an accepted friend', async () => {
   const friendDenied=await squadRequest(notFriend,'/api/social/squad/invite',{publicId:'abcdef123456'});
   assert.equal(friendDenied.status,403);
   assert.equal((await friendDenied.json()).error,'squad_invite_requires_friend');
+});
+
+test('squad leaders can resend declined and previously accepted invitations', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let previousStatus='declined',insertCalls=0;
+  const calls=[];
+  const DB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('JOIN player_squad_members'))return {id:9};
+      if(sql.includes('SELECT telegram_id FROM players'))return {telegram_id:'777777'};
+      if(sql.includes('FROM player_friends'))return {ok:1};
+      if(sql.includes('SELECT COUNT(*) AS total FROM player_squad_members'))return {total:1};
+      if(sql.includes('SELECT squad_id FROM player_squad_members WHERE player_id'))return null;
+      return null;
+    },
+    async run(){
+      calls.push({kind:'run',sql,values:this.values});
+      if(sql.includes('INSERT INTO player_squad_invites')){
+        insertCalls++;
+        assert.match(sql,/ON CONFLICT\(squad_id,player_id\) DO UPDATE/);
+        assert.match(sql,/WHERE player_squad_invites\.status<>'pending'/);
+        if(previousStatus==='pending')return {meta:{changes:0}};
+        previousStatus='pending';
+        return {meta:{changes:1}};
+      }
+      return {meta:{changes:0}};
+    }
+  };}};
+  const fixture={env:{DB}};
+  const send=()=>squadRequest(fixture,'/api/social/squad/invite',{publicId:'abcdef123456'});
+
+  const resentDeclined=await send();
+  assert.equal(resentDeclined.status,201);
+  assert.equal((await resentDeclined.json()).status,'pending');
+  assert.equal(previousStatus,'pending');
+
+  previousStatus='accepted'; // The former member has since left the squad.
+  const resentAfterLeaving=await send();
+  assert.equal(resentAfterLeaving.status,201);
+  assert.equal(previousStatus,'pending');
+
+  const duplicate=await send();
+  assert.equal(duplicate.status,409);
+  assert.equal((await duplicate.json()).error,'squad_invite_exists');
+  assert.equal(insertCalls,3);
 });
 
 test('squad invitation can be declined only by its invited player', async () => {
@@ -1553,6 +1814,17 @@ test('squad assault start is leader-only and enrolls the whole squad through one
   assert.equal(denied.status,403);
 });
 
+test('squad assault requires every member to be recently online before departure',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const members=makeSquadAssaultFixture().memberRows.map(row=>({...row}));
+  members[1].updated_at=Math.floor(Date.now()/1000)-91;
+  const fixture=makeSquadAssaultFixture({members});
+  const response=await squadRequest(fixture,'/api/social/squad/assault/start',{regionId:'station'});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'squad_member_offline');
+  assert.equal(fixture.calls.some(call=>call.sql?.includes('INSERT INTO squad_expeditions')),false);
+});
+
 test('squad assault rejects a member with zero health before creating the shared run',async()=>{
   worker ||= (await import('../../workers/api/index.js')).default;
   const fixture=makeSquadAssaultFixture({members:[
@@ -1643,10 +1915,11 @@ test('squad leader advances a completed stage into a shared event with a durable
   assert.equal(denied.status,403);
 });
 
-test('shared squad event resolves once and splits experience and credits across the roster',async()=>{
+test('shared squad event weights XP and credits by contribution while preserving a base share',async()=>{
   worker ||= (await import('../../workers/api/index.js')).default;
-  const run={...makeSquadAssaultFixture().activeRun,stage_type:'event',event_json:JSON.stringify({rarity:'common',title:'Проверка находки'}),task_index:1,action_seq:3};
-  const fixture=makeSquadAssaultFixture({run});
+  const defaults=makeSquadAssaultFixture(),members=defaults.memberRows.map((row,index)=>({...row,contribution:index===0?90:10}));
+  const run={...defaults.activeRun,stage_type:'event',event_json:JSON.stringify({rarity:'common',title:'Проверка находки'}),task_index:1,action_seq:3};
+  const fixture=makeSquadAssaultFixture({run,members});
   const response=await squadRequest(fixture,'/api/social/squad/assault/event/resolve',{
     runId:'squad-run-0001',actionId:'squad-event-0001',expectedSeq:3,choiceId:'careful'
   });
@@ -1656,10 +1929,18 @@ test('shared squad event resolves once and splits experience and credits across 
   assert.equal(payload.status,'active');
   assert.ok(payload.reward.xpPerMember>0);
   assert.ok(payload.reward.creditsPerMember>0);
-  assert.equal(payload.snapshot.xp,Math.ceil(payload.outcome.xp/2));
-  assert.equal(payload.snapshot.credits,100+Math.ceil(payload.outcome.coins/2));
+  assert.deepEqual(payload.reward.shares.map(share=>share.contribution),[90,10]);
+  assert.ok(payload.reward.shares[0].xp>payload.reward.shares[1].xp);
+  assert.ok(payload.reward.shares[0].credits>payload.reward.shares[1].credits);
+  assert.equal(payload.reward.shares.reduce((sum,share)=>sum+share.xp,0),payload.outcome.xp);
+  assert.equal(payload.reward.shares.reduce((sum,share)=>sum+share.credits,0),payload.outcome.coins);
+  assert.equal(payload.snapshot.xp,payload.reward.shares[0].xp);
+  assert.equal(payload.snapshot.credits,100+payload.reward.shares[0].credits);
   const batch=fixture.calls.find(call=>call.kind==='batch');
   assert.equal(batch.statements.length,7);
+  const saved=batch.statements.filter(statement=>statement.sql.includes('UPDATE player_saves'));
+  assert.equal(JSON.parse(saved[1].values[0]).xp,payload.reward.shares[1].xp);
+  assert.equal(JSON.parse(saved[1].values[0]).credits,50+payload.reward.shares[1].credits);
   assert.ok(batch.statements.some(statement=>statement.sql.includes('INSERT INTO world_region_history')));
   assert.ok(batch.statements.at(-1).sql.includes('INSERT INTO squad_expedition_actions'));
 });
@@ -1929,6 +2210,44 @@ test('retrying a shop purchase with the old revision after a lost response canno
   assert.equal((await retry.json()).error,'cloud_save_conflict');
   assert.deepEqual(fixture.getSnapshot(),afterFirst);
   assert.equal(fixture.getRevision(),3);
+});
+
+
+test('world presence heartbeat requires an authenticated player and updates activity without touching the save', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const calls=[];
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT COUNT(*) AS online_count'))return {online_count:3};
+      return null;
+    },
+    async run(){calls.push({kind:'run',sql,values:this.values});return {meta:{changes:1}};}
+  };}};
+  const response=await worker.fetch(new Request('https://api.example/api/world/presence',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},body:'{}'
+  }),{DB});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.ok,true);
+  assert.equal(result.onlineCount,3);
+  const update=calls.find(call=>call.kind==='run'&&call.sql.includes('UPDATE players SET updated_at'));
+  assert.ok(update,'heartbeat should update the authenticated player activity timestamp');
+  assert.equal(update.values[2],'424242');
+  assert.equal(calls.some(call=>call.sql.includes('player_saves')),false,'presence must not read or mutate player saves');
+});
+
+test('world presence heartbeat rejects unauthenticated requests', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const calls=[];
+  const DB={prepare(sql){return {bind(){return this;},async first(){calls.push(sql);return null;},async run(){calls.push(sql);return {meta:{changes:0}};}};}};
+  const response=await worker.fetch(new Request('https://api.example/api/world/presence',{
+    method:'POST',headers:{'content-type':'application/json'},body:'{}'
+  }),{DB});
+  assert.equal(response.status,401);
+  assert.equal((await response.json()).error,'unauthorized');
+  assert.equal(calls.some(sql=>sql.includes('UPDATE players')),false);
 });
 
 
