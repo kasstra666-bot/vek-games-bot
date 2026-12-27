@@ -93,10 +93,10 @@ test('Telegram city map displays the persistent shared world and active regional
   await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
   await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
   await page.route('**/api/world/state', route => route.fulfill({json:{ok:true,cycleSeconds:21600,updatedAt:2,onlineCount:7,regions:[
-    {region_id:'station',stability:72,threat:28,salvage_pressure:20,event_id:'signal_echo',event_title:'Эхо на частоте',event_description:'Под платформами повторяется неизвестный сигнал.',event_expires_at:21600},
-    {region_id:'market',stability:52,threat:48,salvage_pressure:45,event_id:'black_exchange',event_title:'Чёрный обмен',event_description:'Ночной рынок открыл тайники.',event_expires_at:21600},
-    {region_id:'park',stability:38,threat:62,salvage_pressure:65,event_id:'spore_bloom',event_title:'Споровое цветение',event_description:'Споры накрыли зелёную зону.',event_expires_at:21600},
-    {region_id:'factory',stability:24,threat:76,salvage_pressure:80,event_id:'reactor_leak',event_title:'Утечка реактора',event_description:'В промышленном секторе растёт радиация.',event_expires_at:21600}
+    {region_id:'station',stability:72,threat:28,salvage_pressure:20,active_players:2,event_id:'signal_echo',event_title:'Эхо на частоте',event_description:'Под платформами повторяется неизвестный сигнал.',event_expires_at:21600},
+    {region_id:'market',stability:52,threat:48,salvage_pressure:45,active_players:0,event_id:'black_exchange',event_title:'Чёрный обмен',event_description:'Ночной рынок открыл тайники.',event_expires_at:21600},
+    {region_id:'park',stability:38,threat:62,salvage_pressure:65,active_players:0,event_id:'spore_bloom',event_title:'Споровое цветение',event_description:'Споры накрыли зелёную зону.',event_expires_at:21600},
+    {region_id:'factory',stability:24,threat:76,salvage_pressure:80,active_players:1,event_id:'reactor_leak',event_title:'Утечка реактора',event_description:'В промышленном секторе растёт радиация.',event_expires_at:21600}
   ]}}));
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
@@ -105,8 +105,11 @@ test('Telegram city map displays the persistent shared world and active regional
   await expect(page.locator('#sharedWorldState')).toContainText('УГРОЗА 76%');
   await expect(page.locator('#sharedWorldState')).toContainText('Утечка реактора');
   await expect(page.locator('#sharedWorldState')).toContainText('АКТИВНЫЕ ОПЕРАТИВНИКИ · 7');
-  await page.evaluate(()=>{window.VEK_ONLINE.worldState={...window.VEK_ONLINE.worldState,onlineCount:9};window.dispatchEvent(new CustomEvent('vek-world-state-updated',{detail:window.VEK_ONLINE.worldState}));});
+  await expect(page.locator('#sharedWorldState')).toContainText('В ЭКСПЕДИЦИИ · 2');
+  await expect(page.locator('#sharedWorldState')).toContainText('В ЭКСПЕДИЦИИ · 1');
+  await page.evaluate(()=>{window.VEK_ONLINE.worldState={...window.VEK_ONLINE.worldState,onlineCount:9,regions:window.VEK_ONLINE.worldState.regions.map(region=>region.region_id==='station'?{...region,active_players:3}:region)};window.dispatchEvent(new CustomEvent('vek-world-state-updated',{detail:window.VEK_ONLINE.worldState}));});
   await expect(page.locator('#sharedWorldState')).toContainText('АКТИВНЫЕ ОПЕРАТИВНИКИ · 9');
+  await expect(page.locator('#sharedWorldState')).toContainText('В ЭКСПЕДИЦИИ · 3');
 });
 
 test('Telegram artifact equipment and shelter staff decisions are cloud-authoritative', async ({ page }) => {
