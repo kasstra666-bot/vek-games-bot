@@ -220,6 +220,7 @@
     if(!presenceListenerInstalled){
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')heartbeat();});
       window.addEventListener('pagehide',()=>{if(presenceTimer!==null){clearInterval(presenceTimer);presenceTimer=null;}});
+      window.addEventListener('pageshow',()=>{if(session?.token)startPresenceHeartbeat();});
       presenceListenerInstalled=true;
     }
   }
