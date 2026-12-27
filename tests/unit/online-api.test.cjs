@@ -2512,3 +2512,45 @@ test('development login requires the exact isolated dev origin and creates a ser
   assert.ok(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT INTO players')));
   assert.ok(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT INTO sessions')));
 });
+
+test('server XP grants milestone skill points through level 100', async () => {
+  const { addServerXp } = await import('../../workers/api/index.js');
+  const snapshot = { level: 1, xp: 0, skillPoints: 0 };
+  const milestones = [
+    { level: 5, points: 5 },
+    { level: 10, points: 12 },
+    { level: 15, points: 18 },
+    { level: 20, points: 25 }
+  ];
+
+  for (const milestone of milestones) {
+    const gained = addServerXp(snapshot, 500);
+    assert.equal(gained, 5);
+    assert.equal(snapshot.level, milestone.level);
+    assert.equal(snapshot.xp, 0);
+    assert.equal(snapshot.skillPoints, milestone.points);
+  }
+});
+
+test('server XP handles multi-level rewards and awards exactly 136 skill points by level 100', async () => {
+  const { addServerXp } = await import('../../workers/api/index.js');
+  const snapshot = { level: 1, xp: 0, skillPoints: 0 };
+  assert.equal(addServerXp(snapshot, 9900), 99);
+  assert.equal(snapshot.level, 100);
+  assert.equal(snapshot.xp, 0);
+  assert.equal(snapshot.skillPoints, 136);
+});
+
+test('server XP applies the level-100 bonus once and clamps excess XP', async () => {
+  const { addServerXp } = await import('../../workers/api/index.js');
+  const snapshot = { level: 99, xp: 50, skillPoints: 7 };
+  assert.equal(addServerXp(snapshot, 500), 1);
+  assert.equal(snapshot.level, 100);
+  assert.equal(snapshot.xp, 99);
+  assert.equal(snapshot.skillPoints, 17);
+
+  assert.equal(addServerXp(snapshot, 10000), 0);
+  assert.equal(snapshot.level, 100);
+  assert.equal(snapshot.xp, 99);
+  assert.equal(snapshot.skillPoints, 17);
+});
