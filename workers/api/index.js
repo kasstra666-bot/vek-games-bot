@@ -415,13 +415,19 @@ const SERVER_ENEMY_MOVES = {
   overload:{mult:1.5},fortify:{heal:.07,guard:true},unstable:{mult:1.65},boss_signal:{mult:1.55,pierce:.35},boss_crown:{mult:1.7,bleed:true},boss_spore:{mult:1.45,pierce:.4,poison:true},boss_core:{mult:1.8,pierce:.3}
 };
 function resolveServerCombatAction(snapshot, combat, action, regionId) {
-  const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,artifact:3,flee:0};
+  const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,artifact:3,avoid:0,flee:0};
   if (!Object.prototype.hasOwnProperty.call(costs,action)) return {error:"invalid_combat_action"};
   if (combat.defeated || combat.lost) return {error:"combat_finished"};
   const stats = combatPlayerStats(snapshot), maxHp = combatMaxHealth(snapshot,stats);
   snapshot.health = Math.max(0,Math.min(maxHp,Number(snapshot.health)||0));
   combat.energy = Math.max(0,Math.min(6,Number(combat.energy)||0));
   combat.maxEnergy = 6;
+  if (action === "avoid") {
+    if (combat.boss) return {error:"boss_cannot_avoid"};
+    snapshot.health = Math.max(1,snapshot.health-incomingCombatDamage(Math.max(2,Math.round(combat.attack*.3)),snapshot));
+    combat.avoided = true;
+    return {ok:true,action,combat,snapshot,notice:"Ты сумел скрытно пройти мимо "+combat.name+"."};
+  }
   if (action === "flee") {
     snapshot.health = Math.max(1,snapshot.health-incomingCombatDamage(Math.max(3,Math.round(combat.attack*.45)),snapshot));
     combat.lost = true;
@@ -1465,7 +1471,7 @@ async function handle(request, env) {
     const result = resolveServerCombatAction(snapshot,combat,action,run.region_id);
     if (result.error) return response({ error:result.error, required:result.required, energy:result.energy }, result.error === "invalid_combat_action" ? 400 : 409);
     const nextSeq = currentSeq + 1, now = Math.floor(Date.now()/1000);
-    const status = result.combat.defeated ? "completed" : result.combat.lost ? "abandoned" : "active";
+    const status = result.combat.defeated ? "completed" : result.combat.lost || result.combat.avoided ? "abandoned" : "active";
     const publicResult = { ok:true, action, combat:result.combat, notice:result.notice || "", effect:result.effect || "", reward:result.combat.reward || null, player:{health:snapshot.health,maxHealth:combatMaxHealth(snapshot,combatPlayerStats(snapshot)),xp:snapshot.xp,level:snapshot.level,credits:snapshot.credits,inventory:snapshot.inventory}, status, cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:Number(saved.revision)+1,updatedAt:now} };
     result.combat.lastResult = { ok:true, action, notice:publicResult.notice, effect:publicResult.effect, reward:publicResult.reward, player:publicResult.player, status, cloudSave:publicResult.cloudSave };
     const saveStatement = env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ? AND EXISTS (SELECT 1 FROM expedition_runs WHERE id = ? AND player_id = ? AND status = 'active' AND action_seq = ?)").bind(JSON.stringify(snapshot),now,playerId,Number(saved.revision),runId,playerId,currentSeq);
