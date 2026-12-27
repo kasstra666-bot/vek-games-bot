@@ -429,7 +429,7 @@ function serverGearEffects(snapshot) {
     if(typeof id!=="string")continue;
     const effects=serverGearPieceEffects(id);
     for(const [key,value] of Object.entries(effects))total[key]=(total[key]||0)+value;
-    const match=/^gear_(station|market|park|feet|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(id);
+    const match=/^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(id);
     if(match)parts.push({id,zone:match[1],slot:match[2],tier:match[3],variant:Number(match[4])-1});
   }
   if(parts.length===6){
@@ -460,7 +460,8 @@ function combatPlayerStats(snapshot) {
 }
 function combatMaxHealth(snapshot, stats) { return Math.max(1, stats.health); }
 function incomingCombatDamage(amount, snapshot) {
-  const reduction = Math.max(0,Math.min(.6,combatSkillBonus(snapshot,"reduction")/100));
+  const gearReduction=Math.max(0,Number(serverGearEffects(snapshot).damageReduction)||0)/100;
+  const reduction = Math.max(0,Math.min(.7,combatSkillBonus(snapshot,"reduction")/100+gearReduction));
   const value = Math.max(1,Math.round(Math.max(1,amount)*(1-reduction)));
   return Math.round(value * ((snapshot.playerClass || "scout") === "soldier" ? .88 : 1));
 }
@@ -596,8 +597,9 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
       const equippedArtifact=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact),artifactDamage=equippedArtifact?.passive==="combat"?1+Math.max(0,Number(equippedArtifact.passiveValue)||0)/100:1;
       let damage = Math.max(2,Math.round(stats.strength*(power?2.1:heavy?2.25:1)*moveBoost*artifactDamage*(1+combatSkillBonus(snapshot,"damage")/100)*(combat.enemyGuard?.72:1)+randomFloat()*4));
       combat.enemyGuard = 0;
-      const critical = randomFloat() < Math.min(.6,combatSkillBonus(snapshot,"crit")/100);
-      if (critical) damage = Math.round(damage*(1.5+combatSkillBonus(snapshot,"critDamage")/100));
+      const gearEffects=stats.gearEffects||{};
+      const critical = randomFloat() < Math.min(.6,(combatSkillBonus(snapshot,"crit")+Number(gearEffects.critChance||0))/100);
+      if (critical) damage = Math.round(damage*(1.5+(combatSkillBonus(snapshot,"critDamage")+Number(gearEffects.critDamage||0))/100));
       combat.hp = Math.max(0,combat.hp-damage);
       let extra = "";
       if (power && randomFloat()<.18) {
@@ -608,7 +610,7 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
         if(randomFloat()>=(Number(combat.statusResistances?.bleed)||0)){combat.enemyStatuses=combat.enemyStatuses||{};combat.enemyStatuses.bleed={turns:2,damage:Math.max(2,Math.round(damage*.08))};extra=" · КРОВОТЕЧЕНИЕ";}
         else extra=" · ПРОТИВНИК СОПРОТИВЛЯЕТСЯ КРОВОТЕЧЕНИЮ";
       }
-      if (randomFloat()<Math.min(.5,combatSkillBonus(snapshot,"double")/100)) { const second=Math.max(1,Math.round(damage*.65)); combat.hp=Math.max(0,combat.hp-second); damage+=second; extra+=" · ДВОЙНОЙ УДАР"; }
+      if (randomFloat()<Math.min(.55,(combatSkillBonus(snapshot,"double")+Number((stats.gearEffects||{}).doubleChance||0))/100)) { const second=Math.max(1,Math.round(damage*.65)); combat.hp=Math.max(0,combat.hp-second); damage+=second; extra+=" · ДВОЙНОЙ УДАР"; }
       notice = (power?"Разрывной выпад":heavy?"Сильный удар":"Обычная атака")+": "+damage+" урона"+(critical?" · КРИТ!":"")+extra+".";
       effect = critical?"critical":extra?"double":"hit";
     } else { notice="Атака промахнулась."; effect="miss"; }
@@ -628,7 +630,8 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
     combat.hp=0; combat.defeated=true; effect="win";
     if(combat.boss){
       const boss=SERVER_BOSSES[regionId],equipped=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact),passive=equipped?.passive,value=Math.max(0,Number(equipped?.passiveValue)||0);
-      let xp=Math.round(100+(SERVER_REGION_DIFFICULTY[regionId]||1)*25),coins=Math.round(80+(SERVER_REGION_DIFFICULTY[regionId]||1)*35);
+      const gearEffects=stats.gearEffects||{};let xp=Math.round(100+(SERVER_REGION_DIFFICULTY[regionId]||1)*25),coins=Math.round((80+(SERVER_REGION_DIFFICULTY[regionId]||1)*35)*(1+Number(gearEffects.coinBonus||0)/100));
+      if(randomFloat()<Math.min(.25,Number(gearEffects.doubleReward||0)/100))coins*=2;
       if(passive==="xp")xp=Math.round(xp*(1+value/100));
       if(passive==="coins"){coins=Math.round(coins*(1+value/100));if(randomFloat()<value/100)coins*=2;}
       xp=Math.round(xp*(1+combatSkillBonus(snapshot,"xp")/100)*(snapshot.shelterStaffStories?.quartermaster?.choice==="reserve"?1.05:1));
@@ -648,13 +651,15 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
       return {ok:true,action,combat,snapshot,notice:"Босс повержен: +"+xp+" XP, +"+coins+" ₡. Получен артефакт «"+artifact.name+"».",effect};
     }
     const rarity=SERVER_RARITY_MULT[combat.rarity]||1, difficulty=SERVER_REGION_DIFFICULTY[regionId]||1;
+    const gearEffects=stats.gearEffects||{};
     const xp=Math.round((18+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"xp")/100));
-    const coins=Math.round((8+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"coins")/100));
+    let coins=Math.round((8+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"coins")/100+Number(gearEffects.coinBonus||0)/100));
+    if(randomFloat()<Math.min(.25,Number(gearEffects.doubleReward||0)/100))coins*=2;
     const pool=SERVER_LOOT[regionId]?.[combat.rarity]||SERVER_LOOT[regionId]?.common||["scrap"];
     const drop=pool[randomInt(pool.length)], qty=["epic","legendary"].includes(combat.rarity)?2:1;
     snapshot.credits=(Number(snapshot.credits)||0)+coins;
     snapshot.inventory=snapshot.inventory||{}; snapshot.inventory[drop]=(Number(snapshot.inventory[drop])||0)+qty;
-    if (randomFloat()<Math.min(.8,({common:0,uncommon:.08,rare:.18,epic:.3,legendary:.45}[combat.rarity]||0)+combatSkillBonus(snapshot,"loot")/100)) {
+    if (randomFloat()<Math.min(.85,({common:0,uncommon:.08,rare:.18,epic:.3,legendary:.45}[combat.rarity]||0)+(combatSkillBonus(snapshot,"loot")+Number(gearEffects.lootChance||0))/100)) {
       const extra=pool[randomInt(pool.length)]; snapshot.inventory[extra]=(Number(snapshot.inventory[extra])||0)+1;
       combat.reward={xp,coins,drop,qty,extra};
     } else combat.reward={xp,coins,drop,qty};
