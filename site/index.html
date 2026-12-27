@@ -1940,6 +1940,63 @@ button:focus-visible,[role="button"]:focus-visible{
 #adventure .mission-option:hover{transform:translateX(2px);border-color:#9c9566;box-shadow:0 8px 20px #0005}
 #adventure .mission-option-copy .loot-preview{font-size:8px!important;letter-spacing:.1px}
 @media(prefers-reduced-motion:reduce){#adventure .mission-option:hover{transform:none}}
+
+/* VEK GAMES — readable trade terminal and mobile workbench */
+.shop-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.shop-tab{min-width:0;min-height:44px;padding:9px 7px;border:1px solid #53634d;border-radius:10px;background:linear-gradient(145deg,#1d2b20,#111a15);color:#cbd5c5;font-size:10px;font-weight:850;line-height:1.25}
+.shop-tab.active{border-color:#b3a16a;background:linear-gradient(145deg,#4a5137,#293727);color:#f2e8c9;box-shadow:inset 0 0 0 1px #d5c18b22}
+.shop-tab:focus-visible,.market-create :is(input,select,button):focus-visible,.market-listing button:focus-visible,.market-buy-quantity:focus-visible,.craft-btn:focus-visible{outline:2px solid #d5c18b;outline-offset:3px}
+.market-banner{position:relative;overflow:hidden;padding:18px 17px;border-color:#58644c;background:radial-gradient(circle at 92% 18%,#b5a16c20,transparent 34%),linear-gradient(125deg,#263329,#121b18 72%,#101613)}
+.market-banner:after{content:"";position:absolute;right:13px;top:14px;width:62px;height:62px;border:1px solid #c6b47d44;border-radius:50%;box-shadow:0 0 0 9px #c6b47d0c,0 0 0 19px #c6b47d08;pointer-events:none}
+.market-banner h3{max-width:85%;color:#e4e6d8;letter-spacing:1.1px}
+.market-banner p{max-width:420px;color:#b1bcae}
+.market-create{grid-template-columns:minmax(0,2fr) minmax(74px,.8fr) minmax(100px,1fr);gap:10px;padding:14px;border-color:#465540;background:linear-gradient(145deg,#1a251c,#111813)}
+.market-create label{min-height:22px;display:flex;align-items:end;color:#b5c09f;font-weight:850;line-height:1.35}
+.market-create select,.market-create input{min-height:42px;border-color:#53644a;background:#0d1510;color:#edf0df;font-size:12px}
+.market-create .primary-btn{min-height:44px;border:1px solid #a6a16c;border-radius:9px;background:linear-gradient(100deg,#65764b,#9b8c5c);color:#10170f;font-weight:950;letter-spacing:.5px}
+.market-list-heading{padding:10px 0 8px;border-bottom:1px solid #465540;color:#e0e5d6}
+.market-list-heading .small-btn{min-height:36px;padding:7px 11px;border:1px solid #58664d;border-radius:8px;background:#202d21;color:#dce4cf}
+.market-listing{grid-template-columns:52px minmax(0,1fr) auto;min-height:76px;padding:12px;border-color:#45543e;background:linear-gradient(115deg,#202c20,#131b15);box-shadow:0 7px 18px #0003}
+.market-listing .item-art{width:48px;height:48px;border-color:#697653;background:radial-gradient(circle at 35% 25%,#58694a,#172118 75%)}
+.market-listing-info b{font-size:13px;color:#e5e8d9;line-height:1.3}
+.market-listing-info small{font-size:10px;line-height:1.4;color:#aab6a3;overflow-wrap:anywhere}
+.market-listing-info strong{font-size:12px;color:#d8c28a}
+.market-listing-controls .small-btn{min-height:36px;padding:7px 10px;border:1px solid #65734f;border-radius:8px;background:#293725;color:#e4e8d6}
+.market-buy-quantity{min-height:36px;width:56px;border-color:#59684b;background:#0d1510}
+.market-mine{font-size:9px;font-weight:900;color:#b6ca8e}
+.craft-recipes .recipe-card{position:relative;display:flex;flex-direction:column;gap:8px;padding:13px;border-color:#4c5c43;background:linear-gradient(150deg,#263326 0%,#172118 58%,#111813 100%);box-shadow:inset 0 1px #d9e3c00b,0 8px 20px #0004}
+.craft-recipes .recipe-head{min-height:58px}
+.craft-recipes .recipe-icon{border-color:#687654;background:radial-gradient(circle at 35% 25%,#5a704b,#172218)}
+.craft-recipes .recipe-head b{color:#e7eadc;font-size:12px}
+.craft-recipes .recipe-head small{color:#aeb9a6}
+.craft-recipes .recipe-costs{margin:4px 0 7px}
+.craft-recipes .recipe-cost{font-variant-numeric:tabular-nums}
+.craft-recipes .craft-btn{margin-top:auto;min-height:44px;border:1px solid #829364;border-radius:9px;background:linear-gradient(100deg,#62794a,#9b9b67);color:#10170f;font-size:10px;font-weight:950;letter-spacing:.3px}
+.craft-recipes .craft-btn:disabled{border-color:#465143;background:#263027;color:#8f9b89;filter:none;opacity:1}
+.craft-recipes .craft-ready{border-color:#788b59}
+.craft-recipes .craft-locked{border-color:#4b5548}
+@media(max-width:520px){
+ .shop-tabs{gap:5px}
+ .shop-tab{font-size:9px;padding:8px 4px;overflow-wrap:anywhere}
+ .market-create{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+ .market-create>div:first-child{grid-column:1/-1}
+ .market-create>div:nth-child(2),.market-create>div:nth-child(3){min-width:0}
+ .market-create .primary-btn{grid-column:1/-1}
+ .market-listing{grid-template-columns:44px minmax(0,1fr);gap:9px}
+ .market-listing .item-art{width:42px;height:42px}
+ .market-listing-controls{grid-column:1/-1;justify-content:flex-end;min-height:38px;padding-top:7px;border-top:1px solid #3c4938}
+ .market-listing-controls .market-mine{margin-right:auto}
+ .craft-recipes{grid-template-columns:1fr}
+ .craft-recipes .recipe-card{padding:14px}
+}
+@media(max-width:360px){
+ .shop-tab{font-size:8px;letter-spacing:-.1px}
+ .market-create{padding:10px}
+ .market-listing-info b{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .shop-tab,.market-listing,.craft-recipes .recipe-card{transition:none!important;animation:none!important}
+}
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
