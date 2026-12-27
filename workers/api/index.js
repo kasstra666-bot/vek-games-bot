@@ -1198,6 +1198,15 @@ async function handle(request, env) {
       await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE player_id IN (?,?)").bind(duel.challenger_id,duel.challenged_id).run();
       return response({ok:true,status:"declined"});
     }
+    let consent;
+    try{consent=JSON.parse(duel.combat_json||"{}").matchmakingConsent||{challenger:true,challenged:false};}
+    catch{return response({error:"pvp_consent_state_invalid"},409);}
+    const role=duel.challenger_id===playerId?"challenger":"challenged";
+    consent[role]=true;
+    const consentJson=JSON.stringify({matchmakingConsent:consent});
+    const savedConsent=await env.DB.prepare("UPDATE pvp_duels SET combat_json=?,updated_at=? WHERE id=? AND status='pending' AND combat_json IS ?").bind(consentJson,now,duelId,duel.combat_json).run();
+    if(Number(savedConsent.meta?.changes||0)!==1)return response({error:"pvp_response_conflict"},409);
+    if(!consent.challenger||!consent.challenged)return response({ok:true,status:"waiting",acceptedByYou:true,notice:"ТВОЁ СОГЛАСИЕ ПРИНЯТО. ЖДЁМ РЕШЕНИЕ СОПЕРНИКА."});
     const challengerSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(duel.challenger_id).first();
     const challengedSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
     if(!challengerSave||!challengedSave)return response({error:"player_save_unavailable"},409);
