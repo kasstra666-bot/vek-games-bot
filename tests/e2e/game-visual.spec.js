@@ -228,3 +228,18 @@ test('visual world interface uses real location artwork across game screens', as
 
   expect(pageErrors, 'uncaught errors in visual world interface').toEqual([]);
 });
+
+test('personal character page is isolated from social systems',async({page})=>{
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="profile"]').click();
+  await expect(page.locator('#profile')).toHaveClass(/active/);
+  await expect(page.locator('#profile #socialPanel')).toHaveCount(0);
+  await expect(page.locator('#profile #squadPanel')).toHaveCount(0);
+  await expect(page.locator('#profile #characterPower')).toHaveCount(1);
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="network"]').click();
+  await expect(page.locator('#network')).toHaveClass(/active/);
+  await expect(page.locator('#network #socialPanel')).toHaveCount(1);
+  await expect(page.locator('#playerprofile #publicProfileContent')).toHaveCount(1);
+});
