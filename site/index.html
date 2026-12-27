@@ -1221,6 +1221,68 @@ button:focus-visible,[role="button"]:focus-visible{
 
 /* Keep the six-slot dossier in two columns on desktop as well as mobile. */
 #inventory #equipmentSlots{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* OPERATIVE DOSSIER — social, arena and squad surfaces */
+#profile .social-panel,#profile .pvp-panel,#profile .squad-panel{
+  position:relative;overflow:hidden;border:1px solid #59634a;
+  border-radius:14px;background:linear-gradient(145deg,#202a1e,#111811);
+  box-shadow:inset 0 1px #ffffff0b,0 12px 28px #0005;
+}
+#profile .social-panel:before,#profile .pvp-panel:before,#profile .squad-panel:before{
+  content:"";position:absolute;inset:0 0 auto;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#d1bd7d99,#7d9a6b55,transparent);
+}
+#profile .social-panel{padding:15px}
+#profile .profile-section-head,#profile .squad-assault-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+#profile .profile-section-head h3{margin:3px 0 0;font-family:Georgia,serif;letter-spacing:.3px}
+#profile .profile-section-head>small,#profile .squad-assault-head h4{
+  color:#d1bd7d;font-size:9px;letter-spacing:1.2px;font-weight:900
+}
+#profile .social-own-code{
+  border:1px dashed #9b966b77;background:linear-gradient(90deg,#d1bd7d0c,#d1bd7d18,#d1bd7d0c);
+  color:#f0dfa5;min-height:44px;display:grid;place-items:center;
+}
+#profile .social-add-row{align-items:stretch}
+#profile .social-add-row input,#profile .social-add-row select{
+  min-height:44px;border:1px solid #647052;border-radius:8px;
+  background:#0b120c;color:#e5e8d8;padding:10px 12px;
+}
+#profile .social-add-row button,#profile .social-contact-actions button,
+#profile .squad-assault-head button{
+  min-height:40px;border:1px solid #7d8058;border-radius:8px;
+  background:linear-gradient(145deg,#35432c,#1b281c);color:#e8dfb5;
+  font-weight:850;letter-spacing:.35px;padding:8px 11px;
+}
+#profile .social-contact{
+  min-height:58px;border-color:#536148;background:linear-gradient(100deg,#ffffff08,#ffffff02);
+}
+#profile .social-contact-actions button:disabled,#profile button:disabled{opacity:.42;filter:saturate(.4)}
+#profile .pvp-panel,#profile .squad-panel{margin-top:12px;padding:13px}
+#profile .pvp-panel h4,#profile .squad-panel>h4,
+#profile .pvp-ranking h4,#profile .pvp-history h4{
+  margin:0;color:#d4c68e;font-size:10px;letter-spacing:1.1px
+}
+#profile .pvp-panel .social-add-row{margin-top:9px}
+#profile .pvp-panel .social-add-row button,
+#profile .squad-panel .social-add-row button{width:100%;min-height:44px}
+#profile .pvp-ranking,#profile .pvp-history,#profile .squad-assault{
+  margin-top:12px;padding-top:11px;border-top:1px solid #84916a35
+}
+#profile .pvp-ranking .social-list,#profile .pvp-history .social-list{margin-top:8px}
+#profile .squad-assault-head{margin-bottom:8px}
+@media(max-width:430px){
+  #profile .social-panel{padding:11px}
+  #profile .profile-section-head{align-items:flex-start}
+  #profile .social-add-row{grid-template-columns:1fr}
+  #profile .social-add-row button{width:100%;min-height:44px}
+  #profile .pvp-panel,#profile .squad-panel{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  #profile .social-contact,#profile .social-add-row button{transition:none!important}
+}
+
 </style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
