@@ -57,3 +57,17 @@ jobs:
 
       - name: Deploy game site and API gateway
         run: npx --yes wrangler@latest deploy --config site/wrangler.jsonc
+
+      - name: Verify production API through the public game gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error https://vek-games-bot.kasstra666.workers.dev/api/health | grep -q '"service":"vek-games-online"'; then
+              echo "Online API health check passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The public game gateway did not reach the online API health endpoint."
+          exit 1
