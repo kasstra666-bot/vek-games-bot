@@ -2002,3 +2002,63 @@ test('squad roster reports online state without precise last-seen timestamps', a
   assert.deepEqual(data.squad.members.map(member=>member.online),[true,false]);
   assert.equal('lastSeenAt' in data.squad.members[0],false);
 });
+
+
+test('post-campaign regional boss hunt is authorized only by server directive progress', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const snapshot={credits:100,xp:0,level:1,health:100,playerClass:'scout',skills:{},inventory:{},equipment:{},artifacts:[],
+    story:{completed:true},worldOps:{contracts:{station:{runs:2,bossDone:false,cycle:0},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}}};
+  let inserted=null;
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot)};return null;},
+    async run(){if(sql.includes('INSERT INTO expedition_runs'))inserted=this.values;return {meta:{changes:1}};}
+  };}};
+  const response=await worker.fetch(new Request('https://api.example/api/expeditions/start',{
+    method:'POST',headers:{authorization:'Bearer world-hunt-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',taskIndex:0,worldBoss:true})
+  }),{DB});
+  assert.equal(response.status,201);
+  const result=await response.json();
+  assert.equal(result.enemy.boss,true);
+  assert.equal(result.enemy.worldBoss,true);
+  assert.ok(inserted,'authorized world boss expedition must be persisted');
+  const deniedSnapshot={...snapshot,worldOps:{contracts:{...snapshot.worldOps.contracts,station:{runs:1,bossDone:false,cycle:0}}}};
+  const deniedDB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:JSON.stringify(deniedSnapshot)};return null;},
+    async run(){throw new Error('a locked world boss must not create an expedition');}
+  };}};
+  const denied=await worker.fetch(new Request('https://api.example/api/expeditions/start',{
+    method:'POST',headers:{authorization:'Bearer world-hunt-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',taskIndex:0,worldBoss:true})
+  }),{DB:deniedDB});
+  assert.equal(denied.status,409);
+  assert.equal((await denied.json()).error,'world_contract_boss_unavailable');
+});
+
+test('post-campaign directive reward is claimed once with a revision-guarded server save', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let stored={credits:100,xp:0,level:1,health:100,inventory:{},story:{completed:true},
+    worldOps:{contracts:{station:{runs:2,bossDone:true,cycle:0},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}}};
+  let revision=4;
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT schema_version,revision,snapshot_json FROM player_saves'))return {schema_version:1,revision,snapshot_json:JSON.stringify(stored)};return null;},
+    async run(){if(sql.includes('UPDATE player_saves')){if(this.values[3]!==revision)return {meta:{changes:0}};stored=JSON.parse(this.values[0]);revision++;}return {meta:{changes:1}};}
+  };}};
+  const send=expectedRevision=>worker.fetch(new Request('https://api.example/api/world/contracts/claim',{
+    method:'POST',headers:{authorization:'Bearer world-claim-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',expectedRevision})
+  }),{DB});
+  const first=await send(4);
+  assert.equal(first.status,200);
+  const result=await first.json();
+  assert.equal(result.reward.coins,150);
+  assert.equal(result.reward.xp,95);
+  assert.equal(result.snapshot.inventory.signalCrystal,1);
+  assert.deepEqual(result.snapshot.worldOps.contracts.station,{runs:0,bossDone:false,cycle:1});
+  assert.equal(revision,5);
+  const retry=await send(4);
+  assert.equal(retry.status,409);
+  assert.equal((await retry.json()).error,'cloud_save_conflict');
+  assert.equal(stored.inventory.signalCrystal,1);
+  assert.equal(revision,5);
+});
