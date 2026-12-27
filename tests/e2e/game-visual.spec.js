@@ -168,7 +168,7 @@ test('inventory and workshop filters preserve all gameplay actions', async ({ pa
   expect(pageErrors, 'uncaught errors while filtering inventory and workshop').toEqual([]);
 });
 
-test('combat HUD fixture stays readable and contained on mobile and desktop', async ({ page }) => {
+test('combat HUD fixture stays readable and contained on mobile and desktop', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.locator('.nav button[data-page="worldmap"]').click();
   await page.getByRole('button', { name: /Открыть экспедиции: Станция/ }).click();
