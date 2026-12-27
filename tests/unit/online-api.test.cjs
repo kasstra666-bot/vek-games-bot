@@ -2554,3 +2554,21 @@ test('server XP applies the level-100 bonus once and clamps excess XP', async ()
   assert.equal(snapshot.xp, 99);
   assert.equal(snapshot.skillPoints, 17);
 });
+
+test('server applies the exact combat bonuses for all regional crafted gear', async () => {
+  const { combatPlayerStats } = await import('../../workers/api/index.js');
+  const baseline = combatPlayerStats({ playerClass:'scout', equipment:{} });
+  const cases = [
+    { itemId:'echo_visor', slot:'head', bonus:{ defense:5, agility:2 } },
+    { itemId:'neon_carapace', slot:'body', bonus:{ defense:8, health:8, strength:2 } },
+    { itemId:'bio_frame', slot:'back', bonus:{ health:22, agility:4 } },
+    { itemId:'omega_grips', slot:'hands', bonus:{ defense:13, strength:5 } }
+  ];
+
+  for (const item of cases) {
+    const actual = combatPlayerStats({ playerClass:'scout', equipment:{ [item.slot]:item.itemId } });
+    for (const [stat,amount] of Object.entries(item.bonus)) {
+      assert.equal(actual[stat]-baseline[stat],amount, item.itemId+' should apply '+stat+' bonus');
+    }
+  }
+});
