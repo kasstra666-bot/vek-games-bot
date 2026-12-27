@@ -54,7 +54,7 @@ function contractData(id){
 }
 function renderOperationsBoard(){
  const root=document.getElementById('storyContent');if(!root||!state.story?.completed)return;
- if(document.getElementById('postCampaignBoard'))return;
+ let section=document.getElementById('postCampaignBoard');
  const entries=['station','market','park','factory'].map(id=>{
   const d=contractData(id),ready=d.c.runs>=d.need&&!d.c.bossDone,done=d.c.bossDone;
   const progress=Math.min(d.need,d.c.runs),pct=Math.round(progress/d.need*100);
@@ -62,18 +62,29 @@ function renderOperationsBoard(){
   const action=done?'<button class="operation-claim" onclick="claimWorldContract(\''+id+'\')">Сдать отчёт · '+d.coins+' ₡</button>':ready?'<button class="operation-hunt" onclick="launchWorldHunt(\''+id+'\')">⚔ Начать охоту на босса</button>':'<button class="operation-open" onclick="openRegionFromMap(\''+id+'\')">Открыть район · '+progress+'/'+d.need+'</button>';
   return '<article class="operation-card '+(done?'complete':ready?'ready':'')+'"><div class="operation-card-top"><small>ПРОТОКОЛ '+String(['station','market','park','factory'].indexOf(id)+1).padStart(2,'0')+' · ЦИКЛ '+(d.c.cycle+1)+'</small><span>'+label+'</span></div><h3>'+d.name+'</h3><p>'+(done?'Босс повержен. Данные и трофей готовы к передаче.':ready?'Разведка завершена. Координаты цели подтверждены.':'Проведи две успешные экспедиции в районе, чтобы обнаружить след босса.')+'</p><div class="operation-progress"><i style="width:'+(done?100:ready?100:pct)+'%"></i></div><div class="operation-reward">НАГРАДА: '+d.coins+' ₡ · '+d.xp+' XP · '+(itemInfo[d.item]?.name||d.item)+'</div>'+action+'</article>';
  }).join('');
- const section=document.createElement('section');section.id='postCampaignBoard';section.className='post-campaign-board';section.innerHTML='<div class="operations-heading"><small>VEK // ПОСЛЕ КАМПАНИИ</small><h2>Директивы восстановления</h2><p>Город не восстановится сам. Разведывай районы, выявляй новые угрозы и устраняй их источники. Каждая директива повторяется с растущей наградой.</p></div><div class="operation-grid">'+entries+'</div><div class="operations-foot">ОПЕРАЦИОННЫЙ ЖУРНАЛ · ПРОГРЕСС СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ</div>';
- root.appendChild(section);
+ if(!section){section=document.createElement('section');section.id='postCampaignBoard';root.appendChild(section)}section.className='post-campaign-board';section.innerHTML='<div class="operations-heading"><small>VEK // ПОСЛЕ КАМПАНИИ</small><h2>Директивы восстановления</h2><p>Город не восстановится сам. Разведывай районы, выявляй новые угрозы и устраняй их источники. Каждая директива повторяется с растущей наградой.</p></div><div class="operation-grid">'+entries+'</div><div class="operations-foot">ОПЕРАЦИОННЫЙ ЖУРНАЛ · ПРОГРЕСС СОХРАНЯЕТСЯ АВТОМАТИЧЕСКИ</div>';
 }
 function launchWorldHunt(id){
  if(!state.story?.completed||!regions[id])return;
  const c=ensureWorldOps().contracts[id];if(c.runs<2||c.bossDone)return;
- state.worldOps.huntRegion=id;save();show('adventure');chosen=id;selectedTaskIndex=null;renderRegionMissions();
+ state.worldOps.huntRegion=id;
+ if(!VEK_TEST_MODE){const online=window.VEK_ONLINE;if(!online?.ready||!online.connected){state.worldOps.huntRegion=null;return}online.worldBossRegion=id;}
+ else save();
+ show('adventure');chosen=id;selectedTaskIndex=null;renderRegionMissions();
  const hint=document.getElementById('missionArea');if(hint)hint.insertAdjacentHTML('afterbegin','<div class="world-hunt-alert">⚠ КООРДИНАТЫ ЦЕЛИ ПОДТВЕРЖДЕНЫ · ВЫБЕРИ ЛЮБУЮ ТОЧКУ ДЛЯ ПЕРЕХВАТА БОССА</div>');
 }
-function claimWorldContract(id){
+async function claimWorldContract(id){
  if(!state.story?.completed||!regions[id])return;
- const d=contractData(id);if(!d.c.bossDone)return;
+ const d=contractData(id);if(d.c.runs<d.need||!d.c.bossDone)return;
+ if(!VEK_TEST_MODE){
+  const online=window.VEK_ONLINE;if(!online?.ready||!online.connected||!online.cloudSave)return;
+  try{
+   const result=await online.request('/api/world/contracts/claim',{regionId:id,expectedRevision:online.cloudSave.revision});
+   online.snapshot=result.snapshot;online.cloudSave=result.cloudSave;applyOnlineSnapshot(result.snapshot);online.acceptLocalState(state);
+   refresh();renderOperationsBoard();show('story');
+  }catch(error){const status=document.getElementById('worldContractStatus');if(status)status.textContent='СЕРВЕР НЕ ПОДТВЕРДИЛ НАГРАДУ: '+(error.message||'ошибка сети');}
+  return;
+ }
  state.credits+=d.coins;addExperience(d.xp);state.inventory[d.item]=(Number(state.inventory[d.item])||0)+1;
  d.c.runs=0;d.c.bossDone=false;d.c.cycle++;
  state.log.unshift('Директива закрыта: '+d.name+' · +'+d.coins+' ₡, +'+d.xp+' XP, '+(itemInfo[d.item]?.name||d.item)+'.');
@@ -83,31 +94,39 @@ window.launchWorldHunt=launchWorldHunt;window.claimWorldContract=claimWorldContr
 currentShopProducts=function(){
  return baseCurrentShopProducts().map(p=>({...p,price:Math.max(1,Math.round(p.price*marketFactor()))}));
 };
-startMission=function(index){
- const hunt=state.worldOps?.huntRegion===chosen;
- baseStartMission(index);
- if(!hunt||!activeRun||!chosen)return;
- const b=bossCatalog[chosen],scale=enemyLevelScale(),hp=Math.round((b.hp+regions[chosen].difficulty*10)*scale),attack=Math.round((b.attack+regions[chosen].difficulty)*scale);
- activeRun.worldBoss=true;activeRun.storyBoss=false;activeRun.bossEvent=true;
- activeRun.event={rarity:'divine',title:'Контрактная цель обнаружена',place:regions[chosen].name,desc:'Разведка завершена. '+b.name+' вышел из укрытия. Уничтожь цель и вернись за наградой директивы.',choices:[]};
- activeRun.combat={name:b.name,maxHp:hp,hp,attack,baseAttack:attack,agility:5,rarity:'divine',phase:1,enemySkill:({station:'precision',market:'frenzy',park:'toxic',factory:'fortify'})[chosen],artIndex:({station:3,market:7,park:11,factory:15})[chosen],energy:2,maxEnergy:6,turns:0,boss:true,bossRegion:chosen,statusResistances:({station:{stun:.35,bleed:.15},market:{bleed:.4,stun:.2},park:{poison:.65,bleed:.2},factory:{poison:.35,bleed:.5,stun:.5}})[chosen],pending:true,defending:false,defeated:false,lost:false,avoided:false};
- state.worldOps.huntRegion=null;save();renderRegionMissions();
+startMission=async function(index){
+ const hunt=state.worldOps?.huntRegion===chosen,regionId=chosen;
+ if(hunt&&!VEK_TEST_MODE&&window.VEK_ONLINE)window.VEK_ONLINE.worldBossRegion=regionId;
+ await baseStartMission(index);
+ if(hunt&&VEK_TEST_MODE&&activeRun&&regionId){
+  const b=bossCatalog[regionId],scale=enemyLevelScale(),hp=Math.round((b.hp+regions[regionId].difficulty*10)*scale),attack=Math.round((b.attack+regions[regionId].difficulty)*scale);
+  activeRun.worldBoss=true;activeRun.storyBoss=false;activeRun.bossEvent=true;
+  activeRun.event={rarity:'divine',title:'Контрактная цель обнаружена',place:regions[regionId].name,desc:'Разведка завершена. '+b.name+' вышел из укрытия. Уничтожь цель и вернись за наградой директивы.',choices:[]};
+  activeRun.combat={name:b.name,maxHp:hp,hp,attack,baseAttack:attack,agility:5,rarity:'divine',phase:1,enemySkill:({station:'precision',market:'frenzy',park:'toxic',factory:'fortify'})[regionId],artIndex:({station:3,market:7,park:11,factory:15})[regionId],energy:2,maxEnergy:6,turns:0,boss:true,bossRegion:regionId,statusResistances:({station:{stun:.35,bleed:.15},market:{bleed:.4,stun:.2},park:{poison:.65,bleed:.2},factory:{poison:.35,bleed:.5,stun:.5}})[regionId],pending:true,defending:false,defeated:false,lost:false,avoided:false};
+  renderRegionMissions();
+ }
+ if(state.worldOps)state.worldOps.huntRegion=null;
+ if(hunt&&window.VEK_ONLINE)window.VEK_ONLINE.worldBossRegion=null;
+ if(VEK_TEST_MODE)save();
+ renderOperationsBoard();
 };
-resolveEvent=function(choice){
+resolveEvent=async function(choice){
  const id=chosen,before=Number(state.runs)||0,r=id?regions[id]:null,original=r?{coins:r.coins,xp:r.xp,risk:r.risk}:null,fx=id?regionFactor(id):{reward:1,risk:1};
  try{
-  if(r&&original){r.coins=original.coins.map(v=>Math.max(1,Math.round(v*fx.reward)));r.xp=original.xp.map(v=>Math.max(1,Math.round(v*fx.reward)));r.risk=Math.max(1,Math.round(original.risk*fx.risk))}
-  baseResolveEvent(choice);
- }finally{if(r&&original){r.coins=original.coins;r.xp=original.xp;r.risk=original.risk}}
- if(id&&Number(state.runs)>before&&state.story?.completed){
+  if(VEK_TEST_MODE&&r&&original){r.coins=original.coins.map(v=>Math.max(1,Math.round(v*fx.reward)));r.xp=original.xp.map(v=>Math.max(1,Math.round(v*fx.reward)));r.risk=Math.max(1,Math.round(original.risk*fx.risk))}
+  await baseResolveEvent(choice);
+ }finally{if(VEK_TEST_MODE&&r&&original){r.coins=original.coins;r.xp=original.xp;r.risk=original.risk}}
+ if(VEK_TEST_MODE&&id&&Number(state.runs)>before&&state.story?.completed){
   const c=ensureWorldOps().contracts[id];if(!c.bossDone)c.runs=Math.min(2,c.runs+1);
-  save();renderOperationsBoard();
+  save();
  }
+ renderOperationsBoard();
 };
-continueAfterCombat=function(){
+continueAfterCombat=async function(){
  const id=chosen,won=!!activeRun?.combat?.defeated&&!!activeRun?.combat?.boss&&!!activeRun?.worldBoss;
- baseContinueAfterCombat();
- if(won&&id){const c=ensureWorldOps().contracts[id];c.bossDone=true;state.log.unshift('Контрактная цель устранена: '+regions[id].name+'. Вернись в архив директив за наградой.');state.log=state.log.slice(0,6);save();refresh();show('story')}
+ await baseContinueAfterCombat();
+ if(VEK_TEST_MODE&&won&&id){const c=ensureWorldOps().contracts[id];c.bossDone=true;state.log.unshift('Контрактная цель устранена: '+regions[id].name+'. Вернись в архив директив за наградой.');state.log=state.log.slice(0,6);save();refresh();show('story')}
+ renderOperationsBoard();
 };
 renderShop=function(){baseRenderShop()};
 renderStory=function(){baseRenderStory();renderOperationsBoard()};
