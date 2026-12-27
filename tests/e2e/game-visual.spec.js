@@ -144,6 +144,9 @@ test('inventory and workshop filters preserve all gameplay actions', async ({ pa
 
   await page.locator('.nav button[data-page="inventory"]').click();
   await expect(page.locator('#inventoryToolbar')).toBeVisible();
+  await expect(page.locator('#equipmentSlots .gear-slot')).toHaveCount(6);
+  const equipmentGrid = await page.locator('#equipmentSlots').evaluate(el => getComputedStyle(el).gridTemplateColumns);
+  expect(equipmentGrid.split(' ').length, 'six equipment slots should render as a compact two-column grid').toBe(2);
   await page.locator('#inventoryFilters button[data-filter="equipment"]').click();
   await expect(page.locator('#inventoryFilters button[data-filter="equipment"]')).toHaveClass(/active/);
   await page.locator('#inventorySearch').fill('no-such-item-vek');
