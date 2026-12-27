@@ -10,22 +10,22 @@ function fixture({turn=challenger}={}){
     [challenger]:{health:100,maxHealth:100,energy:6,stats:{strength:10,defense:4,agility:5}},
     [challenged]:{health:100,maxHealth:100,energy:6,stats:{strength:9,defense:5,agility:4}}
   }};
-  const duel={id:'11111111-1111-4111-8111-111111111111',challenger_id:challenger,challenged_id:challenged,status:'active',combat_json:JSON.stringify(combat),action_seq:0};
+  const duel={id:'11111111-1111-4111-8111-111111111111',challenger_id:challenger,challenged_id:challenged,status:'active',combat_json:JSON.stringify(combat),action_seq:0,turn_started_at:Math.floor(Date.now()/1000)};
   const actions=new Map();let batches=0;
   const DB={
     prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
       async first(){
         if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
         if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return actions.get(q.values[0])||null;
-        if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels'))return q.values[0]===duel.id&&(q.values[1]===challenger||q.values[1]===challenged)?{...duel}:null;
+        if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at,turn_started_at FROM pvp_duels'))return q.values[0]===duel.id&&(q.values[1]===challenger||q.values[1]===challenged)?{...duel}:null;
         return null;
       }};
       return q;
     },
     async batch(statements){batches++;const update=statements[0],insert=statements[1];
       if(update.sql.includes('UPDATE pvp_duels')){
-        if(duel.status!=='active'||Number(update.values[7])!==duel.action_seq||update.values[8]!==duel.combat_json)return [{meta:{changes:0}},{meta:{changes:0}}];
-        duel.combat_json=update.values[0];duel.last_action_id=update.values[1];duel.status=update.values[2];duel.action_seq++;return [{meta:{changes:1}},{meta:{changes:1}}];
+        if(duel.status!=='active'||Number(update.values[8])!==duel.action_seq||update.values[9]!==duel.combat_json)return [{meta:{changes:0}},{meta:{changes:0}}];
+        duel.combat_json=update.values[0];duel.last_action_id=update.values[1];duel.status=update.values[2];duel.turn_started_at=update.values[5];duel.action_seq++;return [{meta:{changes:1}},{meta:{changes:1}}];
       }
       return [{meta:{changes:1}},{meta:{changes:1}}];
     }
