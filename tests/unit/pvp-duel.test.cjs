@@ -436,7 +436,7 @@ test('PvP turn deadline passes control to the opponent after fifteen seconds',as
     [challenger]:{health:100,maxHealth:100,energy:3,stats:{strength:10,defense:4,agility:5}},
     [challenged]:{health:100,maxHealth:100,energy:2,stats:{strength:9,defense:5,agility:4}}
   }};
-  const duel={id:'11111111-1111-4111-8111-111111111111',challenger_id:challenger,challenged_id:challenged,status:'active',combat_json:JSON.stringify(combat),action_seq:0,updated_at:1};
+  const duel={id:'11111111-1111-4111-8111-111111111111',challenger_id:challenger,challenged_id:challenged,status:'active',combat_json:JSON.stringify(combat),action_seq:0,updated_at:Math.floor(Date.now()/1000)};
   let persisted=null;
   const DB={prepare(sql){const q={values:[],bind(...v){this.values=v;return this;},async first(){
     if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
