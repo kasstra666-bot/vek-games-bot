@@ -2889,7 +2889,7 @@ async function loadPvpHistory(){
    const when=item.createdAt?new Date(item.createdAt*1000).toLocaleString():'';
    const delta=item.ratingApplied?(item.ratingDelta>0?' +':' ')+item.ratingDelta+' РЕЙТИНГА':' БЕЗ РЕЙТИНГА · ПОВТОРНЫЙ БОЙ';
    meta.textContent=(regions[item.regionId]||'АРЕНА')+' · '+when+' · '+delta;
-   row.append(title,meta);root.append(row);
+   row.append(title,meta);if(item.opponentPublicId)row.append(pvpButton('ПРОФИЛЬ СОПЕРНИКА',()=>openPublicPvpProfile(item.opponentPublicId)));root.append(row);
   }
  }catch(error){root.textContent='ИСТОРИЯ НЕДОСТУПНА: '+error.message;}
 }
