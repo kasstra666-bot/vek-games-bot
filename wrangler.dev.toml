@@ -1,0 +1,23 @@
+name = "vek-games-dev-api"
+main = "workers/api/index.js"
+compatibility_date = "2026-12-25"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vek-games-online-preview"
+database_id = "d76fa083-45a0-4379-8cc4-74b64873bc61"
+migrations_dir = "migrations"
+
+[vars]
+DEV_MODE = "true"
+DEV_ORIGIN = "https://vek-games-dev.kasstra666.workers.dev"
+ALLOWED_ORIGINS = "https://vek-games-dev.kasstra666.workers.dev"
+
+[[durable_objects.bindings]]
+name = "SQUAD_ROOMS"
+class_name = "SquadRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SquadRoom"]
