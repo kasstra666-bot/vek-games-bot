@@ -1292,6 +1292,27 @@ test('campaign briefing and chapter choices are validated and saved by the serve
 });
 
 
+test('social overview exposes only a 90-second online flag for friends and requests', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const now=Math.floor(Date.now()/1000);
+  const friendRows=[
+    {public_id:'onlinefriend1',username:'raven',first_name:'Ворон',updated_at:now-20,snapshot_json:JSON.stringify({level:8,playerClass:'scout',bossesDefeated:2})},
+    {public_id:'offlinefriend',username:'ash',first_name:'Пепел',updated_at:now-180,snapshot_json:JSON.stringify({level:3,playerClass:'medic'})}
+  ];
+  const incomingRows=[{public_id:'incomingfriend',username:'north',first_name:'Север',updated_at:now-40}];
+  const outgoingRows=[{public_id:'outgoingfriend',username:'echo',first_name:'Эхо',updated_at:now-300}];
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT public_id FROM players'))return {public_id:'selfcode12345'};return null;},
+    async all(){if(sql.includes("f.status = 'accepted'"))return {results:friendRows};if(sql.includes("f.status = 'pending' AND f.requested_by <> ?"))return {results:incomingRows};if(sql.includes("f.status = 'pending' AND f.requested_by = ?"))return {results:outgoingRows};return {results:[]};}
+  };}};
+  const response=await worker.fetch(new Request('https://api.example/api/social/overview',{headers:{authorization:'Bearer social-presence-token'}}),{DB});
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.deepEqual(data.friends.map(friend=>friend.online),[true,false]);
+  assert.equal(data.incoming[0].online,true);
+  assert.equal(data.outgoing[0].online,false);
+});
+
 test('social friend requests are created from public codes and reciprocal requests accept safely', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   let actor='111111', relation=null, inserted=0, updated=0;
