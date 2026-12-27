@@ -11,6 +11,7 @@ const STARTER_SNAPSHOT = Object.freeze({
   skillPoints: 0, skills: {}, inventory: { jacket: 1, medkit: 1, cell: 2, scrap: 4, fabric: 3 },
   equipment: { head: null, body: null, legs: null, feet: null, hands: null, back: null },
   runs: 0, log: [], artifacts: [], equippedArtifact: null,
+  worldOps: { contracts: { station: { runs: 0, bossDone: false, cycle: 0 }, market: { runs: 0, bossDone: false, cycle: 0 }, park: { runs: 0, bossDone: false, cycle: 0 }, factory: { runs: 0, bossDone: false, cycle: 0 } } },
   claimedHomeObjectives: [], claimedMiniTasks: [], miniTaskBaselines: { runs_1: 0 }, tutorialCompleted: false, tutorialStep: 0
 });
 const SERVER_SKILLS = {
@@ -313,6 +314,17 @@ function serverMiniTaskDefinitions(snapshot){
    milestone,final,skillPoints:final?10:milestone?1:0};
  }));
 }
+function ensureServerWorldOps(snapshot){
+  const ids=Object.keys(WORLD_REGION_DEFAULTS),current=snapshot.worldOps&&typeof snapshot.worldOps==="object"&&!Array.isArray(snapshot.worldOps)?snapshot.worldOps:{},existing=current.contracts&&typeof current.contracts==="object"&&!Array.isArray(current.contracts)?current.contracts:{};
+  const contracts={};let changed=!snapshot.worldOps||typeof snapshot.worldOps!=="object"||Array.isArray(snapshot.worldOps)||!current.contracts||typeof current.contracts!=="object"||Array.isArray(current.contracts);
+  for(const id of ids){const raw=existing[id]&&typeof existing[id]==="object"?existing[id]:{},runs=Math.max(0,Math.min(2,Math.floor(Number(raw.runs)||0))),cycle=Math.max(0,Math.min(1000000,Math.floor(Number(raw.cycle)||0))),bossDone=raw.bossDone===true;contracts[id]={runs,bossDone,cycle};if(!existing[id]||typeof raw.runs!=="number"||raw.runs!==runs||typeof raw.cycle!=="number"||raw.cycle!==cycle||raw.bossDone!==bossDone)changed=true;}
+  if(changed)snapshot.worldOps={...current,contracts};
+  return changed;
+}
+function advanceServerWorldContract(snapshot,regionId){
+  if(snapshot.story?.completed!==true||!Object.prototype.hasOwnProperty.call(WORLD_REGION_DEFAULTS,regionId))return;
+  ensureServerWorldOps(snapshot);const contract=snapshot.worldOps.contracts[regionId];if(!contract.bossDone)contract.runs=Math.min(2,contract.runs+1);
+}
 function ensureServerMiniTaskState(snapshot){
  let changed=false;
  if(!Array.isArray(snapshot.claimedMiniTasks)){snapshot.claimedMiniTasks=[];changed=true;}
@@ -521,6 +533,7 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
       combat.reward={xp,coins,artifact,regen};
       snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];
       snapshot.log.unshift("Победа над боссом "+combat.name+" — "+artifact.name+" ("+({common:"Обычный",uncommon:"Необычный",rare:"Редкий",epic:"Эпический",legendary:"Легендарный"}[artifact.rarity])+")");
+      if(combat.worldBoss===true){ensureServerWorldOps(snapshot);const contract=snapshot.worldOps.contracts[regionId];if(contract.runs>=2&&!contract.bossDone)contract.bossDone=true;}
       advanceServerStory(snapshot,regionId,combat.taskIndex);
       snapshot.log=snapshot.log.slice(0,6);
       return {ok:true,action,combat,snapshot,notice:"Босс повержен: +"+xp+" XP, +"+coins+" ₡. Получен артефакт «"+artifact.name+"».",effect};
@@ -542,6 +555,7 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
     combat.reward.regen=regen;
     snapshot.runs=(Number(snapshot.runs)||0)+1;
     advanceServerStory(snapshot,regionId,Number.isInteger(combat.taskIndex)?combat.taskIndex:0);
+    advanceServerWorldContract(snapshot,regionId);
     const staff=snapshot.shelterStaff||{},progress=snapshot.shelterStaffProgress||(snapshot.shelterStaffProgress={});
     for(const id of ["engineer","quartermaster","scout"]){
       if(id==="engineer"&&regionId!=="factory")continue;
@@ -688,7 +702,7 @@ function resolveServerEvent(snapshot,run,choiceId){
  const maxHp=combatMaxHealth(snapshot,combatPlayerStats(snapshot));
  snapshot.health=Math.max(1,Math.min(maxHp,Number(snapshot.health)||1)-damage);
  const regen=Math.min(maxHp-snapshot.health,Math.floor(maxHp*serverEventTalent(snapshot,'regen')/100));if(regen>0)snapshot.health+=regen;
- snapshot.credits=(Number(snapshot.credits)||0)+coins;addServerXp(snapshot,xp);snapshot.runs=(Number(snapshot.runs)||0)+1;advanceServerStory(snapshot,run.region_id,run.task_index);
+ snapshot.credits=(Number(snapshot.credits)||0)+coins;addServerXp(snapshot,xp);snapshot.runs=(Number(snapshot.runs)||0)+1;advanceServerStory(snapshot,run.region_id,run.task_index);advanceServerWorldContract(snapshot,run.region_id);
  const staffIds=['engineer','quartermaster','scout'];for(const id of staffIds){if(id==='engineer'&&run.region_id!=='factory')continue;if(!staff[id])continue;const p=progress[id]||(progress[id]={progress:0,rank:0});if((Number(p.rank)||0)<3){p.progress=(Number(p.progress)||0)+1;if(p.progress>=3){p.progress-=3;p.rank=Math.min(3,(Number(p.rank)||0)+1);}}}
  const log=(snapshot.log||[]);log.unshift(region.name+': '+event.title+' ('+rarity+') — +'+coins+' ₡, +'+xp+' XP, '+guaranteed[0]+' ×'+guaranteedQty);snapshot.log=log.slice(0,6);
  return {coins,xp,damage,regen,guaranteedItem:guaranteed[0],guaranteedQty,drop,gearDrop,choice:choiceId};
@@ -720,6 +734,34 @@ async function handle(request, env) {
     }
     const populatedRegions=regions.map(region=>({...region,active_players:activeByRegion[region.region_id]||0,top_contributors:contributionsByRegion[region.region_id]||[],my_contribution:myContributionsByRegion[region.region_id]||null}));
     return response({ok:true,cycleSeconds:21600,regions:populatedRegions,onlineCount:Math.max(0,Number(online?.online_count)||0),updatedAt:now});
+  }
+
+  if(url.pathname==="/api/world/contracts/claim"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const regionId=typeof body.regionId==="string"?body.regionId:"",expectedRevision=body.expectedRevision;
+    if(!Object.prototype.hasOwnProperty.call(WORLD_REGION_DEFAULTS,regionId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_world_contract_claim"},400);
+    const saved=await env.DB.prepare("SELECT schema_version,revision,snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
+    if(!saved)return response({error:"player_save_unavailable"},404);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    ensureServerWorldOps(snapshot);
+    if(snapshot.story?.completed!==true)return response({error:"world_contract_campaign_incomplete"},409);
+    const contract=snapshot.worldOps.contracts[regionId];
+    if(contract.runs<2||!contract.bossDone)return response({error:"world_contract_not_complete"},409);
+    if(contract.cycle>=1000000)return response({error:"world_contract_cycle_limit"},409);
+    const itemId={station:"signalCrystal",market:"holoChip",park:"bioSample",factory:"core"}[regionId];
+    const coins=150+contract.cycle*35,xp=95+contract.cycle*20;
+    snapshot.credits=(Number(snapshot.credits)||0)+coins;addServerXp(snapshot,xp);
+    snapshot.inventory=snapshot.inventory&&typeof snapshot.inventory==="object"&&!Array.isArray(snapshot.inventory)?snapshot.inventory:{};
+    snapshot.inventory[itemId]=(Number(snapshot.inventory[itemId])||0)+1;
+    const cycle=contract.cycle+1;contract.runs=0;contract.bossDone=false;contract.cycle=cycle;
+    snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];
+    snapshot.log.unshift("Директива закрыта: "+({station:"Эхо под землёй",market:"Контрабандный коридор",park:"Живой периметр",factory:"Последний энергоблок"}[regionId])+" · +"+coins+" ₡, +"+xp+" XP, "+itemId+".");
+    snapshot.log=snapshot.log.slice(0,6);
+    const now=Math.floor(Date.now()/1000),update=await env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=?").bind(JSON.stringify(snapshot),now,playerId,expectedRevision).run();
+    if(Number(update.meta?.changes||0)!==1)return response({error:"cloud_save_conflict"},409);
+    return response({ok:true,regionId,contract:{runs:0,bossDone:false,cycle},reward:{coins,xp,itemId,quantity:1},snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
   }
 
   if (url.pathname === "/api/auth/telegram" && request.method === "POST") {
@@ -1559,11 +1601,13 @@ async function handle(request, env) {
     const health = Number(snapshot.health), level = Math.max(1, Math.floor(Number(snapshot.level) || 1));
     if (!Number.isFinite(health) || health <= 0) return response({ error: "insufficient_health" }, 409);
     const scale=enemyScale(level),now=Math.floor(Date.now()/1000),runId=crypto.randomUUID();
-    const isStoryBoss=serverBossForExpedition(snapshot,regionId,taskIndex),isBoss=isStoryBoss||randomFloat()<.012;
+    const isWorldBoss=body.worldBoss===true;
+    if(isWorldBoss){ensureServerWorldOps(snapshot);const contract=snapshot.worldOps.contracts[regionId];if(snapshot.story?.completed!==true||contract.runs<2||contract.bossDone)return response({error:"world_contract_boss_unavailable"},409);}
+    const isStoryBoss=serverBossForExpedition(snapshot,regionId,taskIndex),isBoss=isWorldBoss||isStoryBoss||randomFloat()<.012;
     let enemy=null,event=null;
     if(isBoss){
       const boss=SERVER_BOSSES[regionId],hp=Math.round((boss.hp+region.difficulty*10)*scale),attack=Math.round((boss.attack+region.difficulty)*scale);
-      enemy={name:boss.name,maxHp:hp,hp,attack,baseAttack:attack,agility:5,skill:boss.moves[0],rarity:"divine",boss:true,bossRegion:regionId,phase:1,statusResistances:boss.resistances};
+      enemy={name:boss.name,maxHp:hp,hp,attack,baseAttack:attack,agility:5,skill:boss.moves[0],rarity:"divine",boss:true,bossRegion:regionId,worldBoss:isWorldBoss,phase:1,statusResistances:boss.resistances};
     }else{
       const enemyIndex=randomInt(region.enemies.length),encounter=region.enemies[enemyIndex],world=await getWorldRegion(env,regionId,now);
       const danger=Math.max(.05,Math.min(.85,region.danger+(Number(world.threat)-50)/1000+(Number(world.event_danger_delta)||0)));
