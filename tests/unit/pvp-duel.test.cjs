@@ -513,3 +513,32 @@ test('PvP matchmaking waits for both participants to accept before starting comb
   assert.equal(persisted.matchmakingConsent.challenged,false);
   assert.equal(saveQueries,0,'combat snapshots are not loaded until both players consent');
 });
+
+test('matchmaking duel requires explicit acceptance from both players',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const duel={id:'77777777-7777-4777-8777-777777777777',challenger_id:challenger,challenged_id:challenged,region_id:'station',status:'pending',created_at:Math.floor(Date.now()/1000),combat_json:JSON.stringify({matchmakingConsent:{challenger:false,challenged:false}})};
+  let currentPlayer=challenger;
+  const DB={prepare(sql){const q={values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:currentPlayer};
+      if(sql.includes('SELECT id,challenger_id,challenged_id,region_id,status,created_at,combat_json'))return {...duel};
+      if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:JSON.stringify({health:100,level:5,playerClass:'scout',equipment:{},skills:{},artifacts:[]})};
+      if(sql.includes('SELECT player_id FROM (SELECT ? AS player_id UNION ALL SELECT ?)'))return null;
+      return null;
+    },
+    async run(){
+      if(sql.includes('SET combat_json=?,updated_at=? WHERE id=? AND status=\'pending\' AND combat_json IS ?')){duel.combat_json=this.values[0];return {meta:{changes:1}};}
+      if(sql.includes('SET status=\'active\',combat_json=?')){duel.status='active';duel.combat_json=this.values[0];return {meta:{changes:1}};}
+      return {meta:{changes:1}};
+    }
+  };return q;}};
+  const respond=async(player,accept)=>{currentPlayer=player;return worker.fetch(new Request('https://api.example/api/pvp/respond',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({duelId:duel.id,accept})}),{DB});};
+  const first=await respond(challenger,true);
+  assert.equal(first.status,200);
+  assert.equal((await first.json()).status,'waiting');
+  assert.equal(JSON.parse(duel.combat_json).matchmakingConsent.challenger,true);
+  const second=await respond(challenged,true);
+  assert.equal(second.status,200);
+  assert.equal((await second.json()).status,'active');
+  assert.equal(duel.status,'active');
+});
