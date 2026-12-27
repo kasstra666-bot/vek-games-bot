@@ -4978,6 +4978,32 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 @media(prefers-reduced-motion:reduce){#shelter .shelter-facility,#shelter .shelter-staff-card{transition:none!important}}
 
 
+
+.pvp-public-profile{margin:14px 0;padding:14px;border:1px solid rgba(128,190,174,.35);border-radius:14px;background:linear-gradient(145deg,#14251e,#101923)}
+.pvp-public-profile[hidden]{display:none}
+.pvp-profile-head{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.pvp-profile-emblem{width:68px;height:76px;display:grid;place-items:center;border:1px solid #5d7e70;border-radius:12px;background:radial-gradient(circle at 50% 30%,#536b5a,#17231d 68%);font-size:34px}
+.pvp-profile-power{margin-left:auto;text-align:right;color:#b8d8c8}.pvp-profile-power b{display:block;font-size:25px;color:#f0d79b}
+.pvp-profile-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+.pvp-profile-stat,.pvp-profile-gear{padding:8px;border:1px solid rgba(145,174,160,.2);border-radius:8px;background:#101a18}
+.pvp-profile-gear-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pvp-profile-gear small,.pvp-profile-stat small{display:block;color:#8ea59a;font-size:9px}
+.pvp-profile-gear b,.pvp-profile-stat b{display:block;margin-top:3px;font-size:12px}
+.pvp-match-preview{padding:12px;margin:10px 0;border:1px solid #9b8150;border-radius:11px;background:linear-gradient(120deg,#29271f,#131c20);color:#f1d18a;font-size:19px;font-weight:800;text-align:center}
+.pvp-duel-stage{margin:12px 0;padding:12px;border:1px solid #536c70;border-radius:13px;background:radial-gradient(ellipse at 50% 15%,#293b3a,#101a20 70%);overflow:hidden}
+.pvp-stage-scene{display:grid;grid-template-columns:1fr 36px 1fr;align-items:center;gap:6px;min-height:112px}
+.pvp-fighter{text-align:center;min-width:0}.pvp-fighter-avatar{width:58px;height:64px;margin:0 auto 6px;display:grid;place-items:center;border:1px solid #668178;border-radius:12px;background:linear-gradient(150deg,#34473e,#141d22);font-size:30px}
+.pvp-fighter.opponent .pvp-fighter-avatar{border-color:#9c645e;background:linear-gradient(150deg,#573c38,#171b20)}
+.pvp-fighter b{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pvp-fighter small{color:#a6b7b1;font-size:9px}
+.pvp-vs{text-align:center;color:#d2b879;font-size:18px}
+.pvp-health-track,.pvp-energy-track{height:8px;margin:5px 0 3px;border-radius:8px;background:#080e12;overflow:hidden;border:1px solid #43504d}
+.pvp-health-track i{display:block;height:100%;background:linear-gradient(90deg,#a83f48,#e87866);transition:width .25s}.pvp-fighter.self .pvp-health-track i{background:linear-gradient(90deg,#247b61,#63d4a0)}
+.pvp-turn-clock{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0;padding:9px 11px;border-radius:9px;background:#0b1319;border:1px solid #52666a}
+.pvp-turn-clock strong{font-size:20px;color:#f1cf86;font-variant-numeric:tabular-nums}
+.pvp-action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.pvp-action-grid button{min-height:52px;padding:7px 4px;border:1px solid #657d6d;border-radius:9px;background:linear-gradient(145deg,#263d31,#15221e);color:#e5eadf;font-size:10px;font-weight:700}
+.pvp-action-grid button:disabled{opacity:.35}
+@media(max-width:390px){.pvp-profile-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.pvp-stage-scene{grid-template-columns:1fr 28px 1fr}.pvp-fighter-avatar{width:50px;height:56px}.pvp-action-grid button{font-size:9px}}
 </style>
 
 </body>
