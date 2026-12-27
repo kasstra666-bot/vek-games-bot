@@ -218,3 +218,14 @@ test('visual world interface uses real location artwork across game screens', as
 
   expect(pageErrors, 'uncaught errors in visual world interface').toEqual([]);
 });
+
+test('character dossier is personal and social systems live in the arena page', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#profile')).toBeAttached();
+  await expect(page.locator('#profile #socialPanel')).toHaveCount(0);
+  await expect(page.locator('#profile #squadPanel')).toHaveCount(0);
+  await expect(page.locator('#arena #socialPanel')).toHaveCount(1);
+  await expect(page.locator('#arena #squadPanel')).toHaveCount(1);
+  await page.locator('#moreNav button[data-page="arena"]').click();
+  await expect(page.locator('#arena')).toHaveClass(/active/);
+});
