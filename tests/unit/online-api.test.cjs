@@ -816,7 +816,7 @@ test('post-campaign world boss is started only when the server contract is ready
 test('post-campaign contract claim grants rewards and resets progress exactly once',async()=>{
   worker ||= (await import('../../workers/api/index.js')).default;
   let snapshot={credits:100,xp:0,level:1,skillPoints:0,inventory:{},story:{completed:true},log:[],
-    worldOps:{contracts:{station:{runs:2,bossDone:true,cycle:1},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}}};
+    worldOps:{contracts:{station:{runs:'2',bossDone:true,cycle:'1'},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}}};
   let revision=7,writes=0;
   const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
     async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
