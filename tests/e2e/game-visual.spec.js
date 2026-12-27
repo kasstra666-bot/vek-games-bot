@@ -308,3 +308,19 @@ test('signal-room atmosphere adds layered map and combat framing with reduced-mo
   const reducedBeacon = await page.locator('.command-home-top b').evaluate(el => getComputedStyle(el, '::before').animationName);
   expect(reducedBeacon).toBe('none');
 });
+
+test('four bosses have distinct anatomy and three visibly evolving phase designs', async ({ page }) => {
+  await page.goto('/');
+  const response = await page.request.get('/assets/boss-phase-atlas.svg');
+  expect(response.ok()).toBeTruthy();
+  const svg = await response.text();
+  const frames = [...svg.matchAll(/<g transform="translate\\(\\d+ \\d+\\)" data-boss="([^"]+)" data-phase="(\\d+)">([\\s\\S]*?)<\\/g>/g)];
+  expect(frames).toHaveLength(12);
+  const bosses = ['signal-eater', 'glass-widow', 'root-saint', 'furnace-colossus'];
+  for (const boss of bosses) {
+    const phases = frames.filter(frame => frame[1] === boss);
+    expect(phases.map(frame => Number(frame[2])).sort()).toEqual([1, 2, 3]);
+    expect(new Set(phases.map(frame => frame[3].replace(/<text[\\s\\S]*?<\\/text>/g, ''))).size).toBe(3);
+  }
+  expect(new Set(frames.map(frame => frame[1])).size).toBe(4);
+});
