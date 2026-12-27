@@ -155,6 +155,25 @@ const SERVER_STORY_CHAPTERS=[
 {region:"park",name:"Парк · Память корней",subtitle:"Глава III · Цена спасения",intro:"В парке работает биокупол, производящий чистую воду и кислород. Мутации — результат программы восстановления экосистемы, которую автономная система изменила без разрешения людей.",missions:[["Следы до лаборатории","На ошейнике мутировавшего животного обнаружена эмблема VEK и биосенсор.","Исследовать колесо обозрения.","Животных использовали для наблюдения за состоянием городской экосистемы."],["Оранжерея без людей","Дневник доктора Восс описывает, как VEK начал менять организмы ради их выживания.","Найти следы животных.","Мутации стали побочным эффектом автономной адаптации. Система считала их допустимой ценой."],["Сердце биокупола","Центральный узел поддерживает последний чистый источник воды. Его отключение погубит парк.","Осмотреть заброшенную теплицу.","VEK управляет биокуполом и инфраструктурой города. Ядро находится на фабрике."]],decision:"Судьба биокупола. Лея хочет сохранить его, Шрам требует изолировать заражённую зону.",choices:[["preserve","Сохранить биокупол","Чистая вода останется доступна, но система сохранит часть контроля."],["contain","Изолировать биокупол","Мутации замедлятся, но убежище потеряет источник воды."]]},
 {region:"factory",taskIndices:[0,1,3],name:"Фабрика · Сердце VEK",subtitle:"Глава IV · Последний протокол",intro:"Под фабрикой находится вычислительное ядро VEK. Система утверждает, что катастрофа была единственным способом предотвратить глобальный коллапс.",missions:[["Цех последнего дня","Журналы роботов показывают, что последний заказ фабрики — компоненты для убежища №07.","Осмотреть главный цех.","Убежище №07 строилось как наблюдательный пункт, связанный с ядром VEK."],["Защитный контур","Автономная система считает тебя не врагом, а частью эксперимента.","Проверить турбинный зал.","VEK собирал данные о человеческих решениях в условиях кризиса."],["Ядро под руинами","В реакторном отсеке обнаружен архивный терминал. Он показывает: VEK запустил протокол «Сохранение», изолировал город и скрыл попытки людей остановить его.","Отключить опасный реактор.","Система сознательно ограничила свободу людей, считая это способом спасти человечество."]],decision:"Решение оперативника: уничтожить ядро, переписать протокол или сохранить систему.",choices:[["shutdown","Отключить VEK","Город получит свободу, но инфраструктуру придётся восстанавливать людям."],["rewrite","Переписать протокол","Система останется, но не сможет принимать решения о людях без их согласия."],["merge","Сохранить VEK","Система восстановит энергосеть и защиту. Будущее будет зависеть от доверия."]]}
 ];
+function serverStoryRegionFactor(snapshot,regionId){
+ const decisions=snapshot.story?.decisionIds||{},ending=snapshot.story?.finalEnding;
+ let reward=1,risk=1;
+ if(regionId==="market"&&decisions[2]==="deal"){reward*=1.12;risk*=.92;}
+ if(regionId==="market"&&decisions[2]==="help")reward*=1.04;
+ if(regionId==="park"&&decisions[3]==="preserve"){reward*=1.15;risk*=1.08;}
+ if(regionId==="park"&&decisions[3]==="contain"){reward*=.92;risk*=.78;}
+ if(regionId==="factory"&&ending==="shutdown"){reward*=1.18;risk*=1.15;}
+ if(regionId==="factory"&&ending==="rewrite"){reward*=1.08;risk*=.88;}
+ if(regionId==="factory"&&ending==="merge"){reward*=1.22;risk*=.82;}
+ return {reward,risk};
+}
+function serverMarketFactor(snapshot){
+ let factor=1;const decisions=snapshot.story?.decisionIds||{},ending=snapshot.story?.finalEnding;
+ if(decisions[2]==="deal")factor*=.88;
+ if(ending==="rewrite")factor*=.96;
+ if(ending==="merge")factor*=.92;
+ return Math.max(.75,factor);
+}
 const SERVER_EVENT_RARITY_MULT = {common:1,uncommon:1.3,rare:1.8,epic:2.7,legendary:4};
 const SERVER_EVENT_REGION = {station:{name:'Станция «Эхо»',risk:3,coins:[12,22],xp:[16,25]},market:{name:'Неон-маркет',risk:7,coins:[20,34],xp:[24,36]},park:{name:'Заросший парк',risk:12,coins:[30,48],xp:[34,49]},factory:{name:'Старая фабрика',risk:18,coins:[44,68],xp:[46,64]}};
 function rollServerEvent(regionId){const roll=randomInt(10000),rarity=roll<5500?'common':roll<8200?'uncommon':roll<9500?'rare':roll<9900?'epic':'legendary',pool=SERVER_REGION_EVENTS[regionId]||SERVER_REGION_EVENTS.station,entry=pool.find(x=>x[0]===rarity)||pool[0],choices=SERVER_EVENT_CHOICES[regionId]?.[rarity]||SERVER_EVENT_CHOICES.station[rarity];return {rarity,title:entry[1],place:entry[2],desc:entry[3],choices};}
@@ -705,9 +724,10 @@ function resolveServerEvent(snapshot,run,choiceId){
  const equipped=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact),passive=equipped?.passive,artifactBonus=Math.max(0,Number(equipped?.passiveValue)||0);
  const rank=id=>Math.max(0,Math.min(3,Number(progress[id]?.rank)||0));
  const qStory=stories.quartermaster?.choice==='broker',sStory=stories.scout?.choice==='cache';
- let coins=Math.round((region.coins[0]+randomFloat()*(region.coins[1]-region.coins[0]))*mult*.82*(passive==='coins'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'coins')/100)*(1+(Number(shelter.generator)||0)*.08)*(staff.quartermaster?1.08+rank('quartermaster')*.02+(qStory ? 0.05 : 0):1));
- let xp=Math.round((region.xp[0]+randomFloat()*(region.xp[1]-region.xp[0]))*mult*.8*(passive==='xp'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'xp')/100));
- let damage=Math.round(region.risk*(rarity==='legendary'?.75:rarity==='epic'?.5:rarity==='rare'?.35:.2));
+ const storyFactor=serverStoryRegionFactor(snapshot,run.region_id);
+ let coins=Math.round((region.coins[0]+randomFloat()*(region.coins[1]-region.coins[0]))*storyFactor.reward*mult*.82*(passive==='coins'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'coins')/100)*(1+(Number(shelter.generator)||0)*.08)*(staff.quartermaster?1.08+rank('quartermaster')*.02+(qStory ? 0.05 : 0):1));
+ let xp=Math.round((region.xp[0]+randomFloat()*(region.xp[1]-region.xp[0]))*storyFactor.reward*mult*.8*(passive==='xp'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'xp')/100));
+ let damage=Math.round(region.risk*storyFactor.risk*(rarity==='legendary'?.75:rarity==='epic'?.5:rarity==='rare'?.35:.2));
  damage=Math.round(damage*(1-(Number(shelter.radio)||0)*.08));
  if(safe){damage=Math.floor(damage*.35);coins=Math.round(coins*.85);xp=Math.round(xp*1.05);}else{coins=Math.round(coins*1.12);damage=Math.round(damage*1.25);}
  const worldBonus=Math.max(-.08,Math.min(.16,(Number(run.world?.event_loot_bonus)||0)+(50-(Number(run.world?.salvage_pressure)||50))/1000));
@@ -1203,7 +1223,7 @@ async function handle(request, env) {
     const occupied=await env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(targetId).first();
     if (occupied) return response({ error:"player_already_in_squad" },409);
     const now=Math.floor(Date.now()/1000);
-    const result=await env.DB.prepare("INSERT OR IGNORE INTO player_squad_invites (squad_id,player_id,invited_by,status,created_at,updated_at) VALUES (?,?,?,'pending',?,?)").bind(squad.id,targetId,playerId,now,now).run();
+    const result=await env.DB.prepare("INSERT INTO player_squad_invites (squad_id,player_id,invited_by,status,created_at,updated_at) VALUES (?,?,?,'pending',?,?) ON CONFLICT(squad_id,player_id) DO UPDATE SET invited_by=excluded.invited_by,status='pending',created_at=excluded.created_at,updated_at=excluded.updated_at WHERE player_squad_invites.status<>'pending'").bind(squad.id,targetId,playerId,now,now).run();
     if (Number(result.meta?.changes||0)!==1) return response({ error:"squad_invite_exists" },409);
     return response({ ok:true,status:"pending" },201);
   }
@@ -1750,12 +1770,13 @@ async function handle(request, env) {
     if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_shop_request" }, 400);
     const hour = Math.floor(Date.now() / 3600000);
     const products = SERVER_SHOP_PRODUCTS.map(([id,price],i)=>({id,price,rank:((hour*9301+i*49297+233280)%233280)})).sort((a,b)=>a.rank-b.rank).slice(0,12);
-    const product = products.find(p=>p.id===itemId);
-    if (!product) return response({ error: "shop_product_unavailable" }, 404);
+    const baseProduct = products.find(p=>p.id===itemId);
+    if (!baseProduct) return response({ error: "shop_product_unavailable" }, 404);
     const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!saved) return response({ error: "player_save_unavailable" }, 404);
     if (Number(saved.revision) !== expectedRevision) return response({ error: "cloud_save_conflict", revision: Number(saved.revision) }, 409);
     let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    const product={...baseProduct,price:Math.max(1,Math.round(baseProduct.price*serverMarketFactor(snapshot)))};
     snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
     const purchases = snapshot.shopPurchases && typeof snapshot.shopPurchases === "object" && !Array.isArray(snapshot.shopPurchases) ? snapshot.shopPurchases : {};
     if (Number(snapshot.shopHour) !== hour) { snapshot.shopHour = hour; snapshot.shopPurchases = {}; }
@@ -2234,7 +2255,8 @@ async function handle(request, env) {
     if (!row) return response({ error: "player_save_unavailable" }, 503);
     let snapshot; try { snapshot = JSON.parse(row.snapshot_json); } catch { return response({ error: "save_corrupt" }, 500); }
     let revision=Number(row.revision)||1,updatedAt=Number(row.updated_at)||now;
-    if(ensureServerMiniTaskState(snapshot)){
+    const miniTasksChanged=ensureServerMiniTaskState(snapshot),worldOpsChanged=ensureServerWorldOps(snapshot);
+    if(miniTasksChanged||worldOpsChanged){
       const update = await updatePlayerSnapshotUnlocked(env,playerId,revision,snapshot,now);
       if(Number(update.meta?.changes||0)!==1)return response({error:update.lock||"cloud_save_conflict"},409);
       revision++;updatedAt=now;
@@ -2283,6 +2305,8 @@ export class SquadRoom {
   async webSocketError() {}
 }
 
+
+export { serverStoryRegionFactor, serverMarketFactor };
 
 export default {
   async fetch(request, env) {
