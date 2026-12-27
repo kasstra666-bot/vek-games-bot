@@ -38,3 +38,15 @@ test("audit keeps core online, combat and PvP checks enabled", () => {
     assert.ok(runner.includes(path), `Missing audit suite: ${path}`);
   }
 });
+
+const gameHtml = readFileSync("site/index.html", "utf8");
+const onlineClient = readFileSync("site/online-client.js", "utf8");
+
+test("local demo saves stay isolated from real online player progress", () => {
+  assert.match(gameHtml, /const VEK_TEST_MODE=window\.__VEK_TEST_MODE__===true&&\(location\.hostname==='127\.0\.0\.1'\|\|location\.hostname==='localhost'\)/);
+  assert.match(gameHtml, /function save\(\)\{if\(!VEK_TEST_MODE\)return;/);
+  assert.match(gameHtml, /localStorage\.setItem\('vek-demo-save'/);
+  assert.match(onlineClient, /const testMode = window\.__VEK_TEST_MODE__ === true && \(location\.hostname === '127\.0\.0\.1' \|\| location\.hostname === 'localhost'\)/);
+  assert.match(onlineClient, /showOnlineGate\(/);
+  assert.match(onlineClient, /if \(!testMode\) document\.body\.append\(gate\)/);
+});
