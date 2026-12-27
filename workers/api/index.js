@@ -846,11 +846,12 @@ async function handle(request, env) {
     if(!row)return response({error:"player_not_found"},404);
     let snapshot;try{snapshot=JSON.parse(row.snapshot_json||"{}");}catch{return response({error:"profile_corrupt"},409);}
     const stats=combatPlayerStats(snapshot),artifact=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact)||null;
+    const rating=await env.DB.prepare("SELECT wins,losses,played,rating FROM pvp_ratings WHERE player_id=(SELECT telegram_id FROM players WHERE public_id=?)").bind(publicId).first();
     const gear=Object.entries(snapshot.equipment||{}).filter(([,id])=>typeof id==="string"&&id).map(([slot,id])=>({slot,itemId:id}));
     const classNames={scout:"Разведчик",soldier:"Боец",engineer:"Инженер",medic:"Медик"};
     const rarityScore={common:0,uncommon:4,rare:10,epic:18,legendary:30};
     const power=Math.max(1,Math.round(stats.strength*5+stats.defense*4+stats.agility*3+stats.health*.5+(Number(snapshot.level)||1)*10+(rarityScore[artifact?.rarity]||0)));
-    return response({ok:true,profile:{publicId:row.public_id,firstName:row.first_name||row.username||"Выживший",level:Math.max(1,Number(snapshot.level)||1),playerClass:snapshot.playerClass||"scout",className:classNames[snapshot.playerClass]||"Выживший",power,stats:{strength:stats.strength,defense:stats.defense,agility:stats.agility,health:stats.health},gear,artifact:artifact?{name:artifact.name||"Артефакт",rarity:artifact.rarity||"common",icon:artifact.icon||"✦",bonus:artifact.bonus||{}}:null,duels:{wins:0,losses:0}}});
+    return response({ok:true,profile:{publicId:row.public_id,firstName:row.first_name||row.username||"Выживший",level:Math.max(1,Number(snapshot.level)||1),playerClass:snapshot.playerClass||"scout",className:classNames[snapshot.playerClass]||"Выживший",power,stats:{strength:stats.strength,defense:stats.defense,agility:stats.agility,health:stats.health},gear,artifact:artifact?{name:artifact.name||"Артефакт",rarity:artifact.rarity||"common",icon:artifact.icon||"✦",bonus:artifact.bonus||{}}:null,duels:{wins:Number(rating?.wins)||0,losses:Number(rating?.losses)||0,played:Number(rating?.played)||0,rating:Number(rating?.rating)||1000}}});
   }
 
   if (url.pathname === "/api/social/overview" && request.method === "GET") {
@@ -1026,7 +1027,7 @@ async function handle(request, env) {
       const advanced=await env.DB.prepare("UPDATE pvp_duels SET combat_json=?,action_seq=action_seq+1,updated_at=? WHERE id=? AND status='active' AND action_seq=? AND combat_json=?").bind(JSON.stringify(combat),now,duelId,actionSeq,duel.combat_json).run();
       if(Number(advanced.meta?.changes||0)===1)actionSeq++;
     }
-    return response({ok:true,duel:{id:duel.id,status,regionId:duel.region_id,actionSeq,createdAt:duel.created_at,updatedAt:duel.updated_at,winner:duel.winner_id===playerId?"you":duel.winner_id?"opponent":null,yourTurn:status==="active"&&combat?.turn===playerId,turnDeadlineAt:Number(combat?.turnDeadlineAt)||null,lastAction:combat?.lastAction||null,combat:combat?{round:combat.round,turn:combat.turn,turnDeadlineAt:combat.turnDeadlineAt,players:Object.fromEntries(Object.entries(combat.players||{}).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}:null}});
+    return response({ok:true,duel:{id:duel.id,status,regionId:duel.region_id,actionSeq,createdAt:duel.created_at,updatedAt:duel.updated_at,winner:duel.winner_id===playerId?"you":duel.winner_id?"opponent":null,yourTurn:status==="active"&&combat?.turn===playerId,turnDeadlineAt:Number(combat?.turnDeadlineAt)||null,lastAction:combat?.lastAction?{...combat.lastAction,self:combat.lastAction.playerId===playerId}:null,combat:combat?{round:combat.round,turn:combat.turn,turnDeadlineAt:combat.turnDeadlineAt,players:Object.fromEntries(Object.entries(combat.players||{}).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}:null}});
   }
 
   if (url.pathname === "/api/pvp/action" && request.method === "POST") {
