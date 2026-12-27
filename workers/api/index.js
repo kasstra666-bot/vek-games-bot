@@ -92,6 +92,7 @@ async function requirePlayer(request, env) {
 }
 async function createTelegramSession(user, env) {
   const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare("DELETE FROM sessions WHERE expires_at<=?").bind(now).run();
   const generatedPublicId = crypto.randomUUID().replaceAll("-", "").slice(0,12);
   await env.DB.prepare("INSERT INTO players (telegram_id, username, first_name, created_at, updated_at, public_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name, updated_at=excluded.updated_at").bind(user.id, user.username, user.firstName, now, now, generatedPublicId).run();
   const publicProfile = await env.DB.prepare("SELECT public_id FROM players WHERE telegram_id = ?").bind(user.id).first();
