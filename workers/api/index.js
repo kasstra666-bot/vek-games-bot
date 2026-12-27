@@ -385,11 +385,26 @@ const COMBAT_GEAR = {
   fieldpack:{health:8,agility:2},helmet:{defense:3},chest:{defense:6,health:5},pants:{defense:2,agility:1},
   boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1}
 };
+function generatedGearInfo(itemId){
+  const match=/^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(String(itemId||""));
+  if(!match)return null;
+  const [,zone,slot,rarity,variantText]=match,variant=Number(variantText)-1;
+  const locations={station:{theme:"Эхо",factor:1,names:["Платформенный","Сигнальный","Тоннельный"]},market:{theme:"Неон",factor:1.22,names:["Торговый","Контрабандный","Голографический"]},park:{theme:"Парк",factor:1.48,names:["Заросший","Мутировавший","Биозащитный"]},factory:{theme:"Фабрика",factor:1.78,names:["Промышленный","Реакторный","Титановый"]}};
+  const tierFactors={common:1,uncommon:1.25,rare:1.6,epic:2.15,legendary:2.8};
+  const slots={head:{label:"Шлем",base:{defense:2},forms:["маска","шлем","визор"]},body:{label:"Нагрудник",base:{defense:3,health:2},forms:["панцирь","жилет","кираса"]},legs:{label:"Штаны",base:{defense:1,agility:2},forms:["штаны","поножи","комбинезон"]},feet:{label:"Ботинки",base:{agility:2},forms:["ботинки","сапоги","гетры"]},hands:{label:"Перчатки",base:{defense:2,strength:1},forms:["перчатки","краги","захваты"]},back:{label:"Рюкзак",base:{health:5,agility:1},forms:["рюкзак","разгрузка","экзокаркас"]}};
+  const variants=["Разведчика","Сборщика","Стража"],loc=locations[zone],item=slots[slot],mult=loc.factor*tierFactors[rarity]*(1+variant*.055),bonus={};
+  for(const [stat,value] of Object.entries(item.base))bonus[stat]=Math.max(1,Math.round(value*mult));
+  return {slot,rarity,bonus,name:loc.theme+" "+loc.names[variant]+" комплект: "+item.forms[variant]+" "+variants[variant]};
+}
+function serverGearSlot(itemId){
+  if(Object.prototype.hasOwnProperty.call(SERVER_GEAR_SLOTS,itemId))return SERVER_GEAR_SLOTS[itemId];
+  return generatedGearInfo(itemId)?.slot||null;
+}
 function combatPlayerStats(snapshot) {
   const cls = COMBAT_CLASSES[snapshot.playerClass] || COMBAT_CLASSES.scout;
   const stats = { strength:cls.strength, defense:cls.defense, agility:cls.agility, health:cls.health };
   for (const id of Object.values(snapshot.equipment || {})) {
-    const bonus = COMBAT_GEAR[id]; if (bonus) for (const [key,value] of Object.entries(bonus)) stats[key] = (stats[key] || 0) + value;
+    const bonus = COMBAT_GEAR[id] || generatedGearInfo(id)?.bonus; if (bonus) for (const [key,value] of Object.entries(bonus)) stats[key] = (stats[key] || 0) + value;
   }
   const equippedArtifact=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact);
   for(const [key,value] of Object.entries(equippedArtifact?.bonus||{}))stats[key]=(stats[key]||0)+(Number(value)||0);
@@ -988,7 +1003,7 @@ async function handle(request, env) {
     if(!row)return response({error:"player_not_found"},404);
     let snapshot;try{snapshot=JSON.parse(row.snapshot_json||"{}");}catch{return response({error:"profile_corrupt"},409);}
     const stats=combatPlayerStats(snapshot),equipment={};
-    for(const [slot,id] of Object.entries(snapshot.equipment||{})){const meta=COMBAT_GEAR[id];if(meta)equipment[slot]={id,name:meta.name||id,rarity:meta.rarity||"common",stats:meta};}
+    for(const [slot,id] of Object.entries(snapshot.equipment||{})){const generated=generatedGearInfo(id),meta=COMBAT_GEAR[id]||generated?.bonus;if(meta)equipment[slot]={id,name:generated?.name||meta.name||id,rarity:generated?.rarity||"common",stats:meta};}
     const artifact=(snapshot.artifacts||[]).find(item=>item&&item.uid===snapshot.equippedArtifact);
     return response({ok:true,profile:{publicId:row.public_id,firstName:row.first_name||row.username||"Выживший",level:Math.max(1,Number(snapshot.level)||1),playerClass:snapshot.playerClass||"scout",power:combatPower(snapshot),stats,health:{current:Math.max(0,Number(snapshot.health)||0),max:combatMaxHealth(snapshot,stats)},equipment,artifact:artifact?{name:artifact.name||"Артефакт",rarity:artifact.rarity||"common",bonus:artifact.bonus||{}}:null,rating:row.rating==null?1000:Number(row.rating),wins:Number(row.wins)||0,losses:Number(row.losses)||0,played:Number(row.played)||0}});
   }
@@ -1737,7 +1752,7 @@ async function handle(request, env) {
     const action = body.action, itemId = typeof body.itemId === "string" ? body.itemId : "", slot = typeof body.slot === "string" ? body.slot : "";
     const expectedRevision = body.expectedRevision;
     if (!["equip","unequip"].includes(action) || typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_gear_request" }, 400);
-    if (action === "equip" && !Object.prototype.hasOwnProperty.call(SERVER_GEAR_SLOTS, itemId)) return response({ error: "unknown_equipment" }, 400);
+    if (action === "equip" && !serverGearSlot(itemId)) return response({ error: "unknown_equipment" }, 400);
     if (action === "unequip" && !["head","body","legs","feet","hands","back"].includes(slot)) return response({ error: "invalid_equipment_slot" }, 400);
     const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!saved) return response({ error: "player_save_unavailable" }, 404);
@@ -1745,7 +1760,7 @@ async function handle(request, env) {
     let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
     snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
     snapshot.equipment = snapshot.equipment && typeof snapshot.equipment === "object" && !Array.isArray(snapshot.equipment) ? snapshot.equipment : {};
-    const targetSlot = action === "equip" ? SERVER_GEAR_SLOTS[itemId] : slot;
+    const targetSlot = action === "equip" ? serverGearSlot(itemId) : slot;
     if (action === "equip") {
       if (!Number.isSafeInteger(Number(snapshot.inventory[itemId])) || Number(snapshot.inventory[itemId]) < 1) return response({ error: "item_not_owned" }, 409);
       const previous = snapshot.equipment[targetSlot];
