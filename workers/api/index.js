@@ -391,16 +391,53 @@ const COMBAT_GEAR = {
   boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1}
 };
 function serverGeneratedGearBonus(itemId) {
-  const crafted = { echo_visor:{defense:5,agility:2}, neon_carapace:{defense:8,health:8,strength:2}, bio_frame:{health:22,agility:4}, omega_grips:{defense:13,strength:5} }[itemId];
-  if (crafted) return { ...crafted };
   const match=/^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(String(itemId||""));
   if(!match)return null;
   const zones={station:1,market:1.22,park:1.48,factory:1.78};
   const tiers={common:1,uncommon:1.25,rare:1.6,epic:2.15,legendary:2.8};
-  const bases={head:{defense:2},body:{defense:3,health:2},legs:{defense:1,agility:2},feet:{agility:2},hands:{defense:2,strength:1},back:{health:5,agility:1}};
-  const mult=zones[match[1]]*tiers[match[3]]*(1+(Number(match[4])-1)*.055),bonus={};
-  for(const [stat,value] of Object.entries(bases[match[2]]))bonus[stat]=Math.max(1,Math.round(value*mult));
+  const bases={
+    head:[{defense:1,agility:1},{defense:1,health:2},{defense:3}],
+    body:[{defense:2,agility:1},{defense:2,health:4},{defense:4,health:3}],
+    legs:[{defense:1,agility:3},{defense:1,health:2},{defense:3,agility:1}],
+    feet:[{agility:3},{agility:1,health:2},{defense:2,agility:1}],
+    hands:[{strength:2,agility:1},{defense:1,strength:1},{defense:3,strength:1}],
+    back:[{health:4,agility:2},{health:7,defense:1},{defense:2,health:5}]
+  };
+  const variant=Number(match[4])-1,mult=zones[match[1]]*tiers[match[3]],bonus={};
+  for(const [stat,value] of Object.entries(bases[match[2]][variant]))bonus[stat]=Math.max(1,Math.round(value*mult));
   return bonus;
+}
+function serverGearPieceEffects(itemId) {
+  const match=/^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(String(itemId||""));
+  if(!match)return {};
+  const variant=Number(match[4])-1,scale=({common:.75,uncommon:.9,rare:1.05,epic:1.25,legendary:1.5})[match[3]]||1;
+  const weights={head:[1.4,1,.7,.5,.7,.8],body:[1,1,1.5,1.2,1,1.3],legs:[1.2,1,1.2,.8,1,.8],feet:[.8,1,1,.7,.8,.6],hands:[1.6,.8,1,1,1.2,.7],back:[1,1.5,1.2,.8,1,1.5]};
+  const weight=weights[match[2]][variant],round=n=>Math.round(n*scale*weight*10)/10;
+  if(variant===0)return {critChance:round(1.25),doubleChance:round(.7),critDamage:round(match[2]==="hands"?2:1)};
+  if(variant===1)return {lootChance:round(1.25),coinBonus:round(.8),doubleReward:round(.35)};
+  return {damageReduction:round(1.05),counterChance:round(.9),maxHealthBonus:Math.round((match[2]==="body"||match[2]==="back"?3:1)*scale*weight)};
+}
+function serverGearSetBonus(tier,variant) {
+  const scale=({common:.75,uncommon:.9,rare:1.05,epic:1.25,legendary:1.5})[tier]||1;
+  if(variant===0)return {critChance:Math.round(7*scale*10)/10,doubleChance:Math.round(4.5*scale*10)/10,critDamage:Math.round(15*scale*10)/10};
+  if(variant===1)return {lootChance:Math.round(13*scale*10)/10,coinBonus:Math.round(8*scale*10)/10,doubleReward:Math.round(5*scale*10)/10};
+  return {damageReduction:Math.round(7*scale*10)/10,counterChance:Math.round(10*scale*10)/10,maxHealthBonus:Math.round(14*scale)};
+}
+function serverGearEffects(snapshot) {
+  const total={},equipment=snapshot?.equipment||{},slots=["head","body","legs","feet","hands","back"],parts=[];
+  for(const id of Object.values(equipment)){
+    if(typeof id!=="string")continue;
+    const effects=serverGearPieceEffects(id);
+    for(const [key,value] of Object.entries(effects))total[key]=(total[key]||0)+value;
+    const match=/^gear_(station|market|park|feet|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(id);
+    if(match)parts.push({id,zone:match[1],slot:match[2],tier:match[3],variant:Number(match[4])-1});
+  }
+  if(parts.length===6){
+    const first=parts[0],same=parts.every(p=>p.zone===first.zone&&p.tier===first.tier&&p.variant===first.variant);
+    const unique=new Set(parts.map(p=>p.slot));
+    if(same&&unique.size===6)for(const [key,value] of Object.entries(serverGearSetBonus(first.tier,first.variant)))total[key]=(total[key]||0)+value;
+  }
+  return total;
 }
 function combatPlayerStats(snapshot) {
   const cls = COMBAT_CLASSES[snapshot.playerClass] || COMBAT_CLASSES.scout;
@@ -417,7 +454,8 @@ function combatPlayerStats(snapshot) {
     if (stat === "all") { stats.strength += amount*level; stats.defense += amount*level; stats.agility += amount*level; }
     else stats[stat] += amount*level;
   }
-  stats.health += (Number(snapshot.shelter?.medbay)||0)*12;
+  stats.gearEffects=serverGearEffects(snapshot);
+  stats.health += (Number(snapshot.shelter?.medbay)||0)*12+(Number(stats.gearEffects.maxHealthBonus)||0);
   return stats;
 }
 function combatMaxHealth(snapshot, stats) { return Math.max(1, stats.health); }
