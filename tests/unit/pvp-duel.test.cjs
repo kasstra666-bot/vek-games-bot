@@ -496,10 +496,11 @@ test('PvP matchmaking waits for both participants to accept before starting comb
   const DB={prepare(sql){const q={values:[],bind(...v){this.values=v;return this;},async first(){
     if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
     if(sql.includes('SELECT id,challenger_id,challenged_id,region_id,status,created_at,combat_json FROM pvp_duels'))return {...duel};
+    if(sql.includes('SELECT combat_json FROM pvp_duels'))return {combat_json:duel.combat_json};
     if(sql.includes('SELECT snapshot_json FROM player_saves')){saveQueries++;return {snapshot_json:'{}'};}
     return null;
   },async run(){
-    if(sql.includes("UPDATE pvp_duels SET combat_json")){persisted=JSON.parse(this.values[0]);return {meta:{changes:1}};}
+    if(sql.includes("UPDATE pvp_duels SET combat_json=json_set")){const value=JSON.parse(duel.combat_json);value.matchmakingConsent[this.values[0]]=1;duel.combat_json=JSON.stringify(value);persisted=value;return {meta:{changes:1}};}
     return {meta:{changes:1}};
   }};return q;}};
   const response=await worker.fetch(new Request('https://api.example/api/pvp/respond',{
@@ -522,12 +523,12 @@ test('matchmaking duel requires explicit acceptance from both players',async()=>
     async first(){
       if(sql.includes('SELECT player_id FROM sessions'))return {player_id:currentPlayer};
       if(sql.includes('SELECT id,challenger_id,challenged_id,region_id,status,created_at,combat_json'))return {...duel};
+      if(sql.includes('SELECT combat_json FROM pvp_duels'))return {combat_json:duel.combat_json};
       if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:JSON.stringify({health:100,level:5,playerClass:'scout',equipment:{},skills:{},artifacts:[]})};
       if(sql.includes('SELECT player_id FROM (SELECT ? AS player_id UNION ALL SELECT ?)'))return null;
       return null;
     },
     async run(){
-      if(sql.includes('SELECT combat_json FROM pvp_duels'))return {combat_json:duel.combat_json};
       if(sql.includes('SET combat_json=json_set')){const consent=JSON.parse(duel.combat_json).matchmakingConsent;consent[this.values[0]]=1;duel.combat_json=JSON.stringify({matchmakingConsent:consent});return {meta:{changes:1}};}
       if(sql.includes('SET status=\'active\',combat_json=?')){duel.status='active';duel.combat_json=this.values[0];return {meta:{changes:1}};}
       return {meta:{changes:1}};
@@ -537,7 +538,7 @@ test('matchmaking duel requires explicit acceptance from both players',async()=>
   const first=await respond(challenger,true);
   assert.equal(first.status,200);
   assert.equal((await first.json()).status,'waiting');
-  assert.equal(JSON.parse(duel.combat_json).matchmakingConsent.challenger,true);
+  assert.equal(!!JSON.parse(duel.combat_json).matchmakingConsent.challenger,true);
   const second=await respond(challenged,true);
   assert.equal(second.status,200);
   assert.equal((await second.json()).status,'active');
