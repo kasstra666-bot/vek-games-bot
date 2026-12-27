@@ -90,3 +90,25 @@ test('all twenty expedition scene combinations resolve to unique atlas frames', 
   expect(frames.every(frame => frame.image.includes('expedition-atlas.svg'))).toBeTruthy();
   expect(new Set(frames.map(frame => frame.x + '|' + frame.y)).size).toBe(20);
 });
+
+
+test('survivor portrait and six equipment slots use the published local artwork', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(() => {
+    window.renderCharacter?.();
+    const profile = document.getElementById('profileArt');
+    const inventory = document.getElementById('inventoryAvatar');
+    return {
+      profileClass: profile?.classList.contains('has-portrait'),
+      inventoryClass: inventory?.classList.contains('has-portrait'),
+      profileBackground: getComputedStyle(profile).backgroundImage,
+      inventoryBackground: getComputedStyle(inventory).backgroundImage,
+      equipmentSlots: document.querySelectorAll('#inventory .gear-slot').length
+    };
+  });
+  expect(result.profileClass).toBeTruthy();
+  expect(result.inventoryClass).toBeTruthy();
+  expect(result.profileBackground).toContain('survivor-operative.webp');
+  expect(result.inventoryBackground).toContain('survivor-operative.webp');
+  expect(result.equipmentSlots).toBe(6);
+});
