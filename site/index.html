@@ -2464,7 +2464,9 @@ async function startMission(index){
  const chapter=state.story&&state.story.chapter>=1&&state.story.chapter<=4?storyChapters[state.story.chapter-1]:null;
  const storyBoss=!!(chapter&&state.story.step===3&&chapter.region===regionId&&index===(chapter.taskIndices?chapter.taskIndices[2]:2));
  try{
-  const expedition=await online.startExpedition(regionId,index);
+  const worldBoss=online.worldBossRegion===regionId;
+   const expedition=await online.startExpedition(regionId,index,{worldBoss});
+   if(worldBoss)online.worldBossRegion=null;
   if(!expedition.enemy&&!expedition.event){await online.abandonExpedition(expedition.runId);throw new Error('server_encounter_missing')}
   const names={station:['Туннельный мародёр','Бродячий дрон','Сборщик металлолома'],market:['Неоновый рейдер','Охотник за головами','Боевой дрон'],park:['Одичавший мутант','Заражённый охотник','Панцирный зверь'],factory:['Заводской ликвидатор','Тяжёлый охранный робот','Экспериментальный мутант']};
   const artBase={station:0,market:4,park:8,factory:12}[regionId]||0;
