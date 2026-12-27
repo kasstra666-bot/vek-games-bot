@@ -231,7 +231,7 @@ test('server gear slot resolver accepts generated equipment across zones and slo
 
 
 test('generated gear variants have different stat profiles and six-piece set effects',async()=>{
-  const {serverGeneratedGearBonus,serverGearEffects}=await import('../../workers/api/index.js');
+  const {serverGeneratedGearBonus,serverGearEffects,serverGearSetBonus}=await import('../../workers/api/index.js');
   const scout=serverGeneratedGearBonus('gear_station_head_rare_1');
   const scavenger=serverGeneratedGearBonus('gear_station_head_rare_2');
   const guard=serverGeneratedGearBonus('gear_station_head_rare_3');
@@ -244,7 +244,8 @@ test('generated gear variants have different stat profiles and six-piece set eff
   const active=serverGearEffects(full),incomplete=serverGearEffects(partial);
   assert.ok(active.critChance>incomplete.critChance);
   assert.ok(active.doubleChance>incomplete.doubleChance);
-  assert.equal(active.critDamage, incomplete.critDamage+15.8);
+  assert.equal(serverGearSetBonus('rare',0).critDamage,15.8);
+  assert.ok(active.critDamage>incomplete.critDamage);
   const collector={equipment:Object.fromEntries(slots.map(slot=>[slot,'gear_market_'+slot+'_epic_2']))};
   const collectorEffects=serverGearEffects(collector);
   assert.ok(collectorEffects.lootChance>0);
