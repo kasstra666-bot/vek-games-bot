@@ -214,3 +214,17 @@ test('simultaneous requests cannot apply the same combat sequence twice',async()
   assert.equal((await retry.json()).replayed,true);
   assert.equal(f.run.action_seq,1);
 });
+
+test('server gear slot resolver accepts generated equipment across zones and slots',async()=>{
+  const {serverGearSlot}=await import('../../workers/api/index.js');
+  for(const zone of ['station','market','park','factory']){
+    for(const slot of ['head','body','legs','feet','hands','back']){
+      assert.equal(serverGearSlot('gear_'+zone+'_'+slot+'_common_1'),slot);
+      assert.equal(serverGearSlot('gear_'+zone+'_'+slot+'_legendary_3'),slot);
+    }
+  }
+  assert.equal(serverGearSlot('jacket'),'body');
+  assert.equal(serverGearSlot('gear_station_head_divine_9'),null);
+  assert.equal(serverGearSlot('gear_moon_head_common_1'),null);
+  assert.equal(serverGearSlot('gear_station_weapon_common_1'),null);
+});

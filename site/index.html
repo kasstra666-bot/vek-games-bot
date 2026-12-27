@@ -1335,6 +1335,49 @@ button:focus-visible,[role="button"]:focus-visible{
 }
 
 
+
+/* VEK GAMES — compact mobile combat HUD: preserve actions, remove secondary stat clutter. */
+@media(max-width:600px){
+ .combat-box{padding:9px!important;margin-top:8px!important;border-radius:13px!important}
+ .combat-topline{margin-bottom:6px!important;padding-bottom:6px!important;font-size:11px}
+ .combat-enemy{display:grid!important;grid-template-columns:92px minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;align-items:center!important;column-gap:10px!important;row-gap:4px!important;text-align:left!important;padding:8px!important;margin-bottom:7px!important}
+ .combat-enemy-art{grid-column:1!important;grid-row:1/5!important;width:92px!important;height:112px!important;min-height:0!important;border-radius:9px!important}
+ .combat-enemy h3{grid-column:2!important;grid-row:1!important;margin:0!important;font-size:15px!important;line-height:1.2!important}
+ .combat-enemy .combat-hint{grid-column:2!important;grid-row:2!important;font-size:9px!important;line-height:1.2!important}
+ .combat-health-line{grid-column:2!important;grid-row:3!important;margin:3px 0 0!important;font-size:8px!important}
+ .combat-hp{grid-column:2!important;grid-row:4!important;height:8px!important}
+ .combat-player-panel{margin:7px 0!important;padding:8px!important;border-radius:10px!important}
+ .combat-player-heading{margin-bottom:5px!important;font-size:9px!important}
+ .combat-player-heading b{font-size:11px!important}
+ .combat-player-hp{height:6px!important}
+ .combat-vitals{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;margin-top:6px!important}
+ .combat-vitals span{padding:4px 3px!important;font-size:8px!important;line-height:1.15!important}
+ .combat-vitals b{font-size:11px!important}
+ .combat-tactics,.combat-resistance,.combat-resistances{display:none!important}
+ .combat-statuses{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0!important}
+ .combat-status{padding:3px 6px!important;font-size:8px!important}
+ .combat-energy{margin:7px 0!important;padding:7px 9px!important;border-radius:9px!important}
+ .combat-energy-head{font-size:9px!important}
+ .combat-energy-head b{font-size:12px!important}
+ .combat-energy .bar{height:6px!important;margin:5px 0 3px!important}
+ .combat-cost{font-size:8px!important}
+ .combat-box>p.combat-hint{display:none!important}
+ .combat-note{margin:5px 0!important;padding:6px 8px!important;font-size:9px!important;line-height:1.25!important}
+ .combat-action-label{margin:7px 0 5px!important;font-size:9px!important}
+ .combat-action-label span{font-size:8px!important}
+ .combat-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important}
+ .combat-actions .event-choice{min-height:42px!important;padding:5px 3px!important;font-size:9px!important;line-height:1.15!important;border-radius:8px!important}
+ .combat-actions .event-choice.retreat{grid-column:1/-1!important;min-height:34px!important}
+}
+@media(max-width:380px){
+ .combat-enemy{grid-template-columns:78px minmax(0,1fr)!important;column-gap:7px!important}
+ .combat-enemy-art{width:78px!important;height:96px!important}
+ .combat-enemy h3{font-size:13px!important}
+ .combat-vitals span{font-size:7px!important}
+ .combat-vitals b{font-size:10px!important}
+ .combat-actions .event-choice{font-size:8px!important}
+}
+
 </style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
@@ -3293,7 +3336,8 @@ function renderActiveMission(){
  if(!activeRun)return '';
  const r=regions[chosen],t=activeRun.task,e=activeRun.event,f=activeRun.combat;let body='';
  if(f&&f.pending){body='<div class="combat-box combat-region-'+chosen+'"><div class="mission-head"><b>⚠️ ВСТРЕЧА С ПРОТИВНИКОМ</b><span class="rarity '+rarityInfo[f.rarity].cls+'">'+rarityInfo[f.rarity].name+'</span></div><div class="combat-enemy">'+combatArtMarkup(f)+'<h3>'+f.name+'</h3><p>Здоровье: '+f.maxHp+' · Урон: '+f.attack+'</p><p class="combat-hint">'+(f.boss?'Это босс локации. Отступление не даст артефакт.':'Можно вступить в бой или скрытно пройти дальше.')+'</p></div><div class="combat-actions"><button class="event-choice" onclick="combatAction(\'engage\')">⚔️ Вступить в бой</button>'+(f.boss||f.serverAuthoritative&&!f.serverStealthAvoid?'':'<button class="event-choice retreat" onclick="combatAction(\'avoid\')">🕶️ Избежать встречи</button>')+'</div></div>'}
- else if(f&&!f.defeated&&!f.lost&&!f.avoided){const st=baseStats(),a=getEquippedArtifact();body='<div class="combat-box combat-region-'+chosen+' '+(f.effect?'fx-'+f.effect:'')+' '+combatStatusClasses(f)+'"><div class="mission-head combat-topline"><b><span class="combat-live-dot"></span> ⚔️ БОЕВОЙ КОНТАКТ</b><span class="rarity '+rarityInfo[f.rarity].cls+'">'+rarityInfo[f.rarity].name+'</span></div><div class="combat-enemy">'+combatArtMarkup(f)+'<h3>'+f.name+'</h3>'+(f.boss?'<div class="combat-hint">ФАЗА '+(f.phase||1)+' / 3 · '+bossCatalog[chosen].phases[(f.phase||1)-1]+'</div>':'')+'<div class="combat-health-line"><span>СОСТОЯНИЕ ЦЕЛИ</span><b>'+f.hp+' / '+f.maxHp+' HP</b></div><div class="combat-hp" role="progressbar" aria-label="Здоровье противника" aria-valuemin="0" aria-valuemax="'+f.maxHp+'" aria-valuenow="'+f.hp+'"><i style="width:'+(Math.max(0,Math.min(100,100*f.hp/f.maxHp)))+'%"></i></div></div><section class="combat-player-panel" aria-label="Состояние персонажа"><div class="combat-player-heading"><span>ТВОЁ СОСТОЯНИЕ</span><b>❤️ '+state.health+' / '+maxHealth()+' HP</b></div><div class="combat-player-hp" role="progressbar" aria-label="Здоровье игрока" aria-valuemin="0" aria-valuemax="'+maxHealth()+'" aria-valuenow="'+state.health+'"><i style="width:'+(Math.max(0,Math.min(100,100*state.health/maxHealth())))+'%"></i></div><div class="combat-vitals"><span>⚔️ Сила: <b>'+st.strength+'</b></span><span>🛡️ Защита: <b>'+st.defense+'</b></span><span>⚡ Ловкость: <b>'+st.agility+'</b></span></div></section>'+combatTacticsMarkup(f,st)+combatStatusMarkup(f)+combatResistanceMarkup(f)+'<div class="combat-energy"><div class="combat-energy-head"><span>⚡ ЭНЕРГИЯ / ВЫНОСЛИВОСТЬ</span><b>'+f.energy+' / '+(f.maxEnergy||6)+'</b></div><div class="bar"><i style="width:'+(100*f.energy/(f.maxEnergy||6))+'%"></i></div><small class="combat-cost">+2 очка после каждого хода · максимум 6</small></div><p class="combat-hint">После твоего действия противник атакует.</p>'+(f.notice?'<p class="combat-note '+(f.effect?'fx-'+f.effect:'')+'">'+f.notice+'</p>':'')+'<div class="combat-action-label">ТАКТИЧЕСКИЕ ДЕЙСТВИЯ <span>Выбери ход — враг ответит</span></div><div class="combat-actions"><button class="event-choice" '+(f.serverBusy||f.energy<1?'disabled':'')+' onclick="combatAction(\'attack\')">⚔️ Обычная атака · 1 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'heavy\')">💥 Сильный удар · 2.25× · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'power\')">⚔️ Разрывной выпад · 2.1× · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'quickstep\')">💨 Уклонение · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<2?'disabled':'')+' onclick="combatAction(\'surge\')">🔥 Боевой настрой · 2 ⚡</button><button class="event-choice"  '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'defend\')">🛡️ Защищаться · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<2?'disabled':'')+' onclick="combatAction(\'heal\')">🩹 Лечение · 2 ⚡</button>'+(a&&['rare','epic','legendary'].includes(a.rarity)?'<button class="event-choice artifact-action" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'artifact\')">✦ Использовать артефакт · 3 ⚡</button>':'')+'<button class="event-choice retreat" '+(f.serverBusy?'disabled':'')+' onclick="fleeCombat()">↩️ Отступить</button></div></div>'}
+ else if(f&&!f.defeated&&!f.lost&&!f.avoided&&!f.serverExpired){const st=baseStats(),a=getEquippedArtifact();body='<div class="combat-box combat-region-'+chosen+' '+(f.effect?'fx-'+f.effect:'')+' '+combatStatusClasses(f)+'"><div class="mission-head combat-topline"><b><span class="combat-live-dot"></span> ⚔️ БОЕВОЙ КОНТАКТ</b><span class="rarity '+rarityInfo[f.rarity].cls+'">'+rarityInfo[f.rarity].name+'</span></div><div class="combat-enemy">'+combatArtMarkup(f)+'<h3>'+f.name+'</h3>'+(f.boss?'<div class="combat-hint">ФАЗА '+(f.phase||1)+' / 3 · '+bossCatalog[chosen].phases[(f.phase||1)-1]+'</div>':'')+'<div class="combat-health-line"><span>СОСТОЯНИЕ ЦЕЛИ</span><b>'+f.hp+' / '+f.maxHp+' HP</b></div><div class="combat-hp" role="progressbar" aria-label="Здоровье противника" aria-valuemin="0" aria-valuemax="'+f.maxHp+'" aria-valuenow="'+f.hp+'"><i style="width:'+(Math.max(0,Math.min(100,100*f.hp/f.maxHp)))+'%"></i></div></div><section class="combat-player-panel" aria-label="Состояние персонажа"><div class="combat-player-heading"><span>ТВОЁ СОСТОЯНИЕ</span><b>❤️ '+state.health+' / '+maxHealth()+' HP</b></div><div class="combat-player-hp" role="progressbar" aria-label="Здоровье игрока" aria-valuemin="0" aria-valuemax="'+maxHealth()+'" aria-valuenow="'+state.health+'"><i style="width:'+(Math.max(0,Math.min(100,100*state.health/maxHealth())))+'%"></i></div><div class="combat-vitals"><span>⚔️ Сила: <b>'+st.strength+'</b></span><span>🛡️ Защита: <b>'+st.defense+'</b></span><span>⚡ Ловкость: <b>'+st.agility+'</b></span></div></section>'+combatTacticsMarkup(f,st)+combatStatusMarkup(f)+combatResistanceMarkup(f)+'<div class="combat-energy"><div class="combat-energy-head"><span>⚡ ЭНЕРГИЯ / ВЫНОСЛИВОСТЬ</span><b>'+f.energy+' / '+(f.maxEnergy||6)+'</b></div><div class="bar"><i style="width:'+(100*f.energy/(f.maxEnergy||6))+'%"></i></div><small class="combat-cost">+2 очка после каждого хода · максимум 6</small></div><p class="combat-hint">После твоего действия противник атакует.</p>'+(f.notice?'<p class="combat-note '+(f.effect?'fx-'+f.effect:'')+'">'+f.notice+'</p>':'')+'<div class="combat-action-label">ТАКТИЧЕСКИЕ ДЕЙСТВИЯ <span>Выбери ход — враг ответит</span></div><div class="combat-actions"><button class="event-choice" '+(f.serverBusy||f.energy<1?'disabled':'')+' onclick="combatAction(\'attack\')">⚔️ Обычная атака · 1 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'heavy\')">💥 Сильный удар · 2.25× · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'power\')">⚔️ Разрывной выпад · 2.1× · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'quickstep\')">💨 Уклонение · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<2?'disabled':'')+' onclick="combatAction(\'surge\')">🔥 Боевой настрой · 2 ⚡</button><button class="event-choice"  '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'defend\')">🛡️ Защищаться · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<2?'disabled':'')+' onclick="combatAction(\'heal\')">🩹 Лечение · 2 ⚡</button>'+(a&&['rare','epic','legendary'].includes(a.rarity)?'<button class="event-choice artifact-action" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'artifact\')">✦ Использовать артефакт · 3 ⚡</button>':'')+'<button class="event-choice retreat" '+(f.serverBusy?'disabled':'')+' onclick="fleeCombat()">↩️ Отступить</button></div></div>'}
+ else if(f&&f.serverExpired){body='<div class="combat-box"><div class="mission-head combat-topline"><b>СВЯЗЬ С ВЫЛАЗКОЙ ПОТЕРЯНА</b></div><p class="combat-note">'+(f.notice||'Сервер завершил эту вылазку. Боевые действия больше недоступны.')+'</p><button class="action" onclick="clearMissionSelection()">Вернуться к точкам исследования</button></div>'}
  else if(f&&f.defeated){const rw=f.reward||{};if(f.boss){const a=rw.artifact;body='<div class="combat-box combat-win fx-win"><h3>👑 БОСС ПОВЕРЖЕН!</h3><p>Артефакт получен со 100% шансом. Награда: +'+rw.xp+' XP и +'+rw.coins+' ₡.'+(rw.regen?' Восстановлено '+rw.regen+' HP.':'')+'</p><div class="artifact-item"><span>'+a.icon+'</span><div><b>'+a.name+'</b><small><span class="rarity r-'+a.rarity+'">'+artifactTierNames[a.rarity]+'</span></small><small>'+bonusText(a.bonus)+' · '+a.ability+'</small></div></div><button class="action" onclick="continueAfterCombat()">Забрать артефакт и продолжить</button></div>'}else body='<div class="combat-box combat-win fx-win"><h3>🏆 Противник повержен!</h3><p>'+f.name+' больше не представляет угрозы.</p><div class="loot-row"><div class="loot"><span>✨</span><b>+'+rw.xp+' XP</b></div><div class="loot"><span>🪙</span><b>+'+rw.coins+' ₡</b></div><div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.drop],rw.drop)+'</span><b>'+itemInfo[rw.drop].name+' ×'+rw.qty+'</b></div>'+(rw.extra?'<div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.extra],rw.extra)+'</span><b>'+itemInfo[rw.extra].name+'</b></div>':'')+'</div><button class="action" onclick="continueAfterCombat()">Продолжить исследование →</button></div>'}
  else if(f&&f.lost){body='<div class="combat-box"><h3>💀 Ты потерпел поражение</h3><p>Пришлось отступить. Награда за эту точку потеряна.</p><button class="action" onclick="clearMissionSelection()">Вернуться к карте</button></div>'}
  else if(f&&f.avoided){body='<div class="combat-box" style="border:1px solid #d69a55;background:linear-gradient(145deg,#382719,#171d2c)"><div class="eyebrow">⚠️ ВСТРЕЧА ИЗБЕЖАНА</div><h3>Ты сумел скрыться!</h3><p>Противник: <b>'+f.name+'</b></p><div class="combat-vitals"><span>❤️ Потеряно здоровья: <b style="color:#ff9b85">−'+(f.avoidDamage||0)+'</b></span><span>Текущее здоровье: <b>'+state.health+'/'+maxHealth()+'</b></span></div><p class="combat-hint">Ты избежал поединка, но получил небольшой урон во время отступления.</p><div class="combat-actions"><button class="action" onclick="continueAfterAvoid()">▶ Продолжить исследование</button><button class="event-choice retreat" onclick="clearMissionSelection()">📍 Выбрать другое место</button></div></div>'}
@@ -3372,6 +3416,24 @@ async function submitServerCombatAction(action){
     applyOnlineSnapshot(snapshot);window.VEK_ONLINE.acceptLocalState(state);
     if(latest?.runId===activeRun?.serverRunId){f.actionSeq=latest.actionSeq;if(latest.combat)Object.assign(f,latest.combat,{serverAuthoritative:true,actionSeq:latest.actionSeq,enemySkill:latest.combat.skill||f.enemySkill,artIndex:f.artIndex,pending:false,serverBusy:false});f.notice='Состояние боя синхронизировано с сервером. Повтори действие, если ход не был принят.';}
    }catch{}
+  }else if(error.message==='expedition_not_active'||error.message==='expedition_not_found'){
+   try{
+    const [latest,snapshot]=await Promise.all([window.VEK_ONLINE.getActiveExpedition(),window.VEK_ONLINE.refreshCloudSnapshot()]);
+    applyOnlineSnapshot(snapshot);window.VEK_ONLINE.acceptLocalState(state);
+    if(latest){
+     activeRun.serverRunId=latest.runId;
+     if(latest.combat)Object.assign(f,latest.combat,{serverAuthoritative:true,actionSeq:latest.actionSeq,enemySkill:latest.combat.skill||f.enemySkill,artIndex:f.artIndex,pending:false,serverBusy:false,serverExpired:false});
+     else if(latest.enemy)Object.assign(f,latest.enemy,{hp:latest.enemy.hp,maxHp:latest.enemy.maxHp,serverAuthoritative:true,actionSeq:latest.actionSeq,artIndex:f.artIndex,pending:false,serverBusy:false,serverExpired:false});
+     f.actionSeq=Number(latest.actionSeq)||0;
+     f.notice=latest.runId===runId?'Бой синхронизирован с сервером. Повтори действие.':'Обнаружена актуальная вылазка на сервере. Состояние боя обновлено.';
+    }else{
+     f.serverExpired=true;
+     f.notice='Сервер больше не считает эту вылазку активной. Вернись к точкам исследования и начни новую.';
+    }
+   }catch{
+    f.serverExpired=true;
+    f.notice='Не удалось восстановить состояние вылазки с сервера. Локальный бой остановлен, чтобы не начислять награды без подтверждения.';
+   }
   }else f.notice='Сервер не подтвердил ход ('+(error.message||'ошибка сети')+'). Повторная локальная атака не выполнялась.';
   renderRegionMissions();
  }

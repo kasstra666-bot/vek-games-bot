@@ -168,7 +168,7 @@ test('inventory and workshop filters preserve all gameplay actions', async ({ pa
   expect(pageErrors, 'uncaught errors while filtering inventory and workshop').toEqual([]);
 });
 
-test('combat HUD fixture stays readable and contained on mobile and desktop', async ({ page }) => {
+test('combat HUD fixture stays readable and contained on mobile and desktop', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.locator('.nav button[data-page="worldmap"]').click();
   await page.getByRole('button', { name: /Открыть экспедиции: Станция/ }).click();
@@ -182,6 +182,16 @@ test('combat HUD fixture stays readable and contained on mobile and desktop', as
   const sizes = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, combat: document.querySelector('.combat-box').getBoundingClientRect().width }));
   expect(sizes.document).toBeLessThanOrEqual(sizes.viewport + 1);
   expect(sizes.combat).toBeLessThanOrEqual(sizes.viewport + 1);
+  if (testInfo.project.name === 'mobile-chromium') {
+    const compact = await page.locator('.combat-box').evaluate(el => ({
+      enemyArtHeight: el.querySelector('.combat-enemy-art').getBoundingClientRect().height,
+      tacticsDisplay: getComputedStyle(el.querySelector('.combat-tactics')).display,
+      actionColumns: getComputedStyle(el.querySelector('.combat-actions')).gridTemplateColumns.split(' ').length
+    }));
+    expect(compact.enemyArtHeight, 'mobile enemy art should stay compact').toBeLessThanOrEqual(120);
+    expect(compact.tacticsDisplay, 'secondary combat percentages are hidden on mobile').toBe('none');
+    expect(compact.actionColumns, 'mobile combat actions should use three columns').toBe(3);
+  }
 });
 
 test('visual world interface uses real location artwork across game screens', async ({ page }, testInfo) => {
