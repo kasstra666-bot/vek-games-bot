@@ -10,7 +10,7 @@ const { chromium } = require('@playwright/test');
       waitUntil: 'domcontentloaded',
       timeout: 60000
     });
-    await page.waitForFunction(() => window.VEK_ONLINE?.ready === true, { timeout: 60000 });
+    await page.waitForFunction(() => window.VEK_ONLINE?.ready === true, null, { timeout: 60000 });
     const state = await page.evaluate(() => ({
       connected: window.VEK_ONLINE?.connected === true,
       playerId: String(window.VEK_ONLINE?.player?.id || ''),
