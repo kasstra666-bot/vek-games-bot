@@ -487,3 +487,29 @@ test('generated location equipment contributes server-side combat stats by regio
   assert.deepEqual(serverGeneratedGearBonus('gear_station_weapon_common_1'),null);
   assert.deepEqual(serverGeneratedGearBonus('gear_park_head_divine_1'),null);
 });
+
+test('PvP matchmaking waits for both participants to accept before starting combat',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const consent={challenger:false,challenged:false};
+  const duel={id:'11111111-1111-4111-8111-111111111111',challenger_id:challenger,challenged_id:challenged,status:'pending',created_at:Math.floor(Date.now()/1000),combat_json:JSON.stringify({matchmakingConsent:consent})};
+  let persisted=null,saveQueries=0;
+  const DB={prepare(sql){const q={values:[],bind(...v){this.values=v;return this;},async first(){
+    if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
+    if(sql.includes('SELECT id,challenger_id,challenged_id,region_id,status,created_at,combat_json FROM pvp_duels'))return {...duel};
+    if(sql.includes('SELECT snapshot_json FROM player_saves')){saveQueries++;return {snapshot_json:'{}'};}
+    return null;
+  },async run(){
+    if(sql.includes("UPDATE pvp_duels SET combat_json")){persisted=JSON.parse(this.values[0]);return {meta:{changes:1}};}
+    return {meta:{changes:1}};
+  }};return q;}};
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/respond',{
+    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({duelId:duel.id,accept:true})
+  }),{DB});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.status,'waiting');
+  assert.equal(persisted.matchmakingConsent.challenger,true);
+  assert.equal(persisted.matchmakingConsent.challenged,false);
+  assert.equal(saveQueries,0,'combat snapshots are not loaded until both players consent');
+});
