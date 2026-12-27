@@ -148,7 +148,7 @@
       if(!session?.token)throw new Error('session_missing');
       const result=await request('/api/expeditions/event/resolve',session.token,{runId,actionId,expectedSeq,choiceId,expectedRevision:this.cloudSave.revision});
       if(result.snapshot){this.snapshot=result.snapshot;this.cloudSave=result.cloudSave;}
-      else {await this.refreshCloudSnapshot();}
+      else {const snapshot=await this.refreshCloudSnapshot();result.snapshot=snapshot;result.cloudSave=this.cloudSave;}
       if(activeExpedition?.runId===runId){activeExpedition=null;this.activeExpedition=null;}
       try{await this.refreshWorldState();}catch{}
       return result;
