@@ -17,7 +17,7 @@ function fixture({turn=challenger}={}){
       async first(){
         if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
         if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return actions.get(q.values[0])||null;
-        if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels'))return q.values[0]===duel.id&&(q.values[1]===challenger||q.values[1]===challenged)?{...duel}:null;
+        if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels'))return q.values[0]===duel.id&&(q.values[1]===challenger||q.values[1]===challenged)?{...duel}:null;
         return null;
       }};
       return q;
@@ -217,7 +217,7 @@ test('PvP completion awards Elo once and stores the rating in the replay receipt
     async first(){
       if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
       if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return null;
-      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels'))return {...duel};
+      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels'))return {...duel};
       if(sql.includes('SELECT snapshot_json,revision FROM player_saves'))return {snapshot_json:'{"health":100}',revision:1};
       if(sql.includes('SELECT rating FROM pvp_ratings'))return null;
       return null;
@@ -257,7 +257,7 @@ test('PvP rematch against the same opponent within 24 hours is unranked',async()
     async first(){
       if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
       if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return null;
-      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels'))return {...duel};
+      if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels'))return {...duel};
       if(sql.includes('SELECT snapshot_json,revision FROM player_saves'))return {snapshot_json:'{"health":100}',revision:1};
       if(sql.includes('SELECT rating FROM pvp_ratings'))return {rating:1000};
       if(sql.includes('SELECT 1 AS recent FROM pvp_duel_results'))return {recent:1};
