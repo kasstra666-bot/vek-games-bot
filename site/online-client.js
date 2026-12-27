@@ -57,7 +57,7 @@
         error.status = result.status;
         if (result.status === 409 && token && path !== '/api/player/save' &&
             (path.startsWith('/api/player/') || path.startsWith('/api/market/') || path === '/api/story/action' ||
-             path === '/api/expeditions/event/resolve' || path === '/api/expeditions/action')) {
+             path === '/api/expeditions/event/resolve' || path === '/api/expeditions/action' || path === '/api/world/contracts/claim')) {
           try {
             const fresh = await request('/api/player/save', token);
             api.snapshot = fresh.snapshot;
@@ -120,6 +120,8 @@
       if(!session?.token)throw new Error('session_missing');
       const result=await request('/api/world/state',session.token);
       this.worldState=result;
+      if(this.connected&&Number.isFinite(Number(result.onlineCount)))setStatus('СЕТЬ: ОНЛАЙН · ИГРОКОВ: '+Number(result.onlineCount),'online');
+      window.dispatchEvent(new CustomEvent('vek-world-state-updated',{detail:result}));
       return result;
     },
     async refreshMarket() {
@@ -134,9 +136,11 @@
       this.snapshot=result.snapshot;this.cloudSave=result.cloudSave;
       return result;
     },
-    async startExpedition(regionId,taskIndex) {
+    async startExpedition(regionId,taskIndex,options={}) {
       if(!this.combatReady) throw new Error('server_combat_not_ready');
-      const result=await request('/api/expeditions/start',session.token,{regionId,taskIndex});
+      const payload={regionId,taskIndex};
+      if(options?.worldBoss===true)payload.worldBoss=true;
+      const result=await request('/api/expeditions/start',session.token,payload);
       activeExpedition={runId:result.runId,regionId:result.regionId,taskIndex:result.taskIndex,enemy:result.enemy,event:result.event||null,combat:null,actionSeq:0,combatFeatures:Array.isArray(result.combatFeatures)?result.combatFeatures:[]};
       this.activeExpedition=activeExpedition;
       return result;
@@ -194,7 +198,33 @@
     try { await api.refreshWorldState(); } catch { api.worldState=null; }
     hideOnlineGate();
     setStatus('СЕТЬ: СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН','online');
+    startPresenceHeartbeat();
     window.dispatchEvent(new CustomEvent('vek-online-ready',{detail:{...api,snapshot:me.snapshot,activeExpedition}}));
+  }
+  let presenceTimer=null,presenceBusy=false,presenceListenerInstalled=false;
+  function startPresenceHeartbeat(){
+    if(!session?.token||typeof document==='undefined')return;
+    const heartbeat=async()=>{
+      if(!session?.token||document.visibilityState==='hidden'||presenceBusy)return;
+      presenceBusy=true;
+      try{
+        const result=await request('/api/world/presence',session.token,{});
+        if(api.worldState&&Number.isFinite(Number(result.onlineCount))){
+          api.worldState={...api.worldState,onlineCount:Number(result.onlineCount)};
+          setStatus('СЕТЬ: ОНЛАЙН · ИГРОКОВ: '+Number(result.onlineCount),'online');
+          window.dispatchEvent(new CustomEvent('vek-world-state-updated',{detail:api.worldState}));
+        }
+      }catch{}finally{presenceBusy=false;}
+    };
+    if(presenceTimer!==null)clearInterval(presenceTimer);
+    heartbeat();
+    presenceTimer=setInterval(heartbeat,45000);
+    if(!presenceListenerInstalled){
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')heartbeat();});
+      window.addEventListener('pagehide',()=>{if(presenceTimer!==null){clearInterval(presenceTimer);presenceTimer=null;}});
+      window.addEventListener('pageshow',()=>{if(session?.token)startPresenceHeartbeat();});
+      presenceListenerInstalled=true;
+    }
   }
   function mountTelegramLoginWidget() {
     if(testMode||widgetLoaded||!gateWidget)return;
