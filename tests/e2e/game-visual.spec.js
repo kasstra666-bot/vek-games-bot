@@ -311,16 +311,22 @@ test('signal-room atmosphere adds layered map and combat framing with reduced-mo
 
 test('four bosses have distinct anatomy and three visibly evolving phase designs', async ({ page }) => {
   await page.goto('/');
-  const response = await page.request.get('/assets/boss-phase-atlas.svg');
-  expect(response.ok()).toBeTruthy();
-  const svg = await response.text();
-  const frames = [...svg.matchAll(/<g transform="translate\\(\\d+ \\d+\\)" data-boss="([^"]+)" data-phase="(\\d+)">([\\s\\S]*?)<\\/g>/g)];
+  const frames = await page.evaluate(async () => {
+    const response = await fetch('/assets/boss-phase-atlas.svg');
+    const source = await response.text();
+    const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
+    return [...doc.querySelectorAll('g[data-boss]')].map(frame => ({
+      boss: frame.getAttribute('data-boss'),
+      phase: Number(frame.getAttribute('data-phase')),
+      anatomy: frame.querySelector('g')?.innerHTML
+    }));
+  });
   expect(frames).toHaveLength(12);
   const bosses = ['signal-eater', 'glass-widow', 'root-saint', 'furnace-colossus'];
   for (const boss of bosses) {
-    const phases = frames.filter(frame => frame[1] === boss);
-    expect(phases.map(frame => Number(frame[2])).sort()).toEqual([1, 2, 3]);
-    expect(new Set(phases.map(frame => frame[3].replace(/<text[\\s\\S]*?<\\/text>/g, ''))).size).toBe(3);
+    const phases = frames.filter(frame => frame.boss === boss);
+    expect(phases.map(frame => frame.phase).sort()).toEqual([1, 2, 3]);
+    expect(new Set(phases.map(frame => frame.anatomy)).size).toBe(3);
   }
-  expect(new Set(frames.map(frame => frame[1])).size).toBe(4);
+  expect(new Set(frames.map(frame => frame.boss)).size).toBe(4);
 });
