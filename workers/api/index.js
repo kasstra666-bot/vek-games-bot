@@ -887,9 +887,15 @@ async function handle(request, env) {
     const origin = request.headers.get("Origin") || "";
     if (env.DEV_MODE !== "true") return response({ error: "not_found" }, 404);
     if (!env.DB || !expectedOrigin || origin !== expectedOrigin) return response({ error: "dev_origin_required" }, 403);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const developerId = String(body.developerId || "");
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(developerId)) {
+      return response({ error: "invalid_dev_identity" }, 400);
+    }
+    const identity = developerId.replaceAll("-", "").toLowerCase();
     return response(await createTelegramSession({
-      id: "9000000001",
-      username: "vek_developer",
+      id: "dev-" + identity,
+      username: "vek_dev_" + identity.slice(0, 10),
       firstName: "Разработчик"
     }, env));
   }
