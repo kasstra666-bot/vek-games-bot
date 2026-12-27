@@ -2994,7 +2994,7 @@ async function loadPvpDuels(refreshStats=true){
     const vs=document.createElement('div');vs.className='duel-vs';vs.textContent='VS';arena.append(vs);card.append(arena);
     const timer=document.createElement('div');timer.className='duel-turn-timer';const remaining=Math.max(0,Number(state.turnDeadlineAt||combat?.turnDeadlineAt||0)-Math.floor(Date.now()/1000));timer.textContent=(state.yourTurn?'ТВОЙ ХОД':'ХОД СОПЕРНИКА')+' · '+remaining+' СЕК';timer.dataset.deadline=String(state.turnDeadlineAt||combat?.turnDeadlineAt||0);card.append(timer);
     const last=state.lastAction||combat?.lastAction;
-    if(last?.notice){const log=document.createElement('p');log.className='duel-action-log';log.textContent=(last.action==='timeout'?'⌛ ':'⚔ ')+(last.playerId===undefined?'':last.playerId?'')+last.notice;card.append(log);}
+    if(last?.notice){const log=document.createElement('p');log.className='duel-action-log';log.textContent=(last.action==='timeout'?'⌛ ':'⚔ ')+(last.self?'ТВОЁ ДЕЙСТВИЕ: ':'ДЕЙСТВИЕ СОПЕРНИКА: ')+last.notice;card.append(log);}
     if(state.yourTurn){
      const actions=document.createElement('div');actions.className='duel-actions';
      const self=players.find(p=>p.self);
