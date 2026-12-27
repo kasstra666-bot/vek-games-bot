@@ -963,6 +963,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .shared-world-contributors>small{color:#b8a77d;font-size:8px;letter-spacing:.8px}
 .shared-world-contributor{display:flex;justify-content:space-between;gap:8px;color:#aebbb0;font-size:9px}
 .shared-world-contributor b{color:#d9dfd2;font-weight:600}
+.shared-world-self-contribution{margin-top:5px;padding-top:5px;border-top:1px dashed rgba(130,160,150,.18);color:#b8c7b4;font-size:9px;letter-spacing:.35px}
 .shared-world-loading{padding:12px;text-align:center;color:#8c9a91;font-size:9px;letter-spacing:1px}
 @media(max-width:520px){.shared-world-grid{grid-template-columns:1fr}.shared-world-heading{align-items:flex-start;flex-direction:column}}
 
@@ -2233,6 +2234,12 @@ function renderSharedWorldState(){
     line.append(name,value);contributionPanel.append(line);
    }
    card.append(contributionPanel);
+  }
+  const ownContribution=region.my_contribution;
+  if(ownContribution&&Number(ownContribution.rank)>3){
+   const ownLine=document.createElement('small');ownLine.className='shared-world-self-contribution';
+   ownLine.textContent='ВАШ ВКЛАД · МЕСТО '+Math.max(1,Math.floor(Number(ownContribution.rank)||1))+' · '+Math.max(0,Math.floor(Number(ownContribution.influence)||0))+' влияния';
+   card.append(ownLine);
   }
   grid.append(card);
  }
