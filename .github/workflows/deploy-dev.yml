@@ -96,3 +96,9 @@ jobs:
           done
           echo "::error::Developer sandbox did not become healthy."
           exit 1
+      - name: Install browser smoke-test dependencies
+        run: |
+          npm install --no-package-lock
+          npx playwright install --with-deps chromium
+      - name: Verify no-login developer browser session
+        run: node tests/dev-sandbox-smoke.cjs
