@@ -4366,6 +4366,465 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 @media(max-width:600px){
  .command-home-hero{background-position:center,58% center,center}
 }
+/* VEK GAMES — original creature atlas, boss phases and item rarity lighting */
+.combat-enemy-art{
+  background-image:url("./assets/combat-atlas.svg")!important;
+  background-size:400% 400%!important;
+  background-repeat:no-repeat!important;
+  background-color:#0b120f!important;
+  border-color:#647453;
+  box-shadow:inset 0 0 35px #020604aa,0 12px 24px #0009;
+}
+.combat-enemy-art:not(.boss-art){
+  animation:enemyBreath 4.8s ease-in-out infinite;
+}
+.combat-enemy-art:not(.boss-art){position:relative;isolation:isolate;overflow:hidden}
+.combat-enemy-art:not(.boss-art):after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.34;mix-blend-mode:screen}
+.combat-enemy-art.enemy-station{border-color:#6da8ad;box-shadow:inset 0 0 35px #020604aa,0 0 18px #3b9eaa44}
+.combat-enemy-art.enemy-station:after{background:repeating-linear-gradient(0deg,transparent 0 22px,#83d8e411 23px 24px),linear-gradient(180deg,#4c9eaa22,transparent 58%)}
+.combat-enemy-art.enemy-market{border-color:#b77cae;box-shadow:inset 0 0 35px #020604aa,0 0 18px #c34aab44}
+.combat-enemy-art.enemy-market:after{background:repeating-linear-gradient(90deg,transparent 0 28px,#f58cd911 29px 30px),linear-gradient(135deg,#d34ca522,transparent 65%)}
+.combat-enemy-art.enemy-park{border-color:#91a96a;box-shadow:inset 0 0 35px #020604aa,0 0 18px #88b94a44}
+.combat-enemy-art.enemy-park:after{background:radial-gradient(ellipse at 50% 85%,#a7d95a2b,transparent 68%),linear-gradient(0deg,#284d1e22,transparent 65%)}
+.combat-enemy-art.enemy-factory{border-color:#b68a62;box-shadow:inset 0 0 35px #020604aa,0 0 18px #d17a3d44}
+.combat-enemy-art.enemy-factory:after{background:repeating-linear-gradient(135deg,transparent 0 19px,#f2a35c12 20px 21px),linear-gradient(135deg,#c36b3022,transparent 65%)}
+@keyframes enemyBreath{
+  0%,100%{filter:drop-shadow(0 12px 15px #0009) saturate(.82) brightness(.92)}
+  50%{filter:drop-shadow(0 14px 19px #000b) saturate(1.04) brightness(1.08)}
+}
+.combat-enemy-art.boss-art{
+  background-size:400% 400%!important;
+  filter:saturate(1.06) contrast(1.08);
+  border-width:2px;
+}
+.combat-enemy-art.boss-art:before{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  opacity:.3;background-size:cover;background-position:center;
+  mix-blend-mode:screen;transition:opacity .45s,filter .45s;
+}
+.combat-enemy-art.boss-station:before{background-image:url("./assets/location-station.webp");filter:hue-rotate(150deg)}
+.combat-enemy-art.boss-market:before{background-image:url("./assets/location-market.webp");filter:hue-rotate(275deg)}
+.combat-enemy-art.boss-park:before{background-image:url("./assets/location-park.webp");filter:hue-rotate(65deg)}
+.combat-enemy-art.boss-factory:before{background-image:url("./assets/location-factory.webp");filter:sepia(.5)}
+.combat-enemy-art.boss-phase-2:before{opacity:.42}
+.combat-enemy-art.boss-phase-3:before{opacity:.62;filter:contrast(1.35) saturate(1.4)}
+.combat-enemy-art.boss-phase-2{
+  box-shadow:0 0 25px currentColor,inset 0 0 30px #ffffff16;
+}
+.combat-enemy-art.boss-phase-3{
+  box-shadow:0 0 34px #f4ca75aa,inset 0 0 42px #ffb64a30;
+}
+.combat-enemy-art.boss-phase-3:after{
+  background:
+    repeating-linear-gradient(45deg,transparent 0 12px,#fff2 13px 14px),
+    radial-gradient(ellipse at center,#ffcf7555,transparent 70%);
+  opacity:.88;
+}
+.combat-enemy-art.boss-station{border-color:#74d7ef;box-shadow:0 0 22px #45c8ed66}
+.combat-enemy-art.boss-market{border-color:#f28be2;box-shadow:0 0 22px #d64ac966}
+.combat-enemy-art.boss-park{border-color:#b6df70;box-shadow:0 0 22px #8ecb4d66}
+.combat-enemy-art.boss-factory{border-color:#f2a35c;box-shadow:0 0 22px #ed7c3d66}
+.combat-enemy-art.boss-phase-3{animation:bossCorePulse 1.25s ease-in-out infinite alternate}
+@keyframes bossCorePulse{
+  from{filter:brightness(1.05) saturate(1.15)}
+  to{filter:brightness(1.42) saturate(1.55)}
+}
+/* Distinct loot silhouettes and rarity tiers */
+.item:has(.r-uncommon),.gear-slot:has(.r-uncommon),.artifact-item:has(.r-uncommon){
+  border-color:#4d986f;
+  box-shadow:inset 0 0 16px #4bd38a10;
+}
+.item:has(.r-rare),.gear-slot:has(.r-rare),.artifact-item:has(.r-rare){
+  border-color:#4d9dc4;
+  box-shadow:inset 0 0 18px #58c9ff17,0 0 12px #58c9ff12;
+}
+.item:has(.r-epic),.gear-slot:has(.r-epic),.artifact-item:has(.r-epic){
+  border-color:#9672c8;
+  box-shadow:inset 0 0 20px #a87bff1d,0 0 14px #a87bff19;
+}
+.item:has(.r-legendary),.gear-slot:has(.r-legendary),.artifact-item:has(.r-legendary){
+  border-color:#b58b42;
+  box-shadow:inset 0 0 22px #f5c75b20,0 0 17px #e8b54b20;
+}
+.item:has(.r-divine),.gear-slot:has(.r-divine),.artifact-item:has(.r-divine){
+  border-color:#d16bbd;
+  box-shadow:inset 0 0 24px #ff82e51f,0 0 20px #ff82e533;
+  animation:divineRelicPulse 2.8s ease-in-out infinite;
+}
+.item:has(.r-legendary) .item-art,.gear-slot:has(.r-legendary) .item-illustration{
+  filter:drop-shadow(0 0 8px #f0c15b77);
+}
+.item:has(.r-epic) .item-art,.gear-slot:has(.r-epic) .item-illustration{
+  filter:drop-shadow(0 0 8px #b18aff77);
+}
+.item:has(.r-divine) .item-art,.gear-slot:has(.r-divine) .item-illustration{
+  filter:drop-shadow(0 0 10px #ff83e5aa);
+}
+@keyframes divineRelicPulse{
+  0%,100%{box-shadow:inset 0 0 18px #ff82e518,0 0 12px #ff82e522}
+  50%{box-shadow:inset 0 0 28px #ff82e52d,0 0 23px #ff82e555}
+}
+.rarity{
+  text-shadow:0 0 9px currentColor;
+}
+.artifact-panel:has(.r-legendary){
+  border-color:#b58b42;
+  background:radial-gradient(ellipse at 0 0,#d5a84a24,transparent 65%),linear-gradient(145deg,#302817,#151a19);
+}
+.artifact-panel:has(.r-divine){
+  border-color:#d16bbd;
+  background:radial-gradient(ellipse at 50% 0,#e66bdc30,transparent 65%),linear-gradient(145deg,#2a1830,#151622);
+}
+@media(max-width:760px){
+  .combat-enemy-art{height:clamp(180px,58vw,250px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .combat-enemy-art,.combat-enemy-art.boss-phase-3,
+  .item:has(.r-divine){animation:none!important}
+}
+
+
+/* Twenty distinct expedition scenes: 4 districts × 5 investigation spots. */
+.event-box:before{
+  background-image:url("./assets/expedition-atlas.svg")!important;
+  background-size:400% 500%!important;
+  background-repeat:no-repeat!important;
+  background-position-x:0%!important;
+  background-position-y:0%!important;
+  image-rendering:auto;
+  filter:saturate(.88) contrast(1.12);
+}
+.event-box.event-scene-station:before{background-position-x:0%!important}
+.event-box.event-scene-market:before{background-position-x:33.333%!important}
+.event-box.event-scene-park:before{background-position-x:66.667%!important}
+.event-box.event-scene-factory:before{background-position-x:100%!important}
+.event-box.event-point-1:before{background-position-y:0%!important}
+.event-box.event-point-2:before{background-position-y:25%!important}
+.event-box.event-point-3:before{background-position-y:50%!important}
+.event-box.event-point-4:before{background-position-y:75%!important}
+.event-box.event-point-5:before{background-position-y:100%!important}
+@media(max-width:520px){
+  .event-box:before{height:150px!important;background-size:400% 500%!important}
+}
+
+
+/* Dedicated 12-frame boss atlas: four district bosses, three visual phases each. */
+.combat-enemy-art.boss-art{
+  background-image:url("./assets/boss-phase-atlas.svg")!important;
+  background-size:400% 300%!important;
+  background-repeat:no-repeat!important;
+}
+.combat-enemy-art.boss-station{background-position-x:0%!important}
+.combat-enemy-art.boss-market{background-position-x:33.333%!important}
+.combat-enemy-art.boss-park{background-position-x:66.667%!important}
+.combat-enemy-art.boss-factory{background-position-x:100%!important}
+.combat-enemy-art.boss-phase-1{background-position-y:0%!important}
+.combat-enemy-art.boss-phase-2{background-position-y:50%!important}
+.combat-enemy-art.boss-phase-3{background-position-y:100%!important}
+
+
+
+/* Shelter personnel — portrait atlas, field dossier treatment */
+.shelter-staff-card{position:relative;overflow:hidden;background:linear-gradient(145deg,#202c25,#101714);border-color:#52614b;box-shadow:inset 0 1px #ffffff0b,0 12px 24px #0004}
+.shelter-staff-card:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,#687b55,#c0a36c,transparent);opacity:.7}
+.shelter-staff-person{align-items:flex-start;gap:12px;min-height:94px}
+.shelter-staff-person>span.staff-portrait{
+ display:block;flex:0 0 82px;width:82px;height:100px;border:1px solid #87906b;border-radius:9px;
+ background-image:url("./assets/shelter-personnel-atlas.svg");background-size:400% 100%;background-repeat:no-repeat;
+ background-color:#18221b;box-shadow:inset 0 0 18px #0008,0 5px 13px #0006;
+}
+.staff-portrait-engineer{background-position:0% center}
+.staff-portrait-medic{background-position:33.333% center}
+.staff-portrait-quartermaster{background-position:66.667% center}
+.staff-portrait-scout{background-position:100% center}
+.shelter-staff-person>div{padding-top:7px;min-width:0}
+.shelter-staff-person b{font-family:Georgia,serif;font-size:15px;letter-spacing:.15px;color:#e8e0c8}
+.shelter-staff-person small{margin-top:5px;color:#b7c0a8;letter-spacing:.7px}
+.shelter-staff-card p{font-size:11px;line-height:1.65;color:#c0c7b7}
+.shelter-staff-bonus{padding:9px 10px;border-left:2px solid #a49365;background:#101713;color:#d7d5b7;font-size:10px;line-height:1.5}
+.shelter-staff-card .staff-story{background:linear-gradient(145deg,#202c24,#111714);border-color:#53634c}
+.shelter-staff-card .staff-story>b{font-size:9px;letter-spacing:1.1px}
+.shelter-staff-card .staff-story p{font-size:10px;line-height:1.65;color:#d0cbb9}
+.shelter-staff-card .staff-story-action{background:linear-gradient(110deg,#303b2b,#1b251d);border-color:#7a8058;color:#eee4c5}
+.shelter-staff-card.hired{border-color:#8b9569}
+.shelter-staff-card.veteran:after{content:"VETERAN";position:absolute;right:10px;top:10px;color:#d6c18b;font:700 8px monospace;letter-spacing:1.3px}
+
+/* Story chapter header changes atmosphere with the active district */
+#storyContent .story-mission-card:first-of-type{position:relative;overflow:hidden;isolation:isolate;padding-top:126px;background-color:#111914;background-image:linear-gradient(180deg,transparent 0, #111914 122px),linear-gradient(145deg,#1c281e,#111912);background-repeat:no-repeat;background-size:100% 100%,cover;border-color:#677256}
+#storyContent .story-mission-card:first-of-type:before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;height:150px;background-size:cover;background-position:center 46%;opacity:.82;filter:saturate(.75) contrast(1.12)}
+#storyContent[data-region="station"] .story-mission-card:first-of-type:before{background-image:url("./assets/location-station.webp")}
+#storyContent[data-region="market"] .story-mission-card:first-of-type:before{background-image:url("./assets/location-market.webp")}
+#storyContent[data-region="park"] .story-mission-card:first-of-type:before{background-image:url("./assets/location-park.webp")}
+#storyContent[data-region="factory"] .story-mission-card:first-of-type:before{background-image:url("./assets/location-factory.webp")}
+.story-chapter-row{border-color:#465340;background:linear-gradient(100deg,#202b20,#121a14)}
+.story-chapter-row.current{border-color:#c2a86a;box-shadow:inset 3px 0 #c2a86a,0 0 16px #c2a86a1c}
+.story-chapter-row.finished{border-color:#687e5a}
+.story-chapter-row.locked{filter:saturate(.55);opacity:.68}
+.story-progress-track{background:#263126;border:1px solid #46523d}
+.story-progress-track i{background:linear-gradient(90deg,#748b5c,#c5ac70);box-shadow:0 0 12px #c5ac7055}
+
+/* Field inventory — clear item silhouettes, tactile cards and readable comparison */
+#inventory .item{position:relative;overflow:hidden;gap:12px;padding:12px;border:1px solid #465540;border-radius:12px;background:linear-gradient(120deg,#202b20,#121a14);transition:transform .18s,border-color .18s,box-shadow .18s}
+#inventory .item:hover{transform:translateY(-2px);border-color:#9a9b6a;box-shadow:0 9px 22px #0006}
+#inventory .item-art{width:76px;height:76px;flex:0 0 76px;border:1px solid #59694a;border-radius:10px;background:radial-gradient(circle at 35% 25%,#5a6849,#172219 75%);display:grid;place-items:center;overflow:hidden}
+#inventory .item-art img{width:100%;height:100%;object-fit:contain;padding:5px;filter:drop-shadow(0 5px 6px #0009)}
+#inventory .item-info{min-width:0}
+#inventory .item-info>b{font-family:Georgia,serif;color:#e8e1cc;font-size:14px}
+#inventory .item-info>small{line-height:1.5;color:#aeb9a5}
+#inventory .gear-actions{align-self:center}
+#inventory .gear-compared{color:#c9b982}
+#inventory .gear-delta.better{color:#9de0a8}
+#inventory .gear-delta.worse{color:#e5a18d}
+#inventory .item:has(.r-rare){border-color:#5488a3}
+#inventory .item:has(.r-epic){border-color:#8b6caa}
+#inventory .item:has(.r-legendary){border-color:#b28e4d}
+#inventory .item:has(.r-divine){border-color:#bd75b7;box-shadow:inset 0 0 22px #e77be51a}
+@media(max-width:520px){
+ .shelter-staff-person>span.staff-portrait{flex-basis:68px;width:68px;height:86px}
+ #inventory .item{gap:8px;padding:9px}
+ #inventory .item-art{width:62px;height:62px;flex-basis:62px}
+ #inventory .item-info>b{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){#inventory .item{transition:none}}
+
+
+
+/* Equipment dossier v3 — illustrated loadout slots and item rarity hierarchy */
+#equipmentSlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#equipmentSlots .gear-slot{position:relative;display:flex;flex-direction:column;min-width:0;min-height:128px;padding:10px;border:1px solid #4a5843;border-radius:11px;background:linear-gradient(145deg,#202a20,#101713);overflow:hidden}
+#equipmentSlots .gear-slot:after{content:"";position:absolute;inset:auto 0 0;height:2px;background:linear-gradient(90deg,#8d9a68,#b99b63,transparent);opacity:.65}
+#equipmentSlots .gear-slot>small:first-child{font-size:8px;letter-spacing:1.2px;color:#b7b99b}
+.gear-slot-body{display:flex;align-items:center;gap:9px;min-height:66px;margin:5px 0}
+.gear-slot-visual{display:grid;place-items:center;flex:0 0 58px;width:58px;height:58px;border:1px solid #526148;border-radius:9px;background:radial-gradient(circle at 35% 25%,#46553b,#151d17 76%);box-shadow:inset 0 0 15px #0008}
+.gear-slot-visual img{width:100%;height:100%;padding:5px;object-fit:contain;filter:drop-shadow(0 4px 5px #0009)}
+.gear-slot-visual.empty-visual{border-style:dashed;background:#121a15;color:#75806a;font-size:24px}
+.gear-slot-copy{min-width:0;flex:1}
+.gear-slot-copy b{display:block;font-family:Georgia,serif;font-size:11px;line-height:1.3;color:#e8e4d2}
+#equipmentSlots .gear-slot .rarity{align-self:flex-start;margin:0 0 5px;font-size:8px}
+#equipmentSlots .gear-slot>small:not(:first-child){font-size:9px;line-height:1.35;color:#aeb9a4}
+#equipmentSlots .gear-slot .equip-btn{align-self:flex-start;margin-top:6px;padding:5px 9px;font-size:9px}
+#equipmentSlots .gear-slot.empty{border-style:dashed;border-color:#394638;background:linear-gradient(145deg,#171e18,#101512)}
+#equipmentSlots .gear-slot.equipped{border-color:#657650;box-shadow:inset 0 0 18px #9cae5b0b,0 6px 14px #0004}
+#inventoryList .item{position:relative;isolation:isolate;border-color:#46523e;background:linear-gradient(115deg,#222c22,#131a15)}
+#inventoryList .item:before{content:"";position:absolute;z-index:-1;inset:0 auto 0 0;width:3px;background:#78815d}
+#inventoryList .item[data-rarity="uncommon"]:before{background:#78a77c}
+#inventoryList .item[data-rarity="rare"]:before{background:#6e9db8;box-shadow:0 0 12px #6e9db855}
+#inventoryList .item[data-rarity="epic"]:before{background:#a17cc0;box-shadow:0 0 12px #a17cc055}
+#inventoryList .item[data-rarity="legendary"]:before{background:#c6a15b;box-shadow:0 0 14px #c6a15b66}
+#inventoryList .item[data-rarity="divine"]:before{background:#d17ac5;box-shadow:0 0 16px #d17ac588}
+#inventoryList .item-art{flex:0 0 70px;width:70px;height:70px;border-radius:10px;border-color:#59664c;background:radial-gradient(circle at 35% 25%,#4b5940,#131b15 76%)}
+#inventoryList .item[data-rarity="rare"] .item-art{border-color:#648ba0}
+#inventoryList .item[data-rarity="epic"] .item-art{border-color:#9072ad}
+#inventoryList .item[data-rarity="legendary"] .item-art{border-color:#b89a5c;box-shadow:inset 0 0 15px #d6ae4a1a}
+#inventoryList .item[data-rarity="divine"] .item-art{border-color:#c276b7;box-shadow:inset 0 0 18px #d76bc322,0 0 12px #d76bc322}
+#inventoryList .item .gear-compared{padding-top:5px;border-top:1px solid #3d4939}
+#inventoryList .item .gear-delta{display:inline-flex;align-items:center;gap:4px;margin:4px 5px 0 0;padding:3px 6px;border:1px solid #3b4938;border-radius:6px;background:#111813}
+#inventoryList .item .gear-delta b{font-size:10px}
+#inventoryList .item .gear-delta.better{border-color:#547c54;background:#17251a}
+#inventoryList .item .gear-delta.worse{border-color:#805044;background:#281b18}
+#inventoryList .item .gear-actions .equip-btn{min-width:66px}
+@media(max-width:390px){
+ #equipmentSlots{gap:6px}
+ #equipmentSlots .gear-slot{padding:8px;min-height:120px}
+ .gear-slot-visual{flex-basis:48px;width:48px;height:48px}
+ #inventoryList .item-art{flex-basis:58px;width:58px;height:58px}
+ #inventoryList .item{gap:8px;padding:9px}
+}
+
+
+/* Story cast dossier: persistent NPC presence between mission beats. */
+.story-cast-strip{display:flex;align-items:center;gap:12px;margin:12px 0;padding:12px;border:1px solid #59664a;border-radius:12px;background:linear-gradient(110deg,#202b20,#111811 72%);box-shadow:inset 0 0 24px #b9c58a0a;min-width:0}.story-cast-portrait{display:block;flex:0 0 66px;width:66px;height:78px;border:1px solid #87916a;border-radius:8px;background-color:#202b20;background-size:400% 100%;background-repeat:no-repeat;box-shadow:0 5px 16px #0008}.story-cast-portrait.staff-portrait-engineer{background-position:0 0}.story-cast-portrait.staff-portrait-medic{background-position:33.333% 0}.story-cast-portrait.staff-portrait-quartermaster{background-position:66.666% 0}.story-cast-portrait.staff-portrait-scout{background-position:100% 0}.story-cast-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}.story-cast-copy small{font-size:8px;letter-spacing:1px;color:#b8bd8d}.story-cast-copy b{font-size:12px;color:#ece8d4}.story-cast-copy em{font-size:10px;line-height:1.45;color:#c0c5b5;font-style:normal}.story-cast-stamp{flex:0 0 auto;padding:6px 5px;border:1px solid #59664a;border-radius:5px;color:#aab58d;font-size:7px;line-height:1.5;text-align:center;letter-spacing:.7px}@media(max-width:380px){.story-cast-stamp{display:none}.story-cast-strip{gap:9px;padding:9px}.story-cast-portrait{flex-basis:56px;width:56px;height:68px}}
+
+/* Pair portraits for shelter incidents and relationship scenes. */
+.staff-relation-cast{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px;border:1px solid #526148;border-radius:9px;background:linear-gradient(110deg,#263326,#141d17)}.staff-relation-portrait{display:block;flex:0 0 42px;width:42px;height:48px;border:1px solid #758361;border-radius:6px;background-color:#202b20;background-size:400% 100%;background-repeat:no-repeat;box-shadow:0 3px 9px #0008}.staff-relation-cast>span:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}.staff-relation-cast b{font-size:11px;color:#e6e4d3}.staff-relation-cast small{font-size:8px;letter-spacing:.8px;color:#aeb994}.staff-relation-portrait.staff-portrait-engineer{background-position:0 0}.staff-relation-portrait.staff-portrait-medic{background-position:33.333% 0}.staff-relation-portrait.staff-portrait-quartermaster{background-position:66.666% 0}.staff-relation-portrait.staff-portrait-scout{background-position:100% 0}
+
+/* VEK / SIGNAL ROOM — layered diegetic interface, not a flat reskin */
+.command-home-hero{position:relative;overflow:hidden}
+.command-home-hero:after{
+ content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.34;
+ background:
+  linear-gradient(90deg,transparent 0 49.8%,#c9d6a51a 50%,transparent 50.2%),
+  repeating-linear-gradient(0deg,transparent 0 5px,#d7e2c508 6px 7px),
+  linear-gradient(180deg,transparent 62%,#020704a8);
+ mix-blend-mode:screen;
+}
+.command-home-top,.command-home-copy,.command-home-seal,.command-home-foot{z-index:1}
+.command-home-top b{display:inline-flex;align-items:center;gap:7px}
+.command-home-top b:before{
+ content:"";width:6px;height:6px;border-radius:50%;background:#c9d58b;
+ box-shadow:0 0 0 3px #c9d58b20,0 0 12px #c9d58b;
+ animation:vek-signal-pulse 2.8s ease-in-out infinite;
+}
+.command-home-seal{background:radial-gradient(circle,#d8ca8b0d 0 38%,transparent 39%);text-shadow:0 0 22px #d9c78f55}
+.command-home-seal:before,.command-home-seal:after{
+ content:"";position:absolute;inset:-9px;border:1px dashed #c9bd8066;border-radius:50%;
+}
+.command-home-seal:after{inset:12px;border-style:solid;border-color:#c9bd8033;transform:rotate(28deg)}
+.city-map{isolation:isolate}
+.city-map:after{
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:
+  linear-gradient(180deg,#07110c1c,transparent 24% 72%,#050a0799),
+  repeating-linear-gradient(0deg,transparent 0 42px,#c6d39a0a 43px 44px),
+  linear-gradient(115deg,transparent 0 47%,#d5d9a30c 47.2%,transparent 47.6%);
+ box-shadow:inset 0 0 70px #0207049c;
+}
+.city-map .map-sector,.city-map .map-central{z-index:2}
+.map-sector{box-shadow:0 0 0 1px #050a0788,0 8px 18px #0009,inset 0 1px #ffffff20}
+.map-sector-ring{animation:vek-map-beacon 3.2s ease-in-out infinite}
+.combat-enemy-art{position:relative;isolation:isolate;overflow:hidden}
+.combat-enemy-art:after{
+ content:"";position:absolute;inset:7% 9%;pointer-events:none;
+ background:
+  linear-gradient(90deg,transparent 49.6%,#d7d0a31c 50%,transparent 50.4%),
+  linear-gradient(0deg,transparent 49.6%,#d7d0a31c 50%,transparent 50.4%),
+  radial-gradient(ellipse at 50% 54%,transparent 38%,#02070455 100%);
+ border:1px solid #c9c18a26;
+ clip-path:polygon(0 0,17% 0,17% 2%,2% 2%,2% 17%,0 17%,0 0,83% 0,100% 0,100% 17%,98% 17%,98% 2%,83% 2%,83% 0,100% 0,100% 83%,100% 100%,83% 100%,83% 98%,98% 98%,98% 83%,100% 83%,100% 100%,17% 100%,0 100%,0 83%,2% 83%,2% 98%,17% 98%,17% 100%);
+}
+@keyframes vek-signal-pulse{0%,100%{opacity:.55;box-shadow:0 0 0 2px #c9d58b18,0 0 7px #c9d58b}50%{opacity:1;box-shadow:0 0 0 5px #c9d58b0c,0 0 16px #c9d58b}}
+@keyframes vek-map-beacon{0%,100%{box-shadow:0 0 0 3px #d9c88b20,0 0 8px #e9d89b66}50%{box-shadow:0 0 0 7px #d9c88b0a,0 0 17px #e9d89bcc}}
+@media(prefers-reduced-motion:reduce){
+ .command-home-top b:before,.map-sector-ring{animation:none}
+}
+
+/* Investigation thumbnails use their own authored scene, not a repeated district cover. */
+.mission-option-art[class*="mission-art-"]{
+ background-image:linear-gradient(145deg,#0b120c38,#07100bd1),url("./assets/expedition-atlas.svg")!important;
+ background-size:400% 500%!important;
+ background-repeat:no-repeat!important;
+ border-color:#87916c;
+ box-shadow:inset 0 0 0 1px #e4e0bd20,inset 0 -18px 22px #05090770,0 5px 12px #0006;
+ position:relative;
+}
+.mission-option-art[class*="mission-art-"]:after{
+ content:"";position:absolute;inset:5px;border:1px solid #d5d0a244;border-radius:4px;
+ background:linear-gradient(135deg,#d9d4a522 0 1px,transparent 1px 100%);
+ pointer-events:none;
+}
+.mission-art-station{background-position-x:0%!important}
+.mission-art-market{background-position-x:33.333%!important}
+.mission-art-park{background-position-x:66.667%!important}
+.mission-art-factory{background-position-x:100%!important}
+.mission-point-1{background-position-y:0%!important}
+.mission-point-2{background-position-y:25%!important}
+.mission-point-3{background-position-y:50%!important}
+.mission-point-4{background-position-y:75%!important}
+.mission-point-5{background-position-y:100%!important}
+#adventure .mission-option{position:relative;overflow:hidden}
+#adventure .mission-option:before{
+ content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;
+ background:linear-gradient(180deg,transparent,#b7a56b,transparent);opacity:.55;
+}
+#adventure .mission-option:focus-visible{outline-color:#e4d39a;outline-offset:3px}
+#adventure .mission-option:hover{transform:translateX(2px);border-color:#9c9566;box-shadow:0 8px 20px #0005}
+#adventure .mission-option-copy .loot-preview{font-size:8px!important;letter-spacing:.1px}
+@media(prefers-reduced-motion:reduce){#adventure .mission-option:hover{transform:none}}
+
+/* VEK GAMES — readable trade terminal and mobile workbench */
+.shop-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.shop-tab{min-width:0;min-height:44px;padding:9px 7px;border:1px solid #53634d;border-radius:10px;background:linear-gradient(145deg,#1d2b20,#111a15);color:#cbd5c5;font-size:10px;font-weight:850;line-height:1.25}
+.shop-tab.active{border-color:#b3a16a;background:linear-gradient(145deg,#4a5137,#293727);color:#f2e8c9;box-shadow:inset 0 0 0 1px #d5c18b22}
+.shop-tab:focus-visible,.market-create :is(input,select,button):focus-visible,.market-listing button:focus-visible,.market-buy-quantity:focus-visible,.craft-btn:focus-visible{outline:2px solid #d5c18b;outline-offset:3px}
+.market-banner{position:relative;overflow:hidden;padding:18px 17px;border-color:#58644c;background:radial-gradient(circle at 92% 18%,#b5a16c20,transparent 34%),linear-gradient(125deg,#263329,#121b18 72%,#101613)}
+.market-banner:after{content:"";position:absolute;right:13px;top:14px;width:62px;height:62px;border:1px solid #c6b47d44;border-radius:50%;box-shadow:0 0 0 9px #c6b47d0c,0 0 0 19px #c6b47d08;pointer-events:none}
+.market-banner h3{max-width:85%;color:#e4e6d8;letter-spacing:1.1px}
+.market-banner p{max-width:420px;color:#b1bcae}
+.market-create{grid-template-columns:minmax(0,2fr) minmax(74px,.8fr) minmax(100px,1fr);gap:10px;padding:14px;border-color:#465540;background:linear-gradient(145deg,#1a251c,#111813)}
+.market-create label{min-height:22px;display:flex;align-items:end;color:#b5c09f;font-weight:850;line-height:1.35}
+.market-create select,.market-create input{min-height:42px;border-color:#53644a;background:#0d1510;color:#edf0df;font-size:12px}
+.market-create .primary-btn{min-height:44px;border:1px solid #a6a16c;border-radius:9px;background:linear-gradient(100deg,#65764b,#9b8c5c);color:#10170f;font-weight:950;letter-spacing:.5px}
+.market-list-heading{padding:10px 0 8px;border-bottom:1px solid #465540;color:#e0e5d6}
+.market-list-heading .small-btn{min-height:36px;padding:7px 11px;border:1px solid #58664d;border-radius:8px;background:#202d21;color:#dce4cf}
+.market-listing{grid-template-columns:52px minmax(0,1fr) auto;min-height:76px;padding:12px;border-color:#45543e;background:linear-gradient(115deg,#202c20,#131b15);box-shadow:0 7px 18px #0003}
+.market-listing .item-art{width:48px;height:48px;border-color:#697653;background:radial-gradient(circle at 35% 25%,#58694a,#172118 75%)}
+.market-listing-info b{font-size:13px;color:#e5e8d9;line-height:1.3}
+.market-listing-info small{font-size:10px;line-height:1.4;color:#aab6a3;overflow-wrap:anywhere}
+.market-listing-info strong{font-size:12px;color:#d8c28a}
+.market-listing-controls .small-btn{min-height:36px;padding:7px 10px;border:1px solid #65734f;border-radius:8px;background:#293725;color:#e4e8d6}
+.market-buy-quantity{min-height:36px;width:56px;border-color:#59684b;background:#0d1510}
+.market-mine{font-size:9px;font-weight:900;color:#b6ca8e}
+.craft-recipes .recipe-card{position:relative;display:flex;flex-direction:column;gap:8px;padding:13px;border-color:#4c5c43;background:linear-gradient(150deg,#263326 0%,#172118 58%,#111813 100%);box-shadow:inset 0 1px #d9e3c00b,0 8px 20px #0004}
+.craft-recipes .recipe-head{min-height:58px}
+.craft-recipes .recipe-icon{border-color:#687654;background:radial-gradient(circle at 35% 25%,#5a704b,#172218)}
+.craft-recipes .recipe-head b{color:#e7eadc;font-size:12px}
+.craft-recipes .recipe-head small{color:#aeb9a6}
+.craft-recipes .recipe-costs{margin:4px 0 7px}
+.craft-recipes .recipe-cost{font-variant-numeric:tabular-nums}
+.craft-recipes .craft-btn{margin-top:auto;min-height:44px;border:1px solid #829364;border-radius:9px;background:linear-gradient(100deg,#62794a,#9b9b67);color:#10170f;font-size:10px;font-weight:950;letter-spacing:.3px}
+.craft-recipes .craft-btn:disabled{border-color:#465143;background:#263027;color:#8f9b89;filter:none;opacity:1}
+.craft-recipes .craft-ready{border-color:#788b59}
+.craft-recipes .craft-locked{border-color:#4b5548}
+@media(max-width:520px){
+ .shop-tabs{gap:5px}
+ .shop-tab{font-size:9px;padding:8px 4px;overflow-wrap:anywhere}
+ .market-create{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+ .market-create>div:first-child{grid-column:1/-1}
+ .market-create>div:nth-child(2),.market-create>div:nth-child(3){min-width:0}
+ .market-create .primary-btn{grid-column:1/-1}
+ .market-listing{grid-template-columns:44px minmax(0,1fr);gap:9px}
+ .market-listing .item-art{width:42px;height:42px}
+ .market-listing-controls{grid-column:1/-1;justify-content:flex-end;min-height:38px;padding-top:7px;border-top:1px solid #3c4938}
+ .market-listing-controls .market-mine{margin-right:auto}
+ .craft-recipes{grid-template-columns:1fr}
+ .craft-recipes .recipe-card{padding:14px}
+}
+@media(max-width:360px){
+ .shop-tab{font-size:8px;letter-spacing:-.1px}
+ .market-create{padding:10px}
+ .market-listing-info b{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .shop-tab,.market-listing,.craft-recipes .recipe-card{transition:none!important;animation:none!important}
+}
+
+/* Shelter command deck — clearer facility hierarchy and personnel dossiers */
+#shelter .shelter-section{position:relative;overflow:hidden;padding:clamp(12px,2.2vw,20px);background:radial-gradient(circle at 100% 0%,#b5c78b12,transparent 34%),linear-gradient(145deg,#1b2821,#101815 72%);border-color:#58684d}
+#shelter .shelter-heading{align-items:center;padding:2px 0 13px;border-bottom:1px solid #43513e}
+#shelter .shelter-heading h3{font-family:Georgia,serif;font-size:clamp(17px,2.4vw,21px);letter-spacing:.2px;color:#e8e1ca}
+#shelter .shelter-heading>b{background:#222d21;color:#e0d1a2;white-space:nowrap}
+#shelter .shelter-facility{display:flex;flex-direction:column;min-height:220px;padding:13px;border-color:#465a47;background:linear-gradient(145deg,#26342a,#141f1b 80%);box-shadow:inset 0 1px #ffffff08,0 8px 18px #0003}
+#shelter .shelter-facility-top{min-height:38px}
+#shelter .shelter-facility-top b{font-family:Georgia,serif;font-size:12px;color:#e7e5d6}
+#shelter .shelter-facility p{flex:1;min-height:40px;font-size:10px;line-height:1.55}
+#shelter .shelter-effect{padding:7px 8px;border-left:2px solid #9fa875;background:#111a15}
+#shelter .shelter-upgrade{min-height:40px;margin-top:3px;font-size:9px;letter-spacing:.5px}
+#shelter .shelter-staff-head{align-items:center;margin-top:22px;padding-top:16px}
+#shelter .shelter-staff-head b{font-family:Georgia,serif;font-size:15px;color:#e8e1ca}
+#shelter .shelter-staff-head>small{max-width:42%;line-height:1.5}
+#shelter .shelter-staff-card{padding:13px;border-color:#4b5c48;background:linear-gradient(145deg,#26332b,#141d19 78%);box-shadow:inset 0 1px #ffffff08,0 8px 18px #0003}
+#shelter .shelter-staff-card.hired{background:linear-gradient(145deg,#2b3c2d,#17241c 78%);border-color:#859264}
+#shelter .shelter-staff-person{min-height:102px;align-items:center}
+#shelter .shelter-staff-person>span.staff-portrait{flex-basis:76px;width:76px;height:94px;border-color:#8c936e}
+#shelter .shelter-staff-person>div{padding:0}
+#shelter .shelter-staff-person b{font-size:16px}
+#shelter .shelter-staff-card p{font-size:10px;line-height:1.6}
+#shelter .shelter-staff-bonus{margin-top:9px;border-left-color:#c0a76e;background:#101813}
+#shelter .staff-relations{grid-template-columns:repeat(2,minmax(0,1fr))}
+#shelter .staff-relation{min-width:0;border-color:#4b5b4b;background:linear-gradient(145deg,#202c29,#121b1b)}
+#shelter .staff-relation-cast{display:flex;align-items:center;gap:7px;margin-bottom:10px}
+#shelter .staff-relation-cast>span.staff-portrait{display:block;flex:0 0 38px;width:38px;height:46px;border:1px solid #75815e;border-radius:6px;background-image:url("./assets/shelter-personnel-atlas.svg");background-size:400% 100%;background-repeat:no-repeat}
+#shelter .staff-relation-cast>span:not(.staff-portrait){min-width:0}
+#shelter .staff-relation-cast b,#shelter .staff-relation-cast small{display:block}
+#shelter .staff-relation-cast b{font-family:Georgia,serif;font-size:12px;color:#e7e1cc}
+#shelter .staff-relation-cast small{margin-top:4px;font-size:7px;letter-spacing:.7px;color:#aab8a4}
+@media(max-width:650px){
+ #shelter .shelter-staff-grid{grid-template-columns:1fr}
+ #shelter .staff-relations{grid-template-columns:1fr}
+ #shelter .shelter-staff-card{padding:12px}
+ #shelter .shelter-staff-person{min-height:92px}
+ #shelter .shelter-staff-person>span.staff-portrait{flex-basis:72px;width:72px;height:88px}
+}
+@media(max-width:390px){
+ #shelter .shelter-heading{align-items:flex-start;flex-direction:column}
+ #shelter .shelter-staff-head{align-items:flex-start;flex-direction:column}
+ #shelter .shelter-staff-head>small{max-width:none;text-align:left}
+ #shelter .shelter-facilities{grid-template-columns:1fr}
+ #shelter .shelter-facility{min-height:0}
+}
+@media(prefers-reduced-motion:reduce){#shelter .shelter-facility,#shelter .shelter-staff-card{transition:none!important}}
+
+
 </style>
 
 </body>
