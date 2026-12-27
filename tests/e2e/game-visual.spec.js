@@ -192,7 +192,7 @@ test('combat creature atlas maps twelve enemies to district-specific visual fram
   const atlasResponse = await page.request.get('/assets/combat-atlas.svg');
   expect(atlasResponse.ok()).toBeTruthy();
   const atlasSource = await atlasResponse.text();
-  expect((atlasSource.match(/<g transform="translate\\(/g) || []).length).toBe(16);
+  expect((atlasSource.match(/<g transform="translate\(/g) || []).length).toBe(16);
 
   const frames = await page.evaluate(() => {
     const regions = [
