@@ -262,7 +262,15 @@
       try {
         try { session = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch {}
         if (!session?.token || Number(session.expiresAt) <= Math.floor(Date.now() / 1000)) {
-          session = await request('/api/auth/dev', null, {});
+          let developerId = '';
+          try {
+            developerId = localStorage.getItem('vek-dev-identity-v1') || '';
+            if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(developerId)) {
+              developerId = crypto.randomUUID();
+              localStorage.setItem('vek-dev-identity-v1', developerId);
+            }
+          } catch { developerId = crypto.randomUUID(); }
+          session = await request('/api/auth/dev', null, { developerId });
         }
         await finishConnect(session, false);
       } catch (error) {
