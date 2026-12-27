@@ -195,7 +195,8 @@ test('visual world interface uses real location artwork across game screens', as
     '/assets/location-market.webp',
     '/assets/location-park.webp',
     '/assets/location-factory.webp',
-    '/assets/combat-atlas.svg'
+    '/assets/combat-atlas.svg',
+    '/assets/expedition-atlas.svg'
   ];
   for (const asset of artwork) {
     const response = await page.request.get(asset);
