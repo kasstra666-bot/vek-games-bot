@@ -28,6 +28,12 @@ const SERVER_SKILLS = {
 const SESSION_TTL = 60 * 60 * 24 * 30;
 const TELEGRAM_MAX_AGE = 60 * 60 * 24;
 function response(data, status = 200, headers = {}) { return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } }); }
+async function expirePlayerPvpDuels(env,playerIds,now=Math.floor(Date.now()/1000)){
+  const ids=[...new Set((playerIds||[]).map(value=>String(value||"")).filter(Boolean))];if(!ids.length)return;
+  const placeholders=ids.map(()=>"?").join(","),participants=`(challenger_id IN (${placeholders}) OR challenged_id IN (${placeholders}))`;
+  await env.DB.prepare(`UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='pending' AND created_at<=? AND ${participants}`).bind(now,now,now-600,...ids,...ids).run();
+  await env.DB.prepare(`UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='active' AND updated_at<=? AND ${participants}`).bind(now,now,now-900,...ids,...ids).run();
+}
 function isPvpLockConflict(error) { return /pvp_player_engaged|pvp_duel_player_locks/i.test(String(error?.message||error)); }
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
@@ -1315,10 +1321,13 @@ async function handle(request, env) {
     const membership=await env.DB.prepare("SELECT s.id,s.leader_id,m.role FROM player_squad_members m JOIN player_squads s ON s.id=m.squad_id WHERE m.player_id=?").bind(playerId).first();
     if(!membership)return response({error:"squad_required"},403);
     if(membership.role!=="leader"||membership.leader_id!==playerId)return response({error:"squad_leader_required"},403);
-    const memberRows=(await env.DB.prepare("SELECT sm.player_id,ps.snapshot_json FROM player_squad_members sm LEFT JOIN player_saves ps ON ps.player_id=sm.player_id WHERE sm.squad_id=? ORDER BY sm.joined_at").bind(membership.id).all()).results||[];
+    const now=Math.floor(Date.now()/1000);
+    const memberRows=(await env.DB.prepare("SELECT sm.player_id,ps.snapshot_json,p.updated_at FROM player_squad_members sm LEFT JOIN player_saves ps ON ps.player_id=sm.player_id JOIN players p ON p.telegram_id=sm.player_id WHERE sm.squad_id=? ORDER BY sm.joined_at").bind(membership.id).all()).results||[];
+    await expirePlayerPvpDuels(env,memberRows.map(row=>row.player_id),now);
     if(!memberRows.length||memberRows.length>4)return response({error:"squad_members_unavailable"},409);
     const snapshots=[];
     for(const row of memberRows){
+      if(Number(row.updated_at)<now-90)return response({error:"squad_member_offline"},409);
       if(!row.snapshot_json)return response({error:"squad_member_save_missing"},409);
       try{const snapshot=JSON.parse(row.snapshot_json);if(!Number.isFinite(Number(snapshot.health))||Number(snapshot.health)<=0)return response({error:"squad_member_unready"},409);snapshots.push(snapshot);}
       catch{return response({error:"squad_member_save_corrupt"},409);}
@@ -1334,7 +1343,7 @@ async function handle(request, env) {
     const now=Math.floor(Date.now()/1000),runId=crypto.randomUUID();
     let created;
     try{
-      created=await env.DB.prepare("INSERT INTO squad_expeditions (id,squad_id,leader_id,region_id,task_index,encounter_json,combat_json,status,created_at,updated_at) SELECT ?,?,?,?,?,?,?,'active',?,? WHERE EXISTS (SELECT 1 FROM player_squad_members WHERE squad_id=? AND player_id=? AND role='leader') AND NOT EXISTS (SELECT 1 FROM squad_expeditions WHERE squad_id=? AND status='active') AND NOT EXISTS (SELECT 1 FROM player_squad_members sm JOIN expedition_runs er ON er.player_id=sm.player_id AND er.status='active' WHERE sm.squad_id=?) AND NOT EXISTS (SELECT 1 FROM player_squad_members sm LEFT JOIN player_saves ps ON ps.player_id=sm.player_id WHERE sm.squad_id=? AND (ps.player_id IS NULL OR COALESCE(json_extract(ps.snapshot_json,'$.health'),0)<=0)) AND (SELECT COUNT(*) FROM player_squad_members WHERE squad_id=?)=? RETURNING id").bind(runId,membership.id,playerId,regionId,taskIndex,JSON.stringify(enemy),JSON.stringify(combat),now,now,membership.id,playerId,membership.id,membership.id,membership.id,membership.id,memberRows.length).first();
+      created=await env.DB.prepare("INSERT INTO squad_expeditions (id,squad_id,leader_id,region_id,task_index,encounter_json,combat_json,status,created_at,updated_at) SELECT ?,?,?,?,?,?,?,'active',?,? WHERE EXISTS (SELECT 1 FROM player_squad_members WHERE squad_id=? AND player_id=? AND role='leader') AND NOT EXISTS (SELECT 1 FROM squad_expeditions WHERE squad_id=? AND status='active') AND NOT EXISTS (SELECT 1 FROM player_squad_members sm JOIN expedition_runs er ON er.player_id=sm.player_id AND er.status='active' WHERE sm.squad_id=?) AND NOT EXISTS (SELECT 1 FROM player_squad_members sm LEFT JOIN player_saves ps ON ps.player_id=sm.player_id JOIN players p ON p.telegram_id=sm.player_id WHERE sm.squad_id=? AND (ps.player_id IS NULL OR COALESCE(json_extract(ps.snapshot_json,'$.health'),0)<=0 OR COALESCE(p.updated_at,0)<?)) AND (SELECT COUNT(*) FROM player_squad_members WHERE squad_id=?)=? RETURNING id").bind(runId,membership.id,playerId,regionId,taskIndex,JSON.stringify(enemy),JSON.stringify(combat),now,now,membership.id,playerId,membership.id,membership.id,membership.id,now-90,membership.id,memberRows.length).first();
     }catch{return response({error:"squad_assault_already_active"},409);}
     if(!created?.id)return response({error:"squad_assault_unavailable"},409);
     return response({ok:true,assault:{runId,regionId,taskIndex,combat,actionSeq:0,status:"active",members:memberRows.length}},201);
@@ -1600,7 +1609,8 @@ async function handle(request, env) {
     if(squadActive)return response({error:"squad_expedition_active"},409);
     const health = Number(snapshot.health), level = Math.max(1, Math.floor(Number(snapshot.level) || 1));
     if (!Number.isFinite(health) || health <= 0) return response({ error: "insufficient_health" }, 409);
-    const scale=enemyScale(level),now=Math.floor(Date.now()/1000),runId=crypto.randomUUID();
+    const now=Math.floor(Date.now()/1000);await expirePlayerPvpDuels(env,[playerId],now);
+    const scale=enemyScale(level),runId=crypto.randomUUID();
     const isWorldBoss=body.worldBoss===true;
     if(isWorldBoss){ensureServerWorldOps(snapshot);const contract=snapshot.worldOps.contracts[regionId];if(snapshot.story?.completed!==true||contract.runs<2||contract.bossDone)return response({error:"world_contract_boss_unavailable"},409);}
     const isStoryBoss=serverBossForExpedition(snapshot,regionId,taskIndex),isBoss=isWorldBoss||isStoryBoss||randomFloat()<.012;
