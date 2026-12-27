@@ -2893,7 +2893,7 @@ async function loadPvpHistory(){
   }
  }catch(error){root.textContent='ИСТОРИЯ НЕДОСТУПНА: '+error.message;}
 }
-let pvpPollTimer=null,pvpRenderBusy=false;
+let pvpPollTimer=null,pvpRenderBusy=false,pvpKnownActive=false;
 function startPvpLiveUpdates(){if(pvpPollTimer)clearInterval(pvpPollTimer);pvpPollTimer=setInterval(()=>{if(currentPage==='arena')loadPvpDuels(false)},1000);}
 function stopPvpLiveUpdates(){if(pvpPollTimer){clearInterval(pvpPollTimer);pvpPollTimer=null;}}
 async function loadPvpDuels(refreshStats=true){
@@ -2902,7 +2902,7 @@ async function loadPvpDuels(refreshStats=true){
  pvpRenderBusy=true;
  try{
   if(refreshStats)await Promise.all([loadPvpLeaderboard(),loadPvpHistory()]);
-  const data=await window.VEK_ONLINE.request('/api/pvp');window.VEK_ONLINE.pvpDuels=data.duels||[];root.replaceChildren();
+  const data=await window.VEK_ONLINE.request('/api/pvp');const wasActive=pvpKnownActive,hasActive=(data.duels||[]).some(item=>item.status==='active');pvpKnownActive=hasActive;window.VEK_ONLINE.pvpDuels=data.duels||[];if(wasActive&&!hasActive)await loadPvpHistory();root.replaceChildren();
   if(!data.duels?.length){const empty=document.createElement('p');empty.className='social-empty';empty.textContent='АКТИВНЫХ ДУЭЛЕЙ НЕТ. НАЙДИ СОПЕРНИКА В ОБЩЕМ МИРЕ.';root.append(empty);return;}
   for(const duel of data.duels){
    const card=document.createElement('article');card.className='social-contact';card.style.display='block';
@@ -2918,9 +2918,9 @@ async function loadPvpDuels(refreshStats=true){
     const detail=await window.VEK_ONLINE.request('/api/pvp/duel?duelId='+encodeURIComponent(duel.id)),state=detail.duel,players=Object.values(state.combat?.players||{}),self=players.find(p=>p.self),enemy=players.find(p=>!p.self);
     const stage=document.createElement('div');stage.className='pvp-duel-stage';
     const fighters=document.createElement('div');fighters.className='pvp-stage-scene';
-    function fighter(p,label,opponent){const box=document.createElement('div');box.className='pvp-fighter'+(opponent?' opponent':' self');const art=document.createElement('div');art.className='pvp-fighter-avatar';art.textContent=opponent?'☠':'🛡';const name=document.createElement('b');name.textContent=label;const hp=document.createElement('small');hp.textContent='HP '+(p?.health||0)+'/'+(p?.maxHealth||1);const bar=document.createElement('div');bar.className='pvp-health-track';const fill=document.createElement('i');fill.style.width=Math.max(0,(p?.health||0)/Math.max(1,p?.maxHealth||1)*100)+'%';bar.append(fill);const en=document.createElement('small');en.textContent='ЭНЕРГИЯ '+(p?.energy||0)+'/6';box.append(art,name,hp,bar,en);return box;}
+    function fighter(p,label,opponent){const box=document.createElement('div');box.className='pvp-fighter'+(opponent?' opponent':' self');const art=document.createElement('div');art.className='pvp-fighter-avatar';art.textContent=opponent?'☠':'🛡';const name=document.createElement('b');name.textContent=label;const hp=document.createElement('small');hp.textContent='HP '+(p?.health||0)+'/'+(p?.maxHealth||1);const bar=document.createElement('div');bar.className='pvp-health-track';const fill=document.createElement('i');fill.style.width=Math.max(0,(p?.health||0)/Math.max(1,p?.maxHealth||1)*100)+'%';bar.append(fill);const en=document.createElement('small');en.textContent='ЭНЕРГИЯ '+(p?.energy||0)+'/6'+(p?.guard?' · ЗАСЛОН':'');const enBar=document.createElement('div');enBar.className='pvp-energy-track';const enFill=document.createElement('i');enFill.style.width=Math.max(0,Math.min(100,(p?.energy||0)/6*100))+'%';enBar.append(enFill);box.append(art,name,hp,bar,en,enBar);return box;}
     fighters.append(fighter(self,'ТЫ',false));const vs=document.createElement('b');vs.className='pvp-vs';vs.textContent='VS';fighters.append(vs,fighter(enemy,duel.opponent?.firstName||'СОПЕРНИК',true));stage.append(fighters);
-    const clock=document.createElement('div');clock.className='pvp-turn-clock';const label=document.createElement('span');label.textContent=state.yourTurn?'ТВОЙ ХОД':'ХОД СОПЕРНИКА';const time=document.createElement('strong');time.textContent=(state.remainingSeconds??15)+'с';clock.append(label,time);stage.append(clock);
+    const clock=document.createElement('div');clock.className='pvp-turn-clock'+((state.remainingSeconds||0)<=5?' urgent':'');const label=document.createElement('span');label.textContent=state.yourTurn?'ТВОЙ ХОД':'ХОД СОПЕРНИКА';const time=document.createElement('strong');time.textContent=(state.remainingSeconds??15)+'с';clock.append(label,time);stage.append(clock);
     const actions=document.createElement('div');actions.className='pvp-action-grid';
     actions.append(pvpButton('⚔ АТАКА · 1',()=>submitPvpAction(duel.id,state.actionSeq,'attack'),!state.yourTurn||(self?.energy||0)<1),pvpButton('✹ СИЛЬНЫЙ · 3',()=>submitPvpAction(duel.id,state.actionSeq,'heavy'),!state.yourTurn||(self?.energy||0)<3),pvpButton('🛡 ЗАЩИТА · 2',()=>submitPvpAction(duel.id,state.actionSeq,'defend'),!state.yourTurn||(self?.energy||0)<2));
     stage.append(actions);card.append(stage);
