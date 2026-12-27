@@ -1556,7 +1556,7 @@ function makeSquadAssaultFixture({playerId='424242',membership={id:9,leader_id:'
         if(sql.includes('SELECT sm.player_id,ps.snapshot_json,p.updated_at FROM player_squad_members'))return {results:memberRows.map(row=>({player_id:row.player_id,snapshot_json:row.snapshot_json,updated_at:row.updated_at}))};
         if(sql.includes('SELECT m.player_id,m.member_state_json,m.status,m.contribution,s.snapshot_json,s.revision,s.schema_version,p.public_id,p.first_name FROM squad_expedition_members'))return {results:memberRows};
         if(sql.includes('SELECT s.snapshot_json FROM squad_expedition_members m JOIN player_saves s'))return {results:memberRows.map(row=>({snapshot_json:row.snapshot_json}))};
-        if(sql.includes('SELECT m.player_id,m.member_state_json,m.status,m.contribution,p.public_id,p.username,p.first_name,s.snapshot_json FROM squad_expedition_members'))return {results:memberRows};
+        if(sql.includes('SELECT m.player_id,m.member_state_json,m.status,m.contribution,p.public_id,p.username,p.first_name,p.updated_at,s.snapshot_json FROM squad_expedition_members'))return {results:memberRows};
         return {results:[]};
       },
       async run(){calls.push({kind:'run',sql,values:this.values});return {meta:{changes:1}};}
@@ -1656,6 +1656,8 @@ test('squad members can load the shared assault state without exposing Telegram 
   assert.equal(payload.assault.members.length,2);
   assert.equal(payload.assault.members[0].self,true);
   assert.equal(payload.assault.members[0].publicId,'aaaaaaaaaaaa');
+  assert.equal(payload.assault.members[0].online,true);
+  assert.equal(payload.assault.members[1].online,true);
   assert.equal(Object.prototype.hasOwnProperty.call(payload.assault.members[0],'player_id'),false);
 });
 
