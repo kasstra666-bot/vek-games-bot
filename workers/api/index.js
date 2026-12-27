@@ -347,7 +347,7 @@ function serverMiniTaskDefinitions(snapshot){
 function ensureServerWorldOps(snapshot){
  const ids=Object.keys(WORLD_REGION_DEFAULTS),current=snapshot.worldOps&&typeof snapshot.worldOps==='object'&&!Array.isArray(snapshot.worldOps)?snapshot.worldOps:{},existing=current.contracts&&typeof current.contracts==='object'&&!Array.isArray(current.contracts)?current.contracts:{};
  const contracts={};let changed=!snapshot.worldOps||typeof snapshot.worldOps!=='object'||Array.isArray(snapshot.worldOps)||!current.contracts||typeof current.contracts!=='object'||Array.isArray(current.contracts);
- for(const id of ids){const raw=existing[id]&&typeof existing[id]==='object'?existing[id]:{},runs=Math.max(0,Math.min(2,Math.floor(Number(raw.runs)||0))),cycle=Math.max(0,Math.min(1000000,Math.floor(Number(raw.cycle)||0))),bossDone=raw.bossDone===true;contracts[id]={runs,bossDone,cycle};if(!existing[id]||Number(raw.runs)!==runs||Number(raw.cycle)!==cycle||raw.bossDone!==bossDone)changed=true;}
+ for(const id of ids){const raw=existing[id]&&typeof existing[id]==='object'?existing[id]:{},runs=Math.max(0,Math.min(2,Math.floor(Number(raw.runs)||0))),cycle=Math.max(0,Math.min(1000000,Math.floor(Number(raw.cycle)||0))),bossDone=raw.bossDone===true;contracts[id]={runs,bossDone,cycle};if(!existing[id]||typeof raw.runs!=='number'||raw.runs!==runs||typeof raw.cycle!=='number'||raw.cycle!==cycle||raw.bossDone!==bossDone)changed=true;}
  if(changed)snapshot.worldOps={...current,contracts};
  return changed;
 }
