@@ -1048,6 +1048,14 @@ async function handle(request, env) {
     const seq=Number(duel.action_seq)||0;if(expectedSeq!==seq)return response({error:"stale_action",actionSeq:seq},409);
     let combat;try{combat=JSON.parse(duel.combat_json||"{}");}catch{return response({error:"pvp_state_corrupt"},409);}
     const opponentId=duel.challenger_id===playerId?duel.challenged_id:duel.challenger_id;
+    if(Number(combat.turnDeadlineAt)>0&&Number(combat.turnDeadlineAt)<=Math.floor(Date.now()/1000)){
+      const timedOut=combat.turn,other=timedOut===duel.challenger_id?duel.challenged_id:duel.challenger_id,now=Math.floor(Date.now()/1000);
+      combat.turn=other;combat.round=(Number(combat.round)||1)+(other===duel.challenger_id?1:0);
+      const nextActor=combat.players?.[other];if(nextActor)nextActor.energy=Math.min(6,(Number(nextActor.energy)||0)+2);
+      combat.turnDeadlineAt=now+15;combat.lastAction={playerId:timedOut,action:"timeout",notice:"Время хода истекло. Право хода переходит сопернику.",at:now};
+      await env.DB.prepare("UPDATE pvp_duels SET combat_json=?,action_seq=action_seq+1,updated_at=? WHERE id=? AND status='active' AND action_seq=? AND combat_json=?").bind(JSON.stringify(combat),now,duelId,Number(duel.action_seq)||0,duel.combat_json).run();
+      return response({error:"pvp_turn_expired",actionSeq:(Number(duel.action_seq)||0)+1},409);
+    }
     if(combat.turn!==playerId)return response({error:"not_your_turn"},409);
     const actor=combat.players?.[playerId],target=combat.players?.[opponentId];
     if(!actor||!target||actor.health<=0||target.health<=0)return response({error:"pvp_combat_state_invalid"},409);
