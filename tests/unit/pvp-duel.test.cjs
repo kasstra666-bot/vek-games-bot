@@ -497,11 +497,10 @@ test('PvP matchmaking waits for both participants to accept before starting comb
     if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
     if(sql.includes('SELECT id,challenger_id,challenged_id,region_id,status,created_at,combat_json FROM pvp_duels'))return {...duel};
     if(sql.includes('SELECT combat_json FROM pvp_duels'))return {combat_json:duel.combat_json};
-    if(sql.includes('SELECT combat_json FROM pvp_duels'))return {combat_json:duel.combat_json};
     if(sql.includes('SELECT snapshot_json FROM player_saves')){saveQueries++;return {snapshot_json:'{}'};}
     return null;
   },async run(){
-    if(sql.includes("UPDATE pvp_duels SET combat_json=json_set")){const value=JSON.parse(duel.combat_json);value.matchmakingConsent[this.values[0]]=1;duel.combat_json=JSON.stringify(value);persisted=value;return {meta:{changes:1}};}
+    if(sql.includes("UPDATE pvp_duels SET combat_json=json_set")){const value=JSON.parse(duel.combat_json);value.matchmakingConsent[this.values[0]]=true;duel.combat_json=JSON.stringify(value);persisted=value;return {meta:{changes:1}};}
     return {meta:{changes:1}};
   }};return q;}};
   const response=await worker.fetch(new Request('https://api.example/api/pvp/respond',{
