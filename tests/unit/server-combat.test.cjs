@@ -207,7 +207,10 @@ test('defend action costs no energy and still applies its defensive stance',asyn
   assert.equal(response.status,200);
   const result=await response.json();
   assert.equal(result.ok,true);
-  assert.equal(result.combat.defending,true);
+  assert.equal(result.combat.defending,false);
+  assert.equal(result.combat.playerArmor.turns,1);
+  assert.equal(result.combat.energy,2);
+  assert.match(result.notice,/Защитная стойка/);
   assert.equal(result.actionSeq,1);
   assert.equal(f.run.action_seq,1);
   assert.equal(f.batchCalls,1);
