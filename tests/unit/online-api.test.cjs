@@ -659,7 +659,7 @@ test('shared world endpoint initializes four persistent regions and rotates six-
   worker ||= (await import('../../workers/api/index.js')).default;
   const rows={};
   const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
-    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};return null;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT COUNT(*) AS online_count'))return {online_count:3};return null;},
     async run(){
       if(sql.includes('INSERT OR IGNORE INTO world_regions')){
         const v=this.values;if(!rows[v[0]])rows[v[0]]={region_id:v[0],stability:v[1],threat:v[2],salvage_pressure:v[3],event_cycle:v[4],event_id:v[5],event_title:v[6],event_description:v[7],event_danger_delta:v[8],event_loot_bonus:v[9],event_started_at:v[10],event_expires_at:v[11],revision:1,updated_at:v[12]};
@@ -668,12 +668,23 @@ test('shared world endpoint initializes four persistent regions and rotates six-
       }
       return {meta:{changes:1}};
     },
-    async all(){return {results:Object.values(rows).sort((a,b)=>['station','market','park','factory'].indexOf(a.region_id)-['station','market','park','factory'].indexOf(b.region_id))};}
+    async all(){
+      if(sql.includes('COUNT(DISTINCT player_id) AS active_count'))return {results:[{region_id:'station',active_count:2},{region_id:'factory',active_count:1}]};
+      if(sql.includes('ROW_NUMBER() OVER'))return {results:[
+        {region_id:'station',player_id:'top-a',public_id:'survivor-a',first_name:'Ирма',actions:3,influence:8,contribution_rank:1},
+        {region_id:'station',player_id:'top-b',public_id:'survivor-b',first_name:'Янек',actions:1,influence:2,contribution_rank:2},
+        {region_id:'station',player_id:'424242',public_id:'self-id',first_name:'Выживший',actions:1,influence:1,contribution_rank:4}
+      ]};
+      return {results:Object.values(rows).sort((a,b)=>['station','market','park','factory'].indexOf(a.region_id)-['station','market','park','factory'].indexOf(b.region_id))};
+    }
   };}};
   const request=()=>worker.fetch(new Request('https://api.example/api/world/state',{headers:{authorization:'Bearer test-session-token'}}),{DB});
   const first=await request();assert.equal(first.status,200);
-  const payload=await first.json();assert.equal(payload.regions.length,4);assert.equal(payload.cycleSeconds,21600);
+  const payload=await first.json();assert.equal(payload.regions.length,4);assert.equal(payload.cycleSeconds,21600);assert.equal(payload.onlineCount,3);
   assert.deepEqual(payload.regions.map(r=>r.region_id),['station','market','park','factory']);
+  assert.deepEqual(payload.regions.map(r=>r.active_players),[2,0,0,1]);
+  assert.deepEqual(payload.regions[0].top_contributors.map(c=>[c.rank,c.firstName,c.influence]),[[1,'Ирма',8],[2,'Янек',2]]);
+  assert.deepEqual(payload.regions[0].my_contribution,{rank:4,actions:1,influence:1});
   assert.ok(payload.regions.every(r=>r.event_id&&r.event_title&&r.event_expires_at-r.event_started_at===21600));
   const revisions=payload.regions.map(r=>r.revision);
   const second=await request();assert.equal(second.status,200);
