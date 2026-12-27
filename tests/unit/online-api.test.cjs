@@ -164,6 +164,7 @@ test('first authenticated player load creates a server-authored clean starter ch
   assert.equal(result.snapshot.skillPoints, 0);
   assert.equal(result.snapshot.credits, 100);
   assert.deepEqual(result.snapshot.inventory, { jacket: 1, medkit: 1, cell: 2, scrap: 4, fabric: 3 });
+  assert.deepEqual(result.snapshot.worldOps.contracts.station,{runs:0,bossDone:false,cycle:0});
   assert.equal(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT OR IGNORE INTO player_saves')), true);
 });
 
@@ -178,6 +179,7 @@ test('existing cloud character is never overwritten by starter initialization', 
   assert.equal(result.snapshot.credits, 999);
   assert.equal(result.cloudSave.revision, 9);
   assert.deepEqual(result.snapshot.miniTaskBaselines,{runs_1:0});
+  assert.deepEqual(result.snapshot.worldOps.contracts.factory,{runs:0,bossDone:false,cycle:0});
   assert.equal(fixture.getSave().revision,9);
   assert.equal(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT OR IGNORE INTO player_saves')), true);
 });
