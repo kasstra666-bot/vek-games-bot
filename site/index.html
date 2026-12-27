@@ -1467,6 +1467,243 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 }
 
 </style>
+<style>
+
+/* VEK GAMES — SURVIVOR GEAR & WORKSHOP VISUAL PASS 05 */
+/* Inventory becomes a field equipment board rather than a plain list. */
+#equipmentSlots{
+  gap:9px;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#equipmentSlots .gear-slot{
+  position:relative;
+  min-height:116px;
+  overflow:hidden;
+  padding:12px;
+  border-color:#526a68;
+  background:
+    radial-gradient(ellipse at 100% 0%,#83a99b1c,transparent 55%),
+    linear-gradient(145deg,#1b2c2d,#111b25 72%);
+  box-shadow:inset 0 1px #ffffff10,0 8px 18px #0004;
+}
+#equipmentSlots .gear-slot:after{
+  content:"";
+  position:absolute;
+  right:-15px;bottom:-24px;
+  width:76px;height:76px;
+  border:1px solid #a9c6b51a;border-radius:50%;
+  box-shadow:0 0 0 9px #a9c6b508,0 0 0 18px #a9c6b506;
+  pointer-events:none;
+}
+#equipmentSlots .gear-slot>small:first-child{
+  color:#a9c3b4;
+  font-size:9px;
+  letter-spacing:1.4px;
+}
+#equipmentSlots .gear-slot>b{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-height:39px;
+  font-size:12px;
+  line-height:1.3;
+}
+#equipmentSlots .gear-slot .item-illustration{
+  width:42px;height:42px;
+  flex:0 0 42px;
+  padding:3px;
+  border:1px solid #718b7b66;
+  border-radius:9px;
+  background:radial-gradient(circle,#536f5b44,#101a1d);
+  object-fit:contain;
+  filter:drop-shadow(0 4px 5px #0009);
+}
+#equipmentSlots .gear-slot .rarity{font-size:9px}
+#equipmentSlots .gear-slot .equip-btn{position:relative;z-index:1}
+#inventoryList>.item{
+  position:relative;
+  align-items:center;
+  gap:11px;
+  margin:9px 0;
+  padding:12px;
+  border:1px solid #354e5a;
+  border-radius:13px;
+  background:linear-gradient(110deg,#1a2b32,#111b27);
+  box-shadow:inset 0 1px #ffffff09,0 6px 15px #0003;
+}
+#inventoryList>.item:last-child{border:1px solid #354e5a}
+#inventoryList .item-art{
+  width:64px;height:64px;flex:0 0 64px;
+  padding:5px;
+  border-color:#59746d;
+  border-radius:12px;
+  background:radial-gradient(circle at 40% 30%,#526d5d,#192a2b 72%);
+  box-shadow:inset 0 0 18px #a4d6b41c,0 5px 12px #0005;
+}
+#inventoryList .item-art img{
+  object-fit:contain;
+  filter:drop-shadow(0 4px 5px #0008);
+}
+#inventoryList .item-info>b{
+  display:block;
+  margin-bottom:3px;
+  color:#edf1e8;
+  font-size:13px;
+  line-height:1.3;
+}
+#inventoryList .item-info>small{line-height:1.4}
+#inventoryList .gear-actions{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:6px;
+  min-width:68px;
+}
+#inventoryList .gear-actions>b{
+  color:#d3c89c;
+  text-align:center;
+  font-size:12px;
+}
+#inventoryList .equip-btn{
+  min-height:35px;
+  padding:7px 9px;
+  border-color:#66816d;
+  background:linear-gradient(135deg,#2a493b,#1a2d2c);
+  color:#c8ead0;
+  white-space:nowrap;
+}
+#inventoryList .artifact-panel{
+  border-color:#9b8054;
+  background:
+    radial-gradient(ellipse at 100% 0%,#e4bd6d22,transparent 48%),
+    linear-gradient(145deg,#29251e,#171c25 75%);
+  box-shadow:0 12px 28px #0005,inset 0 1px #ffffff12;
+}
+#inventoryList .artifact-panel h3{color:#f0d59b;letter-spacing:.7px}
+#inventoryList .artifact-gear-slot{
+  border-color:#987a4d;
+  background:linear-gradient(135deg,#342d21,#1c2026);
+}
+#inventoryList .artifact-item{
+  border-color:#64533b;
+  background:linear-gradient(110deg,#30291f,#171d25);
+  box-shadow:inset 0 1px #ffffff0a;
+}
+#inventoryList .artifact-item>span{
+  display:grid;place-items:center;
+  width:43px;height:43px;flex:0 0 43px;
+  border:1px solid #a88a58;border-radius:10px;
+  background:radial-gradient(circle,#80643b66,#251f19);
+  filter:drop-shadow(0 3px 7px #0007);
+}
+#inventoryList .inventory-sort{
+  border-color:#4d665f;
+  background:linear-gradient(145deg,#1a2b2b,#111b25);
+}
+#inventoryList .inventory-sort select{
+  border-color:#58766d;
+  background:#172a2b;
+}
+#inventoryList .gear-delta{
+  border-color:#3b5a57;
+  background:#101e24;
+}
+#inventoryList .gear-delta.better{border-color:#397e61;background:#10291f}
+#inventoryList .gear-delta.worse{border-color:#824e55;background:#2a171f}
+
+/* Workshop: recognizable repair-bay atmosphere and readable crafting stations. */
+.craft-banner{
+  min-height:160px;
+  position:relative;
+  border-color:#7b7655;
+  background:
+    linear-gradient(90deg,#171d1bdc 0%,#1b2422c9 53%,#1b242244 100%),
+    url("./assets/location-factory.webp") center 48%/cover,
+    linear-gradient(125deg,#302858,#182b48);
+  box-shadow:0 14px 30px #0006,inset 0 1px #ffffff12;
+}
+.craft-banner:after{
+  content:"";
+  position:absolute;inset:0;
+  pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent 0 5px,#ffffff08 6px 7px);
+}
+.craft-banner>*{position:relative;z-index:1}
+.craft-banner h3{font-size:clamp(18px,5vw,23px);text-shadow:0 2px 9px #000}
+.craft-banner-icon{
+  display:grid;place-items:center;
+  width:76px;height:76px;flex:0 0 76px;
+  border:1px solid #b6a36a88;border-radius:18px;
+  background:linear-gradient(145deg,#403a27cc,#161e1dcc);
+  font-size:47px;
+  box-shadow:0 0 0 7px #d7bf7310,0 9px 20px #0008;
+}
+.craft-resource{
+  min-height:75px;
+  border-color:#496257;
+  background:linear-gradient(145deg,#20352e,#121e24);
+  box-shadow:inset 0 1px #ffffff0a,0 6px 14px #0003;
+}
+.craft-resource .resource-icon{
+  display:grid;place-items:center;
+  width:43px;height:43px;flex:0 0 43px;
+  border:1px solid #66837388;border-radius:11px;
+  background:radial-gradient(circle,#516e5b66,#172522);
+}
+.craft-resource strong{color:#c6dfb3}
+.recipe-card{
+  position:relative;
+  overflow:hidden;
+  border-color:#52665e;
+  background:
+    radial-gradient(ellipse at 100% 0%,#a7bd8720,transparent 48%),
+    linear-gradient(145deg,#1c2d2a,#111b25 72%);
+  box-shadow:0 10px 22px #0004,inset 0 1px #ffffff0b;
+}
+.recipe-card:before{
+  content:"";
+  position:absolute;right:-25px;top:-35px;
+  width:105px;height:105px;
+  border:1px solid #a8c3a31c;border-radius:50%;
+  box-shadow:0 0 0 10px #a8c3a309,0 0 0 20px #a8c3a306;
+  pointer-events:none;
+}
+.recipe-card>*{position:relative;z-index:1}
+.recipe-icon{
+  border-color:#718c77;
+  background:radial-gradient(circle at 35% 25%,#647f63,#1b2a28 72%);
+  box-shadow:inset 0 0 18px #c4e1b51a,0 5px 12px #0005;
+}
+.recipe-cost{
+  border-color:#465d55;
+  background:#101d20;
+}
+.recipe-cost.missing{
+  border-color:#a45b68;
+  background:#381f2a;
+}
+.craft-btn{
+  background:linear-gradient(100deg,#b6c78b,#d8bd78);
+  color:#172018;
+  box-shadow:0 5px 16px #c5bb7130;
+}
+.craft-empty{
+  border-color:#647667;
+  background:linear-gradient(145deg,#1b2926,#101a21);
+}
+@media(max-width:390px){
+  #equipmentSlots{gap:7px}
+  #equipmentSlots .gear-slot{padding:9px;min-height:108px}
+  #equipmentSlots .gear-slot .item-illustration{width:35px;height:35px;flex-basis:35px}
+  #inventoryList>.item{gap:8px;padding:9px}
+  #inventoryList .item-art{width:52px;height:52px;flex-basis:52px}
+  #inventoryList .gear-actions{min-width:60px}
+  #inventoryList .equip-btn{font-size:10px;padding:7px 6px}
+  .craft-banner{min-height:145px;padding:13px}
+  .craft-banner-icon{width:62px;height:62px;flex-basis:62px;font-size:39px}
+}
+
+</style>
 </head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
