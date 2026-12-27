@@ -817,7 +817,7 @@ test('post-campaign world boss is started only when the server contract is ready
 
 test('post-campaign contract claim grants rewards and resets progress exactly once',async()=>{
   worker ||= (await import('../../workers/api/index.js')).default;
-  let snapshot={credits:100,xp:0,level:1,skillPoints:0,inventory:{},story:{completed:true},log:[],
+  let snapshot={credits:100,xp:95,level:100,skillPoints:4,inventory:{},story:{completed:true},log:[],
     worldOps:{contracts:{station:{runs:'2',bossDone:true,cycle:'1'},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}}};
   let revision=7,writes=0;
   const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
@@ -835,7 +835,9 @@ test('post-campaign contract claim grants rewards and resets progress exactly on
   const result=await first.json();
   assert.deepEqual(result.reward,{coins:185,xp:115,itemId:'signalCrystal',quantity:1});
   assert.equal(snapshot.credits,285);
-  assert.equal(snapshot.xp,15);
+  assert.equal(snapshot.xp,99,'experience must not overflow the level-100 progress bar');
+  assert.equal(snapshot.level,100);
+  assert.equal(snapshot.skillPoints,4);
   assert.equal(snapshot.inventory.signalCrystal,1);
   assert.deepEqual(snapshot.worldOps.contracts.station,{runs:0,bossDone:false,cycle:2});
   assert.equal(result.cloudSave.revision,8);
