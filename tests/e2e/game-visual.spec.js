@@ -187,6 +187,16 @@ test('combat HUD fixture stays readable and contained on mobile and desktop', as
   expect(sizes.combat).toBeLessThanOrEqual(sizes.viewport + 1);
 });
 
+test('story chapter renders its NPC dossier without changing story progression', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="story"]').click();
+  await expect(page.locator('#storyContent .story-cast-strip')).toBeVisible();
+  await expect(page.locator('#storyContent .story-cast-copy')).toContainText('РАДИОРАЗВЕДЧИЦА');
+  await expect(page.locator('#storyContent .story-cast-portrait')).toHaveAttribute('aria-label', /Ирма/);
+  await expect(page.locator('#storyContent .story-mission-card')).toBeVisible();
+});
+
 test('visual world interface uses real location artwork across game screens', async ({ page }, testInfo) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
