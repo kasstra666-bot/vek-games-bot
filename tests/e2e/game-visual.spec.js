@@ -163,7 +163,7 @@ test('inventory and workshop filters preserve all gameplay actions', async ({ pa
   const starterJacket = page.locator('#inventoryList .item').filter({ hasText: 'Куртка новичка' });
   await expect(starterJacket.getByRole('button', { name: 'Надеть' })).toBeVisible();
   await starterJacket.getByRole('button', { name: 'Надеть' }).click();
-  const equippedJacketSlot = page.locator('#equipmentSlots .gear-slot-body').filter({ hasText: 'Куртка новичка' });
+  const equippedJacketSlot = page.locator('#equipmentSlots .gear-slot.gear-slot-body > .gear-slot-body').filter({ hasText: 'Куртка новичка' });
   await expect(equippedJacketSlot).toBeVisible();
   await expect(page.locator('#inventoryList .item').filter({ hasText: 'Куртка новичка' })).toHaveCount(0);
   await equippedJacketSlot.locator('.unequip-gear-btn').click();
