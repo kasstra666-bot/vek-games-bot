@@ -1,9 +1,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 
-const html = fs.readFileSync(new URL('../../site/index.html', import.meta.url), 'utf8');
-const onlineClient = fs.readFileSync(new URL('../../site/online-client.js', import.meta.url), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '../../site/index.html'), 'utf8');
+const onlineClient = fs.readFileSync(path.join(__dirname, '../../site/online-client.js'), 'utf8');
 
 test('expedition reward cards show rarity badges for guaranteed, bonus and equipment drops', () => {
   assert.match(html, /function missionItemRarityTag\(itemId\)/);
