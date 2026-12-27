@@ -1857,6 +1857,56 @@ button:focus-visible,[role="button"]:focus-visible{
 
 /* Pair portraits for shelter incidents and relationship scenes. */
 .staff-relation-cast{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px;border:1px solid #526148;border-radius:9px;background:linear-gradient(110deg,#263326,#141d17)}.staff-relation-portrait{display:block;flex:0 0 42px;width:42px;height:48px;border:1px solid #758361;border-radius:6px;background-color:#202b20;background-size:400% 100%;background-repeat:no-repeat;box-shadow:0 3px 9px #0008}.staff-relation-cast>span:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}.staff-relation-cast b{font-size:11px;color:#e6e4d3}.staff-relation-cast small{font-size:8px;letter-spacing:.8px;color:#aeb994}.staff-relation-portrait.staff-portrait-engineer{background-position:0 0}.staff-relation-portrait.staff-portrait-medic{background-position:33.333% 0}.staff-relation-portrait.staff-portrait-quartermaster{background-position:66.666% 0}.staff-relation-portrait.staff-portrait-scout{background-position:100% 0}
+
+/* VEK / SIGNAL ROOM — layered diegetic interface, not a flat reskin */
+.command-home-hero{position:relative;overflow:hidden}
+.command-home-hero:after{
+ content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.34;
+ background:
+  linear-gradient(90deg,transparent 0 49.8%,#c9d6a51a 50%,transparent 50.2%),
+  repeating-linear-gradient(0deg,transparent 0 5px,#d7e2c508 6px 7px),
+  linear-gradient(180deg,transparent 62%,#020704a8);
+ mix-blend-mode:screen;
+}
+.command-home-top,.command-home-copy,.command-home-seal,.command-home-foot{z-index:1}
+.command-home-top b{display:inline-flex;align-items:center;gap:7px}
+.command-home-top b:before{
+ content:"";width:6px;height:6px;border-radius:50%;background:#c9d58b;
+ box-shadow:0 0 0 3px #c9d58b20,0 0 12px #c9d58b;
+ animation:vek-signal-pulse 2.8s ease-in-out infinite;
+}
+.command-home-seal{background:radial-gradient(circle,#d8ca8b0d 0 38%,transparent 39%);text-shadow:0 0 22px #d9c78f55}
+.command-home-seal:before,.command-home-seal:after{
+ content:"";position:absolute;inset:-9px;border:1px dashed #c9bd8066;border-radius:50%;
+}
+.command-home-seal:after{inset:12px;border-style:solid;border-color:#c9bd8033;transform:rotate(28deg)}
+.city-map{isolation:isolate}
+.city-map:after{
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:
+  linear-gradient(180deg,#07110c1c,transparent 24% 72%,#050a0799),
+  repeating-linear-gradient(0deg,transparent 0 42px,#c6d39a0a 43px 44px),
+  linear-gradient(115deg,transparent 0 47%,#d5d9a30c 47.2%,transparent 47.6%);
+ box-shadow:inset 0 0 70px #0207049c;
+}
+.city-map .map-sector,.city-map .map-central{z-index:2}
+.map-sector{box-shadow:0 0 0 1px #050a0788,0 8px 18px #0009,inset 0 1px #ffffff20}
+.map-sector-ring{animation:vek-map-beacon 3.2s ease-in-out infinite}
+.combat-enemy-art{position:relative;isolation:isolate;overflow:hidden}
+.combat-enemy-art:after{
+ content:"";position:absolute;inset:7% 9%;pointer-events:none;
+ background:
+  linear-gradient(90deg,transparent 49.6%,#d7d0a31c 50%,transparent 50.4%),
+  linear-gradient(0deg,transparent 49.6%,#d7d0a31c 50%,transparent 50.4%),
+  radial-gradient(ellipse at 50% 54%,transparent 38%,#02070455 100%);
+ border:1px solid #c9c18a26;
+ clip-path:polygon(0 0,17% 0,17% 2%,2% 2%,2% 17%,0 17%,0 0,83% 0,100% 0,100% 17%,98% 17%,98% 2%,83% 2%,83% 0,100% 0,100% 83%,100% 100%,83% 100%,83% 98%,98% 98%,98% 83%,100% 83%,100% 100%,17% 100%,0 100%,0 83%,2% 83%,2% 98%,17% 98%,17% 100%);
+}
+@keyframes vek-signal-pulse{0%,100%{opacity:.55;box-shadow:0 0 0 2px #c9d58b18,0 0 7px #c9d58b}50%{opacity:1;box-shadow:0 0 0 5px #c9d58b0c,0 0 16px #c9d58b}}
+@keyframes vek-map-beacon{0%,100%{box-shadow:0 0 0 3px #d9c88b20,0 0 8px #e9d89b66}50%{box-shadow:0 0 0 7px #d9c88b0a,0 0 17px #e9d89bcc}}
+@media(prefers-reduced-motion:reduce){
+ .command-home-top b:before,.map-sector-ring{animation:none}
+}
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
