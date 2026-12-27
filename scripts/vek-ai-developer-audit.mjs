@@ -48,7 +48,7 @@ const lines = [
 
 for (const item of results) {
   lines.push("## " + (item.ok ? "PASS" : "FAIL") + " — " + item.name, "");
-  lines.push("text", item.output.slice(-12000), "text", "");
+  lines.push(item.output.slice(-12000), "");
 }
 
 if (failed.length) {
