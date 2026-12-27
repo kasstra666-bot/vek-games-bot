@@ -9,7 +9,7 @@ function combatFixture() {
   const token = 'combat-test-session';
   const state = { health:100, level:1, xp:0, credits:20, playerClass:'scout', skills:{}, equipment:{}, inventory:{medkit:1}, shelter:{medbay:0} };
   const run = {
-    id:'run-combat-0001', region_id:'station',
+    id:'run-combat-0001', region_id:'station', task_index:0,
     encounter_json:JSON.stringify({name:'Туннельный мародёр',hp:80,maxHp:80,attack:7,agility:8,skill:'ambush',rarity:'common'}),
     combat_json:null, action_seq:0, last_action_id:null, status:'active'
   };
@@ -120,6 +120,58 @@ test('winning against an ordinary enemy grants server rewards exactly once',asyn
   assert.equal(f.state.xp,xpAfterWin);
   assert.deepEqual(f.state.inventory,inventoryAfterWin);
   assert.equal(f.batchCalls,batchesAfterWin);
+});
+
+test('ordinary combat victory advances expedition, story and shelter staff progression',async()=>{
+  const f=combatFixture();
+  f.run.encounter_json=JSON.stringify({name:'Повреждённый дрон',hp:1,maxHp:1,attack:1,agility:1,skill:'ambush',rarity:'common'});
+  f.state.runs=4;
+  f.state.shelterStaff={engineer:true,quartermaster:true,scout:true};
+  f.state.shelterStaffProgress={
+    engineer:{progress:2,rank:0},quartermaster:{progress:2,rank:0},scout:{progress:2,rank:0}
+  };
+  f.state.story={chapter:1,step:1,clues:[],choice:null,decisions:{},decisionIds:{},rewardsClaimed:[],completed:false};
+  let result=null;
+  for(let seq=0;seq<10;seq++){
+    const response=await action(f,{runId:f.run.id,actionId:'action-progression-'+seq,expectedSeq:seq,action:'attack'});
+    assert.equal(response.status,200);
+    result=await response.json();
+    if(result.status==='completed')break;
+  }
+  assert.equal(result.status,'completed');
+  assert.equal(f.state.runs,5);
+  assert.equal(f.state.story.step,2);
+  assert.equal(f.state.story.clues.length,1);
+  assert.deepEqual(f.state.shelterStaffProgress.quartermaster,{progress:0,rank:1});
+  assert.deepEqual(f.state.shelterStaffProgress.scout,{progress:0,rank:1});
+  assert.deepEqual(f.state.shelterStaffProgress.engineer,{progress:2,rank:0});
+});
+
+test('ordinary factory combat victory advances engineer staff progression',async()=>{
+  const f=combatFixture();
+  f.run.region_id='factory';
+  f.run.encounter_json=JSON.stringify({name:'Повреждённый дрон',hp:1,maxHp:1,attack:1,agility:1,skill:'ambush',rarity:'common'});
+  f.state.shelterStaff={engineer:true};
+  f.state.shelterStaffProgress={engineer:{progress:2,rank:0}};
+  let result=null;
+  for(let seq=0;seq<10;seq++){
+    const response=await action(f,{runId:f.run.id,actionId:'action-engineer-'+seq,expectedSeq:seq,action:'attack'});
+    assert.equal(response.status,200);
+    result=await response.json();
+    if(result.status==='completed')break;
+  }
+  assert.equal(result.status,'completed');
+  assert.deepEqual(f.state.shelterStaffProgress.engineer,{progress:0,rank:1});
+});
+
+test('server rejects unaffordable heavy attacks without consuming the turn',async()=>{
+  const f=combatFixture();
+  const response=await action(f,{runId:f.run.id,actionId:'action-heavy-low-energy',expectedSeq:0,action:'heavy'});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'insufficient_energy');
+  assert.equal(f.run.action_seq,0);
+  assert.equal(f.state.health,100);
+  assert.equal(f.batchCalls,0);
 });
 
 test('simultaneous requests cannot apply the same combat sequence twice',async()=>{
