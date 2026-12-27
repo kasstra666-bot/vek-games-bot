@@ -59,7 +59,7 @@ test('all primary screens render, navigate and fit the viewport', async ({ page 
     expect(navGeometry[i].scrollWidth, 'navigation label must fit its button').toBeLessThanOrEqual(navGeometry[i].clientWidth+1);
     if(i>0)expect(navGeometry[i-1].right, 'navigation buttons must not overlap').toBeLessThanOrEqual(navGeometry[i].left+1);
   }
-  await expect(page.locator('#moreNav button[data-page]')).toHaveCount(5);
+  await expect(page.locator('#moreNav button[data-page]')).toHaveCount(6);
 
   const screenshotDir = testInfo.outputPath('screenshots');
   fs.mkdirSync(screenshotDir, { recursive: true });
