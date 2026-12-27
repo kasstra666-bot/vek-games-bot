@@ -1335,6 +1335,49 @@ button:focus-visible,[role="button"]:focus-visible{
 }
 
 
+
+/* VEK GAMES — compact mobile combat HUD: preserve actions, remove secondary stat clutter. */
+@media(max-width:600px){
+ .combat-box{padding:9px!important;margin-top:8px!important;border-radius:13px!important}
+ .combat-topline{margin-bottom:6px!important;padding-bottom:6px!important;font-size:11px}
+ .combat-enemy{display:grid!important;grid-template-columns:92px minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;align-items:center!important;column-gap:10px!important;row-gap:4px!important;text-align:left!important;padding:8px!important;margin-bottom:7px!important}
+ .combat-enemy-art{grid-column:1!important;grid-row:1/5!important;width:92px!important;height:112px!important;min-height:0!important;border-radius:9px!important}
+ .combat-enemy h3{grid-column:2!important;grid-row:1!important;margin:0!important;font-size:15px!important;line-height:1.2!important}
+ .combat-enemy .combat-hint{grid-column:2!important;grid-row:2!important;font-size:9px!important;line-height:1.2!important}
+ .combat-health-line{grid-column:2!important;grid-row:3!important;margin:3px 0 0!important;font-size:8px!important}
+ .combat-hp{grid-column:2!important;grid-row:4!important;height:8px!important}
+ .combat-player-panel{margin:7px 0!important;padding:8px!important;border-radius:10px!important}
+ .combat-player-heading{margin-bottom:5px!important;font-size:9px!important}
+ .combat-player-heading b{font-size:11px!important}
+ .combat-player-hp{height:6px!important}
+ .combat-vitals{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;margin-top:6px!important}
+ .combat-vitals span{padding:4px 3px!important;font-size:8px!important;line-height:1.15!important}
+ .combat-vitals b{font-size:11px!important}
+ .combat-tactics,.combat-resistance,.combat-resistances{display:none!important}
+ .combat-statuses{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0!important}
+ .combat-status{padding:3px 6px!important;font-size:8px!important}
+ .combat-energy{margin:7px 0!important;padding:7px 9px!important;border-radius:9px!important}
+ .combat-energy-head{font-size:9px!important}
+ .combat-energy-head b{font-size:12px!important}
+ .combat-energy .bar{height:6px!important;margin:5px 0 3px!important}
+ .combat-cost{font-size:8px!important}
+ .combat-box>p.combat-hint{display:none!important}
+ .combat-note{margin:5px 0!important;padding:6px 8px!important;font-size:9px!important;line-height:1.25!important}
+ .combat-action-label{margin:7px 0 5px!important;font-size:9px!important}
+ .combat-action-label span{font-size:8px!important}
+ .combat-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important}
+ .combat-actions .event-choice{min-height:42px!important;padding:5px 3px!important;font-size:9px!important;line-height:1.15!important;border-radius:8px!important}
+ .combat-actions .event-choice.retreat{grid-column:1/-1!important;min-height:34px!important}
+}
+@media(max-width:380px){
+ .combat-enemy{grid-template-columns:78px minmax(0,1fr)!important;column-gap:7px!important}
+ .combat-enemy-art{width:78px!important;height:96px!important}
+ .combat-enemy h3{font-size:13px!important}
+ .combat-vitals span{font-size:7px!important}
+ .combat-vitals b{font-size:10px!important}
+ .combat-actions .event-choice{font-size:8px!important}
+}
+
 </style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
