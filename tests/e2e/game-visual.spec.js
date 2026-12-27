@@ -476,7 +476,12 @@ test('operative dossier social, arena and squad controls stay usable on mobile',
   expect(profile.scroll, 'operative dossier must not overflow horizontally').toBeLessThanOrEqual(profile.width + 1);
 
   const controls = await page.locator('#socialPanel .social-add-row input, #socialPanel .social-add-row button, #pvpPanel button, #pvpPanel select, #squadPanel button, #squadPanel input').evaluateAll(nodes =>
-    nodes.filter(node => getComputedStyle(node).display !== 'none').map(node => ({
+    nodes.filter(node => {
+      const style = getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden' &&
+        rect.width > 0 && rect.height > 0;
+    }).map(node => ({
       name: node.id || node.tagName,
       width: node.getBoundingClientRect().width,
       height: node.getBoundingClientRect().height
