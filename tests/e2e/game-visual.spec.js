@@ -137,7 +137,7 @@ test('visible local images load successfully', async ({ page }) => {
   expect(brokenImages, 'broken images already requested by the page').toEqual([]);
 });
 
-test('inventory and workshop filters preserve all gameplay actions', async ({ page }) => {
+test('inventory and workshop filters preserve all gameplay actions', async ({ page }, testInfo) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.goto('/');
