@@ -1907,6 +1907,39 @@ button:focus-visible,[role="button"]:focus-visible{
 @media(prefers-reduced-motion:reduce){
  .command-home-top b:before,.map-sector-ring{animation:none}
 }
+
+/* Investigation thumbnails use their own authored scene, not a repeated district cover. */
+.mission-option-art[class*="mission-art-"]{
+ background-image:linear-gradient(145deg,#0b120c38,#07100bd1),url("./assets/expedition-atlas.svg")!important;
+ background-size:400% 500%!important;
+ background-repeat:no-repeat!important;
+ border-color:#87916c;
+ box-shadow:inset 0 0 0 1px #e4e0bd20,inset 0 -18px 22px #05090770,0 5px 12px #0006;
+ position:relative;
+}
+.mission-option-art[class*="mission-art-"]:after{
+ content:"";position:absolute;inset:5px;border:1px solid #d5d0a244;border-radius:4px;
+ background:linear-gradient(135deg,#d9d4a522 0 1px,transparent 1px 100%);
+ pointer-events:none;
+}
+.mission-art-station{background-position-x:0%!important}
+.mission-art-market{background-position-x:33.333%!important}
+.mission-art-park{background-position-x:66.667%!important}
+.mission-art-factory{background-position-x:100%!important}
+.mission-point-1{background-position-y:0%!important}
+.mission-point-2{background-position-y:25%!important}
+.mission-point-3{background-position-y:50%!important}
+.mission-point-4{background-position-y:75%!important}
+.mission-point-5{background-position-y:100%!important}
+#adventure .mission-option{position:relative;overflow:hidden}
+#adventure .mission-option:before{
+ content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;
+ background:linear-gradient(180deg,transparent,#b7a56b,transparent);opacity:.55;
+}
+#adventure .mission-option:focus-visible{outline-color:#e4d39a;outline-offset:3px}
+#adventure .mission-option:hover{transform:translateX(2px);border-color:#9c9566;box-shadow:0 8px 20px #0005}
+#adventure .mission-option-copy .loot-preview{font-size:8px!important;letter-spacing:.1px}
+@media(prefers-reduced-motion:reduce){#adventure .mission-option:hover{transform:none}}
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
@@ -2941,7 +2974,7 @@ function renderRegionMissions(){
  const locationImage='<div class="atlas-mission '+chosen+'"></div>';
  const locationMeta='<div class="location-overlay"><span class="eyebrow">ЛОКАЦИЯ ВЫБРАНА</span><h3>'+r.name+'</h3><p>'+r.label+' · СЛОЖНОСТЬ '+r.difficulty+'/4 · РИСК '+r.risk+'</p><button class="back" style="margin-top:10px" onclick="show(&quot;worldmap&quot;)">🗺 Открыть карту и выбрать другой район</button></div>';
  const showOptions=selectedTaskIndex===null&&!activeRun;
- const tasks=showOptions?r.tasks.map((t,i)=>'<button class="mission-option" onclick="startMission('+i+')"><span class="mission-option-art" style="background-image:linear-gradient(145deg,#10243c66,#101729cc),url(\'./assets/location-'+chosen+'.webp\')">'+t[2]+'</span><span class="mission-option-copy"><small>ТОЧКА ИССЛЕДОВАНИЯ '+String(i+1).padStart(2,'0')+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">🎁 База: '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+' · бонус за редкость события</small></span><span class="mission-option-arrow">›</span></button>').join(''):'';
+ const tasks=showOptions?r.tasks.map((t,i)=>'<button class="mission-option" onclick="startMission('+i+')"><span class="mission-option-art mission-art-'+chosen+' mission-point-'+(i+1)+'" style="background-image:linear-gradient(145deg,#10243c66,#101729cc),url(\'./assets/location-'+chosen+'.webp\')">'+t[2]+'</span><span class="mission-option-copy"><small>ТОЧКА ИССЛЕДОВАНИЯ '+String(i+1).padStart(2,'0')+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">🎁 База: '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+' · бонус за редкость события</small></span><span class="mission-option-arrow">›</span></button>').join(''):'';
  area.innerHTML='<div class="location-card">'+locationImage+locationMeta+'</div>'+(showOptions?'<div class="section mission-section-title"><h3>2. ВЫБЕРИ ЧТО ИССЛЕДОВАТЬ</h3><small>'+r.tasks.length+' точки интереса</small></div><div class="mission-options">'+tasks+'</div>':'')+'<div id="missionDetail" class="mission-detail">'+(activeRun?renderActiveMission():'<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Можно выбрать следующую точку</h3><button class="action" onclick="clearMissionSelection()">Выбрать другое исследование</button></div>')+'</div>';
  if(!showOptions){const list=area.querySelector('.mission-options'),heading=area.querySelector('.mission-section-title');if(list)list.style.display='none';if(heading)heading.style.display='none'}
  save();
