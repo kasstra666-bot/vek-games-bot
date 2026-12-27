@@ -1563,7 +1563,7 @@ function resumeServerExpedition(expedition){
  const artBase={station:0,market:4,park:8,factory:12}[regionId]||0,artIndex=enemy?.boss?({station:3,market:7,park:11,factory:15}[regionId]||0):artBase+Math.max(0,(names[regionId]||[]).indexOf(enemy?.name));
  chosen=regionId;selectedTaskIndex=index;
  const savedCombat=expedition.combat||null;
- activeRun={regionId,task:r.tasks[index],variant:index%3,event:expedition.event||null,serverRunId:expedition.runId,serverAuthoritative:true,serverEvent:!!expedition.event,combat:expedition.enemy?{
+ activeRun={regionId,task:r.tasks[index],variant:index%3,event:expedition.event||null,serverRunId:expedition.runId,serverAuthoritative:true,serverEvent:!!expedition.event,worldBoss:expedition.enemy?.worldBoss===true,combat:expedition.enemy?{
   ...enemy,...(savedCombat||{}),name:enemy.name,artIndex,enemySkill:savedCombat?.skill||enemy.skill,
   boss:!!enemy.boss,bossRegion:enemy.bossRegion||null,baseAttack:enemy.baseAttack||enemy.attack,phase:savedCombat?.phase||enemy.phase||1,
   pending:!savedCombat,serverAuthoritative:true,actionSeq:Number(expedition.actionSeq)||0,
