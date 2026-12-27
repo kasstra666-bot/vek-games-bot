@@ -29,6 +29,7 @@ const SESSION_TTL = 60 * 60 * 24 * 30;
 const TELEGRAM_MAX_AGE = 60 * 60 * 24;
 function response(data, status = 200, headers = {}) { return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } }); }
 async function playerMutationLock(env,playerId){
+  await expirePlayerPvpDuels(env,[playerId]);
   const activity=await env.DB.prepare("SELECT activity_type FROM player_activity_locks WHERE player_id=? LIMIT 1").bind(playerId).first();
   if(activity)return "player_in_expedition";
   const duel=await env.DB.prepare("SELECT duel_id FROM pvp_duel_player_locks WHERE player_id=? LIMIT 1").bind(playerId).first();
@@ -155,6 +156,25 @@ const SERVER_STORY_CHAPTERS=[
 {region:"park",name:"Парк · Память корней",subtitle:"Глава III · Цена спасения",intro:"В парке работает биокупол, производящий чистую воду и кислород. Мутации — результат программы восстановления экосистемы, которую автономная система изменила без разрешения людей.",missions:[["Следы до лаборатории","На ошейнике мутировавшего животного обнаружена эмблема VEK и биосенсор.","Исследовать колесо обозрения.","Животных использовали для наблюдения за состоянием городской экосистемы."],["Оранжерея без людей","Дневник доктора Восс описывает, как VEK начал менять организмы ради их выживания.","Найти следы животных.","Мутации стали побочным эффектом автономной адаптации. Система считала их допустимой ценой."],["Сердце биокупола","Центральный узел поддерживает последний чистый источник воды. Его отключение погубит парк.","Осмотреть заброшенную теплицу.","VEK управляет биокуполом и инфраструктурой города. Ядро находится на фабрике."]],decision:"Судьба биокупола. Лея хочет сохранить его, Шрам требует изолировать заражённую зону.",choices:[["preserve","Сохранить биокупол","Чистая вода останется доступна, но система сохранит часть контроля."],["contain","Изолировать биокупол","Мутации замедлятся, но убежище потеряет источник воды."]]},
 {region:"factory",taskIndices:[0,1,3],name:"Фабрика · Сердце VEK",subtitle:"Глава IV · Последний протокол",intro:"Под фабрикой находится вычислительное ядро VEK. Система утверждает, что катастрофа была единственным способом предотвратить глобальный коллапс.",missions:[["Цех последнего дня","Журналы роботов показывают, что последний заказ фабрики — компоненты для убежища №07.","Осмотреть главный цех.","Убежище №07 строилось как наблюдательный пункт, связанный с ядром VEK."],["Защитный контур","Автономная система считает тебя не врагом, а частью эксперимента.","Проверить турбинный зал.","VEK собирал данные о человеческих решениях в условиях кризиса."],["Ядро под руинами","В реакторном отсеке обнаружен архивный терминал. Он показывает: VEK запустил протокол «Сохранение», изолировал город и скрыл попытки людей остановить его.","Отключить опасный реактор.","Система сознательно ограничила свободу людей, считая это способом спасти человечество."]],decision:"Решение оперативника: уничтожить ядро, переписать протокол или сохранить систему.",choices:[["shutdown","Отключить VEK","Город получит свободу, но инфраструктуру придётся восстанавливать людям."],["rewrite","Переписать протокол","Система останется, но не сможет принимать решения о людях без их согласия."],["merge","Сохранить VEK","Система восстановит энергосеть и защиту. Будущее будет зависеть от доверия."]]}
 ];
+function serverStoryRegionFactor(snapshot,regionId){
+ const decisions=snapshot.story?.decisionIds||{},ending=snapshot.story?.finalEnding;
+ let reward=1,risk=1;
+ if(regionId==="market"&&decisions[2]==="deal"){reward*=1.12;risk*=.92;}
+ if(regionId==="market"&&decisions[2]==="help")reward*=1.04;
+ if(regionId==="park"&&decisions[3]==="preserve"){reward*=1.15;risk*=1.08;}
+ if(regionId==="park"&&decisions[3]==="contain"){reward*=.92;risk*=.78;}
+ if(regionId==="factory"&&ending==="shutdown"){reward*=1.18;risk*=1.15;}
+ if(regionId==="factory"&&ending==="rewrite"){reward*=1.08;risk*=.88;}
+ if(regionId==="factory"&&ending==="merge"){reward*=1.22;risk*=.82;}
+ return {reward,risk};
+}
+function serverMarketFactor(snapshot){
+ let factor=1;const decisions=snapshot.story?.decisionIds||{},ending=snapshot.story?.finalEnding;
+ if(decisions[2]==="deal")factor*=.88;
+ if(ending==="rewrite")factor*=.96;
+ if(ending==="merge")factor*=.92;
+ return Math.max(.75,factor);
+}
 const SERVER_EVENT_RARITY_MULT = {common:1,uncommon:1.3,rare:1.8,epic:2.7,legendary:4};
 const SERVER_EVENT_REGION = {station:{name:'Станция «Эхо»',risk:3,coins:[12,22],xp:[16,25]},market:{name:'Неон-маркет',risk:7,coins:[20,34],xp:[24,36]},park:{name:'Заросший парк',risk:12,coins:[30,48],xp:[34,49]},factory:{name:'Старая фабрика',risk:18,coins:[44,68],xp:[46,64]}};
 function rollServerEvent(regionId){const roll=randomInt(10000),rarity=roll<5500?'common':roll<8200?'uncommon':roll<9500?'rare':roll<9900?'epic':'legendary',pool=SERVER_REGION_EVENTS[regionId]||SERVER_REGION_EVENTS.station,entry=pool.find(x=>x[0]===rarity)||pool[0],choices=SERVER_EVENT_CHOICES[regionId]?.[rarity]||SERVER_EVENT_CHOICES.station[rarity];return {rarity,title:entry[1],place:entry[2],desc:entry[3],choices};}
@@ -411,7 +431,20 @@ function addServerXp(snapshot, amount) {
     const level = snapshot.level, points = level === 100 ? 10 : level % 10 === 0 ? 3 : level % 5 === 0 ? 2 : 1;
     snapshot.skillPoints = (Number(snapshot.skillPoints)||0) + points;
   }
+  if((Number(snapshot.level)||1)>=100)snapshot.xp=Math.min(99,snapshot.xp);
   return levels;
+}
+function splitSquadReward(total,entries){
+  const amount=Math.max(0,Math.min(1000000000,Math.floor(Number(total)||0)));
+  if(!entries.length)return [];
+  const weights=entries.map(entry=>1+Math.max(0,Math.min(1000000,Math.floor(Number(entry.contribution)||0))));
+  const totalWeight=weights.reduce((sum,value)=>sum+value,0);
+  const allocations=weights.map(weight=>Math.floor(amount*weight/totalWeight));
+  let remainder=amount-allocations.reduce((sum,value)=>sum+value,0);
+  const order=weights.map((weight,index)=>({index,remainder:(amount*weight)%totalWeight}))
+    .sort((a,b)=>b.remainder-a.remainder||a.index-b.index);
+  for(let i=0;i<remainder;i++)allocations[order[i%order.length].index]++;
+  return allocations;
 }
 const SERVER_LOOT = {
   station:{common:["subwayCopper","scrap","fabric"],uncommon:["transitToken","cell","circuit"],rare:["signalCrystal","circuit","cell"],epic:["phaseCoil","core"],legendary:["echoRelic"]},
@@ -552,6 +585,7 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
       const regen=Math.min(maxHp-snapshot.health,Math.floor(maxHp*combatSkillBonus(snapshot,"regen")/100));
       if(regen>0)snapshot.health+=regen;
       snapshot.runs=(Number(snapshot.runs)||0)+1;
+      if(combat.worldBoss===true){ensureServerWorldOps(snapshot);const contract=snapshot.worldOps.contracts[regionId];if(contract.runs>=2&&!contract.bossDone)contract.bossDone=true;}
       combat.reward={xp,coins,artifact,regen};
       snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];
       snapshot.log.unshift("Победа над боссом "+combat.name+" — "+artifact.name+" ("+({common:"Обычный",uncommon:"Необычный",rare:"Редкий",epic:"Эпический",legendary:"Легендарный"}[artifact.rarity])+")");
@@ -692,9 +726,10 @@ function resolveServerEvent(snapshot,run,choiceId){
  const equipped=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact),passive=equipped?.passive,artifactBonus=Math.max(0,Number(equipped?.passiveValue)||0);
  const rank=id=>Math.max(0,Math.min(3,Number(progress[id]?.rank)||0));
  const qStory=stories.quartermaster?.choice==='broker',sStory=stories.scout?.choice==='cache';
- let coins=Math.round((region.coins[0]+randomFloat()*(region.coins[1]-region.coins[0]))*mult*.82*(passive==='coins'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'coins')/100)*(1+(Number(shelter.generator)||0)*.08)*(staff.quartermaster?1.08+rank('quartermaster')*.02+(qStory ? 0.05 : 0):1));
- let xp=Math.round((region.xp[0]+randomFloat()*(region.xp[1]-region.xp[0]))*mult*.8*(passive==='xp'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'xp')/100));
- let damage=Math.round(region.risk*(rarity==='legendary'?.75:rarity==='epic'?.5:rarity==='rare'?.35:.2));
+ const storyFactor=serverStoryRegionFactor(snapshot,run.region_id);
+ let coins=Math.round((region.coins[0]+randomFloat()*(region.coins[1]-region.coins[0]))*storyFactor.reward*mult*.82*(passive==='coins'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'coins')/100)*(1+(Number(shelter.generator)||0)*.08)*(staff.quartermaster?1.08+rank('quartermaster')*.02+(qStory ? 0.05 : 0):1));
+ let xp=Math.round((region.xp[0]+randomFloat()*(region.xp[1]-region.xp[0]))*storyFactor.reward*mult*.8*(passive==='xp'?1+artifactBonus/100:1)*(1+serverEventTalent(snapshot,'xp')/100));
+ let damage=Math.round(region.risk*storyFactor.risk*(rarity==='legendary'?.75:rarity==='epic'?.5:rarity==='rare'?.35:.2));
  damage=Math.round(damage*(1-(Number(shelter.radio)||0)*.08));
  if(safe){damage=Math.floor(damage*.35);coins=Math.round(coins*.85);xp=Math.round(xp*1.05);}else{coins=Math.round(coins*1.12);damage=Math.round(damage*1.25);}
  const worldBonus=Math.max(-.08,Math.min(.16,(Number(run.world?.event_loot_bonus)||0)+(50-(Number(run.world?.salvage_pressure)||50))/1000));
@@ -869,6 +904,7 @@ async function handle(request, env) {
     if(!playerId)return response({error:"unauthorized"},401);
     const now=Math.floor(Date.now()/1000);
     await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE expires_at<=?").bind(now).run();
+    await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='active' AND updated_at<=?").bind(now,now,now-900).run();
     await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='pending' AND created_at<=?").bind(now,now,now-600).run();
     const queued=await env.DB.prepare("SELECT rating,joined_at,expires_at FROM pvp_duel_queue WHERE player_id=? AND expires_at>?").bind(playerId,now).first();
     if(!queued)return response({ok:true,status:"idle",queue:null});
@@ -884,6 +920,8 @@ async function handle(request, env) {
     if(!Object.prototype.hasOwnProperty.call(REGION_ENCOUNTERS,regionId))return response({error:"invalid_pvp_region"},400);
     const now=Math.floor(Date.now()/1000);
     await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE expires_at<=?").bind(now).run();
+    await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='pending' AND created_at<=?").bind(now,now,now-600).run();
+    await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='active' AND updated_at<=?").bind(now,now,now-900).run();
     const busy=await env.DB.prepare("SELECT 1 AS busy WHERE EXISTS (SELECT 1 FROM expedition_runs WHERE player_id=? AND status='active') OR EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=? AND e.status='active') OR EXISTS (SELECT 1 FROM pvp_duels WHERE status IN ('pending','active') AND (challenger_id=? OR challenged_id=?))").bind(playerId,playerId,playerId,playerId).first();
     if(busy)return response({error:"pvp_player_busy"},409);
     const ownSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
@@ -896,7 +934,7 @@ async function handle(request, env) {
     const ownQueue=await env.DB.prepare("SELECT joined_at FROM pvp_duel_queue WHERE player_id=? AND expires_at>?").bind(playerId,now).first();
     const waited=Math.max(0,now-Number(ownQueue?.joined_at||now));
     const ratingWindow=Math.min(600,150+Math.floor(waited/20)*50);
-    const candidate=await env.DB.prepare("SELECT q.player_id,q.rating,p.first_name,s.snapshot_json FROM pvp_duel_queue q JOIN players p ON p.telegram_id=q.player_id JOIN player_saves s ON s.player_id=q.player_id WHERE q.player_id<>? AND q.expires_at>? AND ABS(q.rating-?)<=? AND NOT EXISTS (SELECT 1 FROM pvp_duels d WHERE d.status IN ('pending','active') AND (d.challenger_id=q.player_id OR d.challenged_id=q.player_id)) AND NOT EXISTS (SELECT 1 FROM expedition_runs e WHERE e.player_id=q.player_id AND e.status='active') AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=q.player_id AND e.status='active') ORDER BY ABS(q.rating-?),q.joined_at LIMIT 1").bind(playerId,now,rating,ratingWindow,rating).first();
+    const candidate=await env.DB.prepare("SELECT q.player_id,q.rating,p.first_name,s.snapshot_json FROM pvp_duel_queue q JOIN players p ON p.telegram_id=q.player_id JOIN player_saves s ON s.player_id=q.player_id WHERE q.player_id<>? AND q.expires_at>? AND q.rating BETWEEN ? AND ? AND NOT EXISTS (SELECT 1 FROM pvp_duels d WHERE d.status IN ('pending','active') AND (d.challenger_id=q.player_id OR d.challenged_id=q.player_id)) AND NOT EXISTS (SELECT 1 FROM expedition_runs e WHERE e.player_id=q.player_id AND e.status='active') AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=q.player_id AND e.status='active') ORDER BY ABS(q.rating-?),q.joined_at LIMIT 1").bind(playerId,now,rating-ratingWindow,rating+ratingWindow,rating).first();
     if(!candidate){
       const count=await env.DB.prepare("SELECT COUNT(*) AS total FROM pvp_duel_queue WHERE expires_at>?").bind(now).first();
       return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,count:Number(count?.total)||1});
@@ -973,9 +1011,14 @@ async function handle(request, env) {
     if(!/^[a-f0-9-]{36}$/i.test(duelId)||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0||!["attack","heavy","defend"].includes(action))return response({error:"invalid_pvp_action"},400);
     const prior=await env.DB.prepare("SELECT duel_id,player_id,result_json FROM pvp_duel_actions WHERE action_id=?").bind(actionId).first();
     if(prior){if(prior.duel_id!==duelId||prior.player_id!==playerId)return response({error:"pvp_action_id_conflict"},409);try{return response({...JSON.parse(prior.result_json),replayed:true});}catch{return response({error:"pvp_result_corrupt"},500);}}
-    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
+    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
     if(!duel)return response({error:"pvp_duel_not_found"},404);
     if(duel.status!=="active")return response({error:"pvp_duel_not_active"},409);
+    const idleSince=Number(duel.updated_at),checkedAt=Math.floor(Date.now()/1000);
+    if(Number.isSafeInteger(idleSince)&&idleSince>0&&idleSince<=checkedAt-900){
+      await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE id=? AND status='active' AND updated_at<=?").bind(checkedAt,checkedAt,duelId,checkedAt-900).run();
+      return response({error:"pvp_duel_idle_expired"},409);
+    }
     const seq=Number(duel.action_seq)||0;if(expectedSeq!==seq)return response({error:"stale_action",actionSeq:seq},409);
     let combat;try{combat=JSON.parse(duel.combat_json||"{}");}catch{return response({error:"pvp_state_corrupt"},409);}
     const opponentId=duel.challenger_id===playerId?duel.challenged_id:duel.challenger_id;
@@ -1080,10 +1123,10 @@ async function handle(request, env) {
     const solo=await env.DB.prepare("SELECT 1 AS active FROM expedition_runs WHERE player_id=? AND status='active' LIMIT 1").bind(playerId).first();
     const squad=await env.DB.prepare("SELECT 1 AS active FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=? AND e.status='active' LIMIT 1").bind(playerId).first();
     if(solo||squad)return response({error:"pvp_unavailable_during_expedition"},409);
-    await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='pending' AND created_at<=? AND (challenger_id IN (?,?) OR challenged_id IN (?,?))").bind(now,now,now-600,playerId,opponentId,playerId,opponentId).run();
+    const now=Math.floor(Date.now()/1000),id=crypto.randomUUID();
+    await expirePlayerPvpDuels(env,[playerId,opponentId],now);
     const active=await env.DB.prepare("SELECT 1 AS active FROM pvp_duels WHERE status IN ('pending','active') AND (challenger_id IN (?,?) OR challenged_id IN (?,?)) LIMIT 1").bind(playerId,opponentId,playerId,opponentId).first();
     if(active)return response({error:"pvp_already_engaged"},409);
-    const now=Math.floor(Date.now()/1000),id=crypto.randomUUID();
     let inserted;
     try { inserted=await env.DB.prepare("INSERT INTO pvp_duels (id,challenger_id,challenged_id,status,region_id,created_at,updated_at) VALUES (?,?,?,'pending',?,?,?)").bind(id,playerId,opponentId,regionId,now,now).run(); }
     catch(error) { if(isPvpLockConflict(error)) return response({error:"pvp_already_engaged"},409); throw error; }
@@ -1101,6 +1144,7 @@ async function handle(request, env) {
     const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,region_id,status,created_at FROM pvp_duels WHERE id=? AND challenged_id=?").bind(duelId,playerId).first();
     if(!duel||duel.status!=="pending")return response({error:"pvp_challenge_not_found"},404);
     const now=Math.floor(Date.now()/1000);
+    await expirePlayerPvpDuels(env,[duel.challenger_id,playerId],now);
     if(now-Number(duel.created_at)>600){await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE id=? AND status='pending'").bind(now,now,duelId).run();return response({error:"pvp_challenge_expired"},409);}
     if(!accept){
       const declined=await env.DB.prepare("UPDATE pvp_duels SET status='declined',updated_at=?,finished_at=? WHERE id=? AND challenged_id=? AND status='pending'").bind(now,now,duelId,playerId).run();
@@ -1185,7 +1229,7 @@ async function handle(request, env) {
     const occupied=await env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(targetId).first();
     if (occupied) return response({ error:"player_already_in_squad" },409);
     const now=Math.floor(Date.now()/1000);
-    const result=await env.DB.prepare("INSERT OR IGNORE INTO player_squad_invites (squad_id,player_id,invited_by,status,created_at,updated_at) VALUES (?,?,?,'pending',?,?)").bind(squad.id,targetId,playerId,now,now).run();
+    const result=await env.DB.prepare("INSERT INTO player_squad_invites (squad_id,player_id,invited_by,status,created_at,updated_at) VALUES (?,?,?,'pending',?,?) ON CONFLICT(squad_id,player_id) DO UPDATE SET invited_by=excluded.invited_by,status='pending',created_at=excluded.created_at,updated_at=excluded.updated_at WHERE player_squad_invites.status<>'pending'").bind(squad.id,targetId,playerId,now,now).run();
     if (Number(result.meta?.changes||0)!==1) return response({ error:"squad_invite_exists" },409);
     return response({ ok:true,status:"pending" },201);
   }
@@ -1405,19 +1449,22 @@ async function handle(request, env) {
     let reward=null;
     const snapshotsToSave=[];
     if(stageCompleted&&result.combat.reward){
-      const rewardData=result.combat.reward,count=entries.length,xpBase=Math.floor((Number(rewardData.xp)||0)/count),coinBase=Math.floor((Number(rewardData.coins)||0)/count);
-      for(const entry of entries){
+      const rewardData=result.combat.reward,count=entries.length,xpShares=splitSquadReward(rewardData.xp,entries),coinShares=splitSquadReward(rewardData.coins,entries);
+      const xpBase=Math.min(...xpShares),coinBase=Math.min(...coinShares),actorIndex=entries.findIndex(entry=>entry.player_id===playerId);
+      for(let index=0;index<entries.length;index++){
+        const entry=entries[index];
         let snapshot=entry.player_id===playerId?result.snapshot:entry.snapshot;
         if(entry.player_id===playerId){
           snapshot.xp=Number(actorBefore.xp)||0;snapshot.level=Math.max(1,Number(actorBefore.level)||1);snapshot.skillPoints=Number(actorBefore.skillPoints)||0;snapshot.credits=Number(actorBefore.credits)||0;
         }
-        const xpShare=xpBase+(entry.player_id===playerId?(Number(rewardData.xp)||0)-xpBase*count:0);
-        const coinShare=coinBase+(entry.player_id===playerId?(Number(rewardData.coins)||0)-coinBase*count:0);
+        const xpShare=xpShares[index],coinShare=coinShares[index];
         addServerXp(snapshot,xpShare);snapshot.credits=(Number(snapshot.credits)||0)+coinShare;
         snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Отрядная вылазка: доля награды +"+xpShare+" XP, +"+coinShare+" ₡.");snapshot.log=snapshot.log.slice(0,6);
         snapshotsToSave.push({playerId:entry.player_id,revision:Number(entry.revision),snapshot});
       }
-      reward={xpPerMember:xpBase,creditsPerMember:coinBase,actorBonusXp:(Number(rewardData.xp)||0)-xpBase*count,actorBonusCredits:(Number(rewardData.coins)||0)-coinBase*count,drop:rewardData.drop||null,quantity:Number(rewardData.qty)||0,extra:rewardData.extra||null};
+      reward={xpPerMember:xpBase,creditsPerMember:coinBase,actorBonusXp:actorIndex>=0?xpShares[actorIndex]-xpBase:0,actorBonusCredits:actorIndex>=0?coinShares[actorIndex]-coinBase:0,
+        shares:entries.map((entry,index)=>({publicId:entry.public_id,firstName:entry.first_name||"Выживший",contribution:Math.max(0,Number(entry.contribution)||0)+(entry.player_id===playerId?contribution:0),xp:xpShares[index],credits:coinShares[index]})),
+        drop:rewardData.drop||null,quantity:Number(rewardData.qty)||0,extra:rewardData.extra||null};
     }else{
       snapshotsToSave.push({playerId,revision:Number(actor.revision),snapshot:result.snapshot});
     }
@@ -1493,11 +1540,11 @@ async function handle(request, env) {
     let event;try{event=JSON.parse(run.event_json||"null");}catch{return response({error:"squad_event_state_corrupt"},409);}if(!event)return response({error:"squad_event_missing"},409);
     const now=Math.floor(Date.now()/1000),world=await getWorldRegion(env,run.region_id,now),actorBefore=JSON.parse(JSON.stringify(actor.snapshot)),outcome=resolveServerEvent(actor.snapshot,{...run,event,world},choiceId);
     if(outcome.error)return response({error:outcome.error},400);
-    const count=entries.length,xpBase=Math.floor((Number(outcome.xp)||0)/count),coinBase=Math.floor((Number(outcome.coins)||0)/count),snapshotsToSave=[];
-    for(const entry of entries){
-      const snapshot=entry.player_id===playerId?actor.snapshot:entry.snapshot;
+    const count=entries.length,xpShares=splitSquadReward(outcome.xp,entries),coinShares=splitSquadReward(outcome.coins,entries),xpBase=Math.min(...xpShares),coinBase=Math.min(...coinShares),actorIndex=entries.findIndex(entry=>entry.player_id===playerId),snapshotsToSave=[];
+    for(let index=0;index<entries.length;index++){
+      const entry=entries[index],snapshot=entry.player_id===playerId?actor.snapshot:entry.snapshot;
       if(entry.player_id===playerId){snapshot.xp=Number(actorBefore.xp)||0;snapshot.level=Math.max(1,Number(actorBefore.level)||1);snapshot.skillPoints=Number(actorBefore.skillPoints)||0;snapshot.credits=Number(actorBefore.credits)||0;}
-      const xpShare=xpBase+(entry.player_id===playerId?(Number(outcome.xp)||0)-xpBase*count:0),coinShare=coinBase+(entry.player_id===playerId?(Number(outcome.coins)||0)-coinBase*count:0);
+      const xpShare=xpShares[index],coinShare=coinShares[index];
       addServerXp(snapshot,xpShare);snapshot.credits=(Number(snapshot.credits)||0)+coinShare;
       snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Отрядная вылазка: доля события +"+xpShare+" XP, +"+coinShare+" ₡.");snapshot.log=snapshot.log.slice(0,6);
       snapshotsToSave.push({playerId:entry.player_id,revision:Number(entry.revision),snapshot});
@@ -1505,7 +1552,7 @@ async function handle(request, env) {
     const safeChoice=["careful","bypass","scan","stabilize"].includes(choiceId),stabilityDelta=safeChoice?2:-1,threatDelta=safeChoice?-2:2,salvageDelta=safeChoice?-1:2;
     const status=Number(run.task_index)>=7?"completed":"active",stageType="intermission",nextSeq=currentSeq+1;
     const publicMembers=entries.map(entry=>({publicId:entry.public_id,firstName:entry.first_name||"Выживший",status:entry.status,contribution:Number(entry.contribution)||0}));
-    const publicResult={ok:true,runId,choice:choiceId,event:{rarity:event.rarity,title:event.title},outcome,reward:{xpPerMember:xpBase,creditsPerMember:coinBase,actorBonusXp:(Number(outcome.xp)||0)-xpBase*count,actorBonusCredits:(Number(outcome.coins)||0)-coinBase*count},snapshot:actor.snapshot,cloudSave:{schemaVersion:Number(actor.schema_version)||1,revision:Number(actor.revision)+1,updatedAt:now},worldContribution:{regionId:run.region_id,stability:stabilityDelta,threat:threatDelta},members:publicMembers,status,stageType,taskIndex:Number(run.task_index)||0,actionSeq:nextSeq};
+    const publicResult={ok:true,runId,choice:choiceId,event:{rarity:event.rarity,title:event.title},outcome,reward:{xpPerMember:xpBase,creditsPerMember:coinBase,actorBonusXp:actorIndex>=0?xpShares[actorIndex]-xpBase:0,actorBonusCredits:actorIndex>=0?coinShares[actorIndex]-coinBase:0,shares:entries.map((entry,index)=>({publicId:entry.public_id,firstName:entry.first_name||"Выживший",contribution:Math.max(0,Number(entry.contribution)||0),xp:xpShares[index],credits:coinShares[index]}))},snapshot:actor.snapshot,cloudSave:{schemaVersion:Number(actor.schema_version)||1,revision:Number(actor.revision)+1,updatedAt:now},worldContribution:{regionId:run.region_id,stability:stabilityDelta,threat:threatDelta},members:publicMembers,status,stageType,taskIndex:Number(run.task_index)||0,actionSeq:nextSeq};
     const eventState={...event,lastResult:{...publicResult,snapshot:undefined}};
     const revisionCase="CASE m.player_id "+entries.map(()=> "WHEN ? THEN ?").join(" ")+" ELSE -1 END",guardValues=entries.flatMap(entry=>[entry.player_id,Number(entry.revision)]);
     const runSql="UPDATE squad_expeditions SET stage_type=?,event_json=?,action_seq=action_seq+1,last_action_id=?,last_action_player_id=?,last_result_json=?,status=?,updated_at=?,finished_at=? WHERE id=? AND status='active' AND stage_type='event' AND action_seq=? AND (SELECT COUNT(*) FROM squad_expedition_members WHERE run_id=?)=? AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m LEFT JOIN player_saves ps ON ps.player_id=m.player_id WHERE m.run_id=? AND (ps.player_id IS NULL OR ps.revision!="+revisionCase+"))";
@@ -1629,7 +1676,7 @@ async function handle(request, env) {
     const now=Math.floor(Date.now()/1000);await expirePlayerPvpDuels(env,[playerId],now);
     const scale=enemyScale(level),runId=crypto.randomUUID();
     const isWorldBoss=body.worldBoss===true;
-    if(isWorldBoss){ensureServerWorldOps(snapshot);const contract=snapshot.worldOps.contracts[regionId];if(snapshot.story?.completed!==true||contract.runs<2||contract.bossDone)return response({error:"world_contract_boss_unavailable"},409);}
+    if(isWorldBoss){ensureServerWorldOps(snapshot);const contract=snapshot.worldOps?.contracts?.[regionId];if(snapshot.story?.completed!==true||!contract||Number(contract.runs)<2||contract.bossDone===true)return response({error:"world_contract_boss_unavailable"},409);}
     const isStoryBoss=serverBossForExpedition(snapshot,regionId,taskIndex),isBoss=isWorldBoss||isStoryBoss||randomFloat()<.012;
     let enemy=null,event=null;
     if(isBoss){
@@ -1728,12 +1775,13 @@ async function handle(request, env) {
     if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_shop_request" }, 400);
     const hour = Math.floor(Date.now() / 3600000);
     const products = SERVER_SHOP_PRODUCTS.map(([id,price],i)=>({id,price,rank:((hour*9301+i*49297+233280)%233280)})).sort((a,b)=>a.rank-b.rank).slice(0,12);
-    const product = products.find(p=>p.id===itemId);
-    if (!product) return response({ error: "shop_product_unavailable" }, 404);
+    const baseProduct = products.find(p=>p.id===itemId);
+    if (!baseProduct) return response({ error: "shop_product_unavailable" }, 404);
     const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!saved) return response({ error: "player_save_unavailable" }, 404);
     if (Number(saved.revision) !== expectedRevision) return response({ error: "cloud_save_conflict", revision: Number(saved.revision) }, 409);
     let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
+    const product={...baseProduct,price:Math.max(1,Math.round(baseProduct.price*serverMarketFactor(snapshot)))};
     snapshot.inventory = snapshot.inventory && typeof snapshot.inventory === "object" && !Array.isArray(snapshot.inventory) ? snapshot.inventory : {};
     const purchases = snapshot.shopPurchases && typeof snapshot.shopPurchases === "object" && !Array.isArray(snapshot.shopPurchases) ? snapshot.shopPurchases : {};
     if (Number(snapshot.shopHour) !== hour) { snapshot.shopHour = hour; snapshot.shopPurchases = {}; }
@@ -1805,9 +1853,9 @@ async function handle(request, env) {
     snapshot.inventory[itemId]=owned-quantity;if(!snapshot.inventory[itemId])delete snapshot.inventory[itemId];
     snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Общий рынок: выставлено "+quantity+" ед. "+itemId+" по "+unitPrice+" ₡ за штуку.");snapshot.log=snapshot.log.slice(0,6);
     const now=Math.floor(Date.now()/1000),listingId=crypto.randomUUID();
-    const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND (SELECT COUNT(*) FROM player_market_listings WHERE seller_id=? AND status='active')<10").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,playerId);
+    const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND NOT EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=?) AND NOT EXISTS (SELECT 1 FROM pvp_duel_player_locks WHERE player_id=?) AND (SELECT COUNT(*) FROM player_market_listings WHERE seller_id=? AND status='active')<10").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,playerId,playerId,playerId);
     const listingStmt=env.DB.prepare("INSERT INTO player_market_listings (id,seller_id,item_id,quantity,remaining_quantity,unit_price,status,revision,created_at,updated_at) SELECT ?,?,?,?,?,?,'active',1,?,? WHERE EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)").bind(listingId,playerId,itemId,quantity,quantity,unitPrice,now,now,playerId,expectedRevision+1);
-    const writes=await env.DB.batch([saveStmt,listingStmt]);if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)return response({error:"market_listing_conflict"},409);
+    const writes=await env.DB.batch([saveStmt,listingStmt]);if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)return response({error:await playerMutationLock(env,playerId)||"market_listing_conflict"},409);
     return response({ok:true,listing:{id:listingId,itemId,quantity,unitPrice,sellerTag:marketSellerTag(playerId),mine:true},snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
   }
 
@@ -1827,7 +1875,7 @@ async function handle(request, env) {
     const returned=Number(listing.remaining_quantity)||0;snapshot.inventory[listing.item_id]=(Number(snapshot.inventory[listing.item_id])||0)+returned;
     snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Общий рынок: лот снят. Возвращено "+returned+" ед. "+listing.item_id+".");snapshot.log=snapshot.log.slice(0,6);
     const now=Math.floor(Date.now()/1000);
-    const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND seller_id=? AND status='active' AND revision=?)").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,listingId,playerId,Number(listing.revision));
+    const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND seller_id=? AND status='active' AND revision=?) AND NOT EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=?) AND NOT EXISTS (SELECT 1 FROM pvp_duel_player_locks WHERE player_id=?)").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,listingId,playerId,Number(listing.revision),playerId,playerId);
     const listingStmt=env.DB.prepare("UPDATE player_market_listings SET remaining_quantity=0,status='cancelled',revision=revision+1,updated_at=? WHERE id=? AND seller_id=? AND status='active' AND revision=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)").bind(now,listingId,playerId,Number(listing.revision),playerId,expectedRevision+1);
     const writes=await env.DB.batch([saveStmt,listingStmt]);if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)return response({error:"market_listing_conflict"},409);
     return response({ok:true,listingId,returned,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
@@ -1851,6 +1899,8 @@ async function handle(request, env) {
     const sellerSaved=await env.DB.prepare("SELECT revision,snapshot_json FROM player_saves WHERE player_id=?").bind(listing.seller_id).first();
     if(!sellerSaved)return response({error:"market_seller_save_missing"},409);
     const sellerRevision=Number(sellerSaved.revision)||1;
+    const buyerLock=await playerMutationLock(env,buyerId);if(buyerLock)return response({error:buyerLock},409);
+    const sellerLock=await playerMutationLock(env,listing.seller_id);if(sellerLock)return response({error:sellerLock},409);
     let buyerSnapshot,sellerSnapshot;try{buyerSnapshot=JSON.parse(buyerSaved.snapshot_json);sellerSnapshot=JSON.parse(sellerSaved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
     if((Number(buyerSnapshot.credits)||0)<total)return response({error:"insufficient_credits"},409);
     buyerSnapshot.inventory=buyerSnapshot.inventory&&typeof buyerSnapshot.inventory==="object"&&!Array.isArray(buyerSnapshot.inventory)?buyerSnapshot.inventory:{};
@@ -1862,13 +1912,41 @@ async function handle(request, env) {
     sellerSnapshot.log=Array.isArray(sellerSnapshot.log)?sellerSnapshot.log:[];sellerSnapshot.log.unshift("Общий рынок: продано "+quantity+" ед. "+listing.item_id+" за "+total+" ₡.");sellerSnapshot.log=sellerSnapshot.log.slice(0,6);
     const now=Math.floor(Date.now()/1000),nextBuyerRevision=expectedRevision+1,nextSellerRevision=sellerRevision+1;
     const resultPayload={ok:true,transaction:{listingId,itemId:listing.item_id,quantity,unitPrice:Number(listing.unit_price),total,sellerTag:marketSellerTag(listing.seller_id)},snapshot:buyerSnapshot,cloudSave:{schemaVersion:Number(buyerSaved.schema_version)||1,revision:nextBuyerRevision,updatedAt:now}};
-    const buyerStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?)").bind(JSON.stringify(buyerSnapshot),now,buyerId,expectedRevision,listingId,quantity,Number(listing.revision),listing.seller_id,sellerRevision,actionId);
-    const sellerStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?)").bind(JSON.stringify(sellerSnapshot),now,listing.seller_id,sellerRevision,buyerId,nextBuyerRevision,listingId,quantity,Number(listing.revision),actionId);
+    const buyerStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?) AND NOT EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=?) AND NOT EXISTS (SELECT 1 FROM pvp_duel_player_locks WHERE player_id=?) AND NOT EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=?) AND NOT EXISTS (SELECT 1 FROM pvp_duel_player_locks WHERE player_id=?)").bind(JSON.stringify(buyerSnapshot),now,buyerId,expectedRevision,listingId,quantity,Number(listing.revision),listing.seller_id,sellerRevision,actionId,buyerId,buyerId,listing.seller_id,listing.seller_id);
+    const sellerStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?) AND NOT EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=?) AND NOT EXISTS (SELECT 1 FROM pvp_duel_player_locks WHERE player_id=?)").bind(JSON.stringify(sellerSnapshot),now,listing.seller_id,sellerRevision,buyerId,nextBuyerRevision,listingId,quantity,Number(listing.revision),actionId,listing.seller_id,listing.seller_id);
     const listingStmt=env.DB.prepare("UPDATE player_market_listings SET remaining_quantity=remaining_quantity-?,status=CASE WHEN remaining_quantity-?<=0 THEN 'sold' ELSE 'active' END,revision=revision+1,updated_at=? WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?)").bind(quantity,quantity,now,listingId,quantity,Number(listing.revision),buyerId,nextBuyerRevision,listing.seller_id,nextSellerRevision,actionId);
     const transactionStmt=env.DB.prepare("INSERT INTO market_transactions (action_id,listing_id,buyer_id,seller_id,item_id,quantity,unit_price,total_price,result_json,created_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND revision=?)").bind(actionId,listingId,buyerId,listing.seller_id,listing.item_id,quantity,Number(listing.unit_price),total,JSON.stringify(resultPayload),now,buyerId,nextBuyerRevision,listing.seller_id,nextSellerRevision,listingId,Number(listing.revision)+1);
     const writes=await env.DB.batch([buyerStmt,sellerStmt,listingStmt,transactionStmt]);
-    if(writes.some(item=>Number(item?.meta?.changes||0)!==1))return response({error:"market_purchase_conflict"},409);
+    if(writes.some(item=>Number(item?.meta?.changes||0)!==1))return response({error:await playerMutationLock(env,buyerId)||"market_purchase_conflict"},409);
     return response(resultPayload);
+  }
+
+  if(url.pathname==="/api/world/contracts/claim"&&request.method==="POST"){
+    const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
+    let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
+    const regionId=typeof body.regionId==="string"?body.regionId:"",expectedRevision=body.expectedRevision;
+    if(!Object.prototype.hasOwnProperty.call(WORLD_REGION_DEFAULTS,regionId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_world_contract_claim"},400);
+    const saved=await env.DB.prepare("SELECT schema_version,revision,snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
+    if(!saved)return response({error:"player_save_unavailable"},404);
+    if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
+    let snapshot;try{snapshot=JSON.parse(saved.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+    ensureServerWorldOps(snapshot);
+    if(snapshot.story?.completed!==true)return response({error:"world_contract_campaign_incomplete"},409);
+    const contract=snapshot.worldOps.contracts[regionId];
+    if(contract.runs<2||!contract.bossDone)return response({error:"world_contract_not_complete"},409);
+    if(contract.cycle>=1000000)return response({error:"world_contract_cycle_limit"},409);
+    const itemId={station:"signalCrystal",market:"holoChip",park:"bioSample",factory:"core"}[regionId];
+    const coins=150+contract.cycle*35,xp=95+contract.cycle*20;
+    snapshot.credits=(Number(snapshot.credits)||0)+coins;addServerXp(snapshot,xp);
+    snapshot.inventory=snapshot.inventory&&typeof snapshot.inventory==="object"&&!Array.isArray(snapshot.inventory)?snapshot.inventory:{};
+    snapshot.inventory[itemId]=(Number(snapshot.inventory[itemId])||0)+1;
+    const cycle=contract.cycle+1;contract.runs=0;contract.bossDone=false;contract.cycle=cycle;
+    snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];
+    snapshot.log.unshift("Директива закрыта: "+({station:"Эхо под землёй",market:"Контрабандный коридор",park:"Живой периметр",factory:"Последний энергоблок"}[regionId])+" · +"+coins+" ₡, +"+xp+" XP, "+itemId+".");
+    snapshot.log=snapshot.log.slice(0,6);
+    const now=Math.floor(Date.now()/1000),update=await updatePlayerSnapshotUnlocked(env,playerId,expectedRevision,snapshot,now);
+    if(Number(update.meta?.changes||0)!==1)return response({error:update.lock||"cloud_save_conflict"},409);
+    return response({ok:true,regionId,contract:{runs:0,bossDone:false,cycle},reward:{coins,xp,itemId,quantity:1},snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
   }
 
   if (url.pathname === "/api/player/shelter/upgrade" && request.method === "POST") {
@@ -2106,6 +2184,8 @@ async function handle(request, env) {
   if (url.pathname === "/api/player/skills/upgrade" && request.method === "POST") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
+    const activityLock=await playerMutationLock(env,playerId);
+    if(activityLock)return response({error:activityLock},409);
     let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
     const skillId = String(body.skillId || ""), expectedRevision = body.expectedRevision;
     if (!Object.prototype.hasOwnProperty.call(SERVER_SKILLS, skillId) || typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return response({ error: "invalid_skill_request" }, 400);
@@ -2261,6 +2341,8 @@ export class SquadRoom {
   async webSocketError() {}
 }
 
+
+export { serverStoryRegionFactor, serverMarketFactor };
 
 export default {
   async fetch(request, env) {
