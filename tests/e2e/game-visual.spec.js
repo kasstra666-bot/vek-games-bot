@@ -187,6 +187,61 @@ test('combat HUD fixture stays readable and contained on mobile and desktop', as
   expect(sizes.combat).toBeLessThanOrEqual(sizes.viewport + 1);
 });
 
+test('combat creature atlas maps twelve enemies to district-specific visual frames', async ({ page }) => {
+  await page.goto('/');
+  const atlasResponse = await page.request.get('/assets/combat-atlas.svg');
+  expect(atlasResponse.ok()).toBeTruthy();
+  const atlasSource = await atlasResponse.text();
+  expect((atlasSource.match(/<g transform="translate\\(/g) || []).length).toBe(16);
+
+  const frames = await page.evaluate(() => {
+    const regions = [
+      ['enemy-station', [0, 1, 2]],
+      ['enemy-market', [4, 5, 6]],
+      ['enemy-park', [8, 9, 10]],
+      ['enemy-factory', [12, 13, 14]]
+    ];
+    return regions.flatMap(([regionClass, indices]) => indices.map(index => {
+      const holder = document.createElement('div');
+      holder.innerHTML = window.combatArtMarkup({ name: 'Проверка атласа', artIndex: index });
+      const art = holder.firstElementChild;
+      return {
+        index: Number(art.dataset.artIndex),
+        kind: art.dataset.artKind,
+        regionClass: [...art.classList].find(name => name.startsWith('enemy-')),
+        position: art.style.backgroundPosition
+      };
+    }));
+  });
+
+  expect(frames).toHaveLength(12);
+  expect(new Set(frames.map(frame => frame.position)).size).toBe(12);
+  for (const frame of frames) {
+    expect(frame.kind).toBe('enemy');
+    expect(frame.regionClass).toBeTruthy();
+  }
+  expect(frames.filter(frame => frame.regionClass === 'enemy-station')).toHaveLength(3);
+  expect(frames.filter(frame => frame.regionClass === 'enemy-market')).toHaveLength(3);
+  expect(frames.filter(frame => frame.regionClass === 'enemy-park')).toHaveLength(3);
+  expect(frames.filter(frame => frame.regionClass === 'enemy-factory')).toHaveLength(3);
+
+  const bosses = await page.evaluate(() => [3, 7, 11, 15].map((index, i) => {
+    const holder = document.createElement('div');
+    holder.innerHTML = window.combatArtMarkup({
+      name: 'Босс атласа', artIndex: index, boss: true,
+      bossRegion: ['station', 'market', 'park', 'factory'][i], phase: 1
+    });
+    const art = holder.firstElementChild;
+    return { kind: art.dataset.artKind, boss: art.classList.contains('boss-art') };
+  }));
+  expect(bosses).toEqual([
+    { kind: 'boss', boss: true },
+    { kind: 'boss', boss: true },
+    { kind: 'boss', boss: true },
+    { kind: 'boss', boss: true }
+  ]);
+});
+
 test('story chapter renders its NPC dossier without changing story progression', async ({ page }) => {
   await page.goto('/');
   await page.locator('.more-nav-trigger').click();
