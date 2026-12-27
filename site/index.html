@@ -1246,7 +1246,44 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 /* Override the legacy compact portrait rule with the full combat art frame. */
 @media(max-width:600px){.active-mission:has(.combat-box:not(.combat-win)) .combat-enemy-art{width:100%!important;height:100%!important;min-height:156px!important;margin:0!important;background-size:400% 400%!important;border-radius:2px!important}}
 @media(max-width:360px){.active-mission:has(.combat-box:not(.combat-win)) .combat-enemy-art{min-height:140px!important}}
-</style></head>
+</style>
+<style id="expedition-visual-pass-2026">
+/* Expedition field dossier: distinct point art, threat telemetry and mobile-first hierarchy */
+#adventure .location-card{border-color:#667052;background:#101710;box-shadow:0 18px 38px #0009,inset 0 0 0 1px #ffffff08}
+#adventure .location-card .atlas-mission{height:276px;filter:saturate(.78) contrast(1.16);background-position:center 43%}
+#adventure .location-overlay{padding:55px 16px 15px;background:linear-gradient(0deg,#0b110cf7 0%,#0b110ce8 48%,#0b110c00 100%)}
+#adventure .location-overlay h3{font-size:clamp(22px,5vw,29px);letter-spacing:-.45px;text-shadow:0 3px 12px #000}
+#adventure .location-overlay>p{font-size:9px;letter-spacing:.8px;color:#d2d7c9}
+#adventure .sector-readout{display:grid;grid-template-columns:minmax(0,1fr) 86px;align-items:center;gap:4px 12px;margin-top:11px;padding:9px 10px;border:1px solid #a4a17a38;border-radius:7px;background:linear-gradient(100deg,#1b251bd9,#111912e8);box-shadow:inset 0 1px #ffffff0a}
+#adventure .sector-readout>span:first-child{display:flex;flex-direction:column;gap:3px}
+#adventure .sector-readout small{font-size:7px;letter-spacing:1.1px;color:#9eaa94}
+#adventure .sector-readout b{font-size:10px;letter-spacing:1.2px;color:#e1d09c}
+#adventure .sector-threat{display:flex;gap:4px;align-items:center}
+#adventure .sector-threat i{display:block;height:7px;flex:1;border:1px solid #647052;border-radius:2px;background:#182119}
+#adventure .sector-threat i.on{border-color:#c28c54;background:linear-gradient(180deg,#d4a46b,#81503a);box-shadow:0 0 8px #c58b4a55}
+#adventure .sector-signal{grid-column:1/-1;color:#9fca81;font-size:7px;letter-spacing:1px}
+#adventure .mission-section-title{margin-top:20px;padding:0 2px 10px;border-color:#596248}
+#adventure .mission-section-title h3{font-size:12px;letter-spacing:1px;color:#e5e5d7}
+#adventure .mission-section-title small{font-size:8px;letter-spacing:.8px;color:#c3b17e}
+#adventure .mission-options{gap:9px}
+#adventure .mission-option{grid-template-columns:100px minmax(0,1fr) 18px;min-height:104px;padding:7px;gap:11px;border-color:#46523e;border-radius:9px;background:linear-gradient(105deg,#202a20,#111811);box-shadow:0 5px 14px #0004;transition:transform .18s,border-color .18s,background .18s}
+#adventure .mission-option:active{transform:scale(.99)}
+#adventure .mission-option-art{position:relative;display:flex!important;flex-direction:column;align-items:flex-start;justify-content:flex-end;width:100px!important;min-width:100px!important;height:88px!important;overflow:hidden;padding:7px;border:1px solid #71805b;border-radius:6px;background-color:#172117;background-size:cover;background-position:center;box-shadow:inset 0 -35px 25px #080d09a8}
+#adventure .mission-option-art i{font-size:23px;font-style:normal;line-height:1.1;filter:drop-shadow(0 2px 4px #000)}
+#adventure .mission-option-art small{margin-top:4px;color:#e4d39e;font-size:7px;letter-spacing:1.2px;font-weight:900}
+#adventure .mission-option-copy{gap:4px;padding:3px 0}
+#adventure .mission-option-copy>small:first-child{font-size:7px;letter-spacing:.8px;color:#bcae80}
+#adventure .mission-option-copy b{font-size:12px;line-height:1.25;color:#f0eee1}
+#adventure .mission-option-copy em{font-size:9px;line-height:1.4;color:#b9c2b1}
+#adventure .mission-option-copy .loot-preview{display:block;margin-top:3px;font-size:8px;color:#a9d39a!important;letter-spacing:.1px}
+#adventure .mission-option-copy .loot-preview span{color:#84927d}
+#adventure .mission-option-arrow{font-size:17px;color:#d1bd7d}
+#adventure .mission-option.selected{border-color:#d4b36c;background:linear-gradient(105deg,#303b27,#172118);box-shadow:0 0 0 1px #d4b36c40,0 7px 18px #0006}
+@media(max-width:390px){#adventure .location-card .atlas-mission{height:238px}#adventure .location-overlay{padding:45px 12px 12px}#adventure .mission-option{grid-template-columns:82px minmax(0,1fr) 13px;gap:8px;min-height:94px;padding:6px}#adventure .mission-option-art{width:82px!important;min-width:82px!important;height:80px!important}#adventure .mission-option-copy b{font-size:11px}#adventure .mission-option-copy em{font-size:8px}#adventure .mission-option-copy .loot-preview{font-size:7px}}
+@media(min-width:600px){#adventure .mission-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}#adventure .mission-option{grid-template-columns:94px minmax(0,1fr) 16px;min-height:112px}#adventure .mission-option-art{width:94px!important;min-width:94px!important;height:96px!important}}
+@media(prefers-reduced-motion:reduce){#adventure .mission-option{transition:none}}
+</style>
+</head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
 <section id="home" class="panel active command-home">
@@ -2317,9 +2354,10 @@ function renderRegionMissions(){
  const regionGrid=document.querySelector('.region-grid');
  if(regionGrid){regionGrid.style.display='none';if(regionGrid.previousElementSibling)regionGrid.previousElementSibling.style.display='none'}
  const locationImage='<div class="atlas-mission '+chosen+'"></div>';
- const locationMeta='<div class="location-overlay"><span class="eyebrow">ЛОКАЦИЯ ВЫБРАНА</span><h3>'+r.name+'</h3><p>'+r.label+' · СЛОЖНОСТЬ '+r.difficulty+'/4 · РИСК '+r.risk+'</p><button class="back" style="margin-top:10px" onclick="show(&quot;worldmap&quot;)">🗺 Открыть карту и выбрать другой район</button></div>';
+ const threatMeter=[1,2,3,4].map(n=>'<i class="'+(n<=r.difficulty?'on':'')+'"></i>').join('');
+ const locationMeta='<div class="location-overlay"><span class="eyebrow">ЛОКАЦИЯ ВЫБРАНА · ОПЕРАТИВНАЯ СВОДКА</span><h3>'+r.name+'</h3><p>'+r.label+' · СЛОЖНОСТЬ '+r.difficulty+'/4 · РИСК '+r.risk+'</p><div class="sector-readout"><span><small>УРОВЕНЬ УГРОЗЫ</small><b>'+(['НИЗКИЙ','УМЕРЕННЫЙ','ВЫСОКИЙ','КРИТИЧЕСКИЙ'][r.difficulty-1]||'НЕИЗВЕСТЕН')+'</b></span><div class="sector-threat" aria-label="Уровень угрозы '+r.difficulty+' из 4">'+threatMeter+'</div><span class="sector-signal">● СИГНАЛ АКТИВЕН</span></div><button class="back" style="margin-top:10px" onclick="show(&quot;worldmap&quot;)">🗺 Открыть карту и выбрать другой район</button></div>';
  const showOptions=selectedTaskIndex===null&&!activeRun;
- const tasks=showOptions?r.tasks.map((t,i)=>'<button class="mission-option" onclick="startMission('+i+')"><span class="mission-option-art" style="background-image:linear-gradient(145deg,#10243c66,#101729cc),url(\'./assets/location-'+chosen+'.webp\')">'+t[2]+'</span><span class="mission-option-copy"><small>ТОЧКА ИССЛЕДОВАНИЯ '+String(i+1).padStart(2,'0')+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">🎁 База: '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+' · бонус за редкость события</small></span><span class="mission-option-arrow">›</span></button>').join(''):'';
+ const tasks=showOptions?r.tasks.map((t,i)=>'<button class="mission-option" data-point="'+i+'" onclick="startMission('+i+')"><span class="mission-option-art" style="background-image:linear-gradient(90deg,#10170dd9 0%,#10170d35 100%),url(\\'./assets/scene-'+(i+1)+'.webp\\')"><i>'+t[2]+'</i><small>ТОЧКА '+String(i+1).padStart(2,'0')+'</small></span><span class="mission-option-copy"><small>МАРШРУТ · '+r.name.toUpperCase()+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">📦 '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+' <span>· гарантированная база</span></small></span><span class="mission-option-arrow">⌖</span></button>').join(''):'';
  area.innerHTML='<div class="location-card">'+locationImage+locationMeta+'</div>'+(showOptions?'<div class="section mission-section-title"><h3>2. ВЫБЕРИ ЧТО ИССЛЕДОВАТЬ</h3><small>'+r.tasks.length+' точки интереса</small></div><div class="mission-options">'+tasks+'</div>':'')+'<div id="missionDetail" class="mission-detail">'+(activeRun?renderActiveMission():'<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Можно выбрать следующую точку</h3><button class="action" onclick="clearMissionSelection()">Выбрать другое исследование</button></div>')+'</div>';
  if(!showOptions){const list=area.querySelector('.mission-options'),heading=area.querySelector('.mission-section-title');if(list)list.style.display='none';if(heading)heading.style.display='none'}
  save();
