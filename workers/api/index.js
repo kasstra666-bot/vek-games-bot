@@ -1125,24 +1125,38 @@ async function handle(request, env) {
       const stats=actor.stats||{},targetStats=target.stats||{};
       const hitChance=action==="heavy"?.78:.94;
       if(randomFloat()<hitChance){
+        const actorGear=stats.gearEffects||{},targetGear=targetStats.gearEffects||{};
         let damage=Math.max(2,Math.round((Number(stats.strength)||1)*(action==="heavy"?2.15:1)+randomFloat()*4));
+        const critical=randomFloat()<Math.min(.6,Math.max(0,Number(actorGear.critChance)||0)/100);
+        if(critical)damage=Math.round(damage*(1.5+Math.max(0,Number(actorGear.critDamage)||0)/100));
         const defense=Math.max(0,Number(targetStats.defense)||0),reduction=Math.min(.65,defense/(defense+18));
-        damage=Math.max(1,Math.round(damage*(1-reduction)));
+        const gearReduction=Math.max(0,Math.min(.5,(Number(targetGear.damageReduction)||0)/100));
+        damage=Math.max(1,Math.round(damage*(1-reduction)*(1-gearReduction)));
         if(target.guard){damage=Math.max(1,Math.round(damage*.65));target.guard=false;}
         target.health=Math.max(0,target.health-damage);
-        notice=(action==="heavy"?"Сильный удар":"Атака")+" наносит "+damage+" урона.";
-        effect="hit";
+        let extra=critical?" · КРИТ!":"";
+        if(target.health>0&&randomFloat()<Math.min(.55,Math.max(0,Number(actorGear.doubleChance)||0)/100)){
+          const second=Math.max(1,Math.round(damage*.65));target.health=Math.max(0,target.health-second);damage+=second;extra+=" · ДВОЙНОЙ УДАР";
+        }
+        notice=(action==="heavy"?"Сильный удар":"Атака")+" наносит "+damage+" урона."+extra;
+        effect=critical?"critical":extra?"double":"hit";
+        if(target.health>0&&randomFloat()<Math.min(.5,Math.max(0,Number(targetGear.counterChance)||0)/100)){
+          const attackerDefense=Math.max(0,Number(targetStats.defense)||0),counterBase=Math.max(1,Math.round((Number(targetStats.strength)||1)*.65+randomFloat()*2));
+          const attackerReduction=Math.min(.65,attackerDefense/(attackerDefense+18)),attackerGearReduction=Math.max(0,Math.min(.5,(Number(actorGear.damageReduction)||0)/100));
+          const counterDamage=Math.max(1,Math.round(counterBase*(1-attackerReduction)*(1-attackerGearReduction)));
+          actor.health=Math.max(0,actor.health-counterDamage);notice+=" Контратака противника: -"+counterDamage+" HP.";effect="counter";
+        }
       }else{if(target.guard)target.guard=false;notice="Атака не достигла цели.";effect="miss";}
     }
-    const finished=target.health<=0;
+    const finished=target.health<=0||actor.health<=0;
     if(!finished){
       combat.turn=opponentId;combat.round=(Number(combat.round)||1)+(opponentId===duel.challenger_id?1:0);
       target.energy=Math.min(6,(Number(target.energy)||0)+2);
     }
-    const now=Math.floor(Date.now()/1000),nextSeq=seq+1,status=finished?"completed":"active",winner=finished?playerId:null;
+    const now=Math.floor(Date.now()/1000),nextSeq=seq+1,status=finished?"completed":"active",winner=finished?(target.health<=0?playerId:opponentId):null;
     combat.turnDeadlineAt=finished?null:now+15;
     combat.lastAction={playerId,action,notice,effect,at:now};
-    const publicResult={ok:true,duelId,status,action,notice,effect,actionSeq:nextSeq,yourTurn:!finished&&combat.turn===playerId,winner:winner?"you":null,combat:{round:combat.round,turn:combat.turn,turnDeadlineAt:combat.turnDeadlineAt,lastAction:combat.lastAction,players:Object.fromEntries(Object.entries(combat.players).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}};
+    const publicResult={ok:true,duelId,status,action,notice,effect,actionSeq:nextSeq,yourTurn:!finished&&combat.turn===playerId,winner:winner?(winner===playerId?"you":"opponent"):null,combat:{round:combat.round,turn:combat.turn,turnDeadlineAt:combat.turnDeadlineAt,lastAction:combat.lastAction,players:Object.fromEntries(Object.entries(combat.players).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}};
     const statements=[],finalSaveRevisions=[],saveUpdates=[];
     if(finished){
       for(const id of [duel.challenger_id,duel.challenged_id]){
