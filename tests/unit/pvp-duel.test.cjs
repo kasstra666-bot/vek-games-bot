@@ -527,7 +527,8 @@ test('matchmaking duel requires explicit acceptance from both players',async()=>
       return null;
     },
     async run(){
-      if(sql.includes('SET combat_json=?,updated_at=? WHERE id=? AND status=\'pending\' AND combat_json IS ?')){duel.combat_json=this.values[0];return {meta:{changes:1}};}
+      if(sql.includes('SELECT combat_json FROM pvp_duels'))return {combat_json:duel.combat_json};
+      if(sql.includes('SET combat_json=json_set')){const consent=JSON.parse(duel.combat_json).matchmakingConsent;consent[this.values[0]]=1;duel.combat_json=JSON.stringify({matchmakingConsent:consent});return {meta:{changes:1}};}
       if(sql.includes('SET status=\'active\',combat_json=?')){duel.status='active';duel.combat_json=this.values[0];return {meta:{changes:1}};}
       return {meta:{changes:1}};
     }
