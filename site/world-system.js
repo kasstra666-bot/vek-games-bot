@@ -105,7 +105,7 @@ startMission=async function(index){
   activeRun.combat={name:b.name,maxHp:hp,hp,attack,baseAttack:attack,agility:5,rarity:'divine',phase:1,enemySkill:({station:'precision',market:'frenzy',park:'toxic',factory:'fortify'})[regionId],artIndex:({station:3,market:7,park:11,factory:15})[regionId],energy:2,maxEnergy:6,turns:0,boss:true,bossRegion:regionId,statusResistances:({station:{stun:.35,bleed:.15},market:{bleed:.4,stun:.2},park:{poison:.65,bleed:.2},factory:{poison:.35,bleed:.5,stun:.5}})[regionId],pending:true,defending:false,defeated:false,lost:false,avoided:false};
   renderRegionMissions();
  }
- state.worldOps.huntRegion=null;
+ if(state.worldOps)state.worldOps.huntRegion=null;
  if(hunt&&window.VEK_ONLINE)window.VEK_ONLINE.worldBossRegion=null;
  if(VEK_TEST_MODE)save();
  renderOperationsBoard();
