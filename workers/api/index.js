@@ -702,7 +702,19 @@ async function handle(request, env) {
     const online=await env.DB.prepare("SELECT COUNT(*) AS online_count FROM players WHERE updated_at >= ?").bind(now-90).first();
     const activeRows=await env.DB.prepare("SELECT region_id,COUNT(DISTINCT player_id) AS active_count FROM (SELECT player_id,region_id FROM expedition_runs WHERE status='active' UNION ALL SELECT sm.player_id,se.region_id FROM squad_expedition_members sm JOIN squad_expeditions se ON se.id=sm.run_id WHERE se.status='active' AND sm.status='active') GROUP BY region_id").all();
     const activeByRegion=Object.fromEntries((activeRows.results||[]).map(row=>[row.region_id,Math.max(0,Number(row.active_count)||0)]));
-    const populatedRegions=regions.map(region=>({...region,active_players:activeByRegion[region.region_id]||0}));
+    const contributionRows=await env.DB.prepare("SELECT region_id,public_id,first_name,actions,influence,contribution_rank FROM (SELECT h.region_id,p.public_id,p.first_name,COUNT(*) AS actions,SUM(ABS(h.stability_delta)+ABS(h.threat_delta)+ABS(h.salvage_delta)) AS influence,ROW_NUMBER() OVER (PARTITION BY h.region_id ORDER BY SUM(ABS(h.stability_delta)+ABS(h.threat_delta)+ABS(h.salvage_delta)) DESC,COUNT(*) DESC,p.public_id ASC) AS contribution_rank FROM world_region_history h JOIN players p ON p.telegram_id=h.player_id JOIN world_regions wr ON wr.region_id=h.region_id WHERE h.created_at>=wr.event_started_at AND h.created_at<wr.event_expires_at GROUP BY h.region_id,h.player_id) WHERE contribution_rank<=3 ORDER BY region_id,contribution_rank").all();
+    const contributionsByRegion={};
+    for(const row of contributionRows.results||[]){
+      if(!contributionsByRegion[row.region_id])contributionsByRegion[row.region_id]=[];
+      contributionsByRegion[row.region_id].push({
+        publicId:typeof row.public_id==="string"?row.public_id.slice(0,24):"",
+        firstName:typeof row.first_name==="string"&&row.first_name.trim()?row.first_name.trim().slice(0,32):"Выживший",
+        actions:Math.max(0,Number(row.actions)||0),
+        influence:Math.max(0,Number(row.influence)||0),
+        rank:Math.max(1,Number(row.contribution_rank)||1)
+      });
+    }
+    const populatedRegions=regions.map(region=>({...region,active_players:activeByRegion[region.region_id]||0,top_contributors:contributionsByRegion[region.region_id]||[]}));
     return response({ok:true,cycleSeconds:21600,regions:populatedRegions,onlineCount:Math.max(0,Number(online?.online_count)||0),updatedAt:now});
   }
 
