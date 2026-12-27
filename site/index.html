@@ -2446,14 +2446,50 @@ const gearTiers=['common','uncommon','rare','epic','legendary'];
 const gearTierNames={common:'Обычный',uncommon:'Необычный',rare:'Редкий',epic:'Эпический',legendary:'Легендарный'};
 const gearTierFactors={common:1,uncommon:1.25,rare:1.6,epic:2.15,legendary:2.8};
 const gearSlots={
- head:{label:'Шлем',slot:'head',icon:'🪖',base:{defense:2},forms:['маска','шлем','визор']},
- body:{label:'Нагрудник',slot:'body',icon:'🦺',base:{defense:3,health:2},forms:['панцирь','жилет','кираса']},
- legs:{label:'Штаны',slot:'legs',icon:'👖',base:{defense:1,agility:2},forms:['штаны','поножи','комбинезон']},
- feet:{label:'Ботинки',slot:'feet',icon:'🥾',base:{agility:2},forms:['ботинки','сапоги','гетры']},
- hands:{label:'Перчатки',slot:'hands',icon:'🧤',base:{defense:2,strength:1},forms:['перчатки','краги','захваты']},
- back:{label:'Рюкзак',slot:'back',icon:'🎒',base:{health:5,agility:1},forms:['рюкзак','разгрузка','экзокаркас']}
+ head:{label:'Шлем',slot:'head',icon:'🪖',forms:['маска','шлем','визор']},
+ body:{label:'Нагрудник',slot:'body',icon:'🦺',forms:['панцирь','жилет','кираса']},
+ legs:{label:'Штаны',slot:'legs',icon:'👖',forms:['штаны','поножи','комбинезон']},
+ feet:{label:'Ботинки',slot:'feet',icon:'🥾',forms:['ботинки','сапоги','гетры']},
+ hands:{label:'Перчатки',slot:'hands',icon:'🧤',forms:['перчатки','краги','захваты']},
+ back:{label:'Рюкзак',slot:'back',icon:'🎒',forms:['рюкзак','разгрузка','экзокаркас']}
 };
 const gearVariantNames=['Разведчика','Сборщика','Стража'];
+const gearSetNames={
+ station:['Тихий контур','Сборочный резерв','Страж платформы'],
+ market:['Призрачный курьер','Чёрный брокер','Неоновый бастион'],
+ park:['Следопыт рощи','Собиратель спор','Кора древнего стража'],
+ factory:['Контур диверсанта','Литейный снабженец','Титанический караул']
+};
+const gearTierEffectScale={common:.75,uncommon:.9,rare:1.05,epic:1.25,legendary:1.5};
+const gearVariantStats={
+ head:[{defense:1,agility:1},{defense:1,health:2},{defense:3}],
+ body:[{defense:2,agility:1},{defense:2,health:4},{defense:4,health:3}],
+ legs:[{defense:1,agility:3},{defense:1,health:2},{defense:3,agility:1}],
+ feet:[{agility:3},{agility:1,health:2},{defense:2,agility:1}],
+ hands:[{strength:2,agility:1},{defense:1,strength:1},{defense:3,strength:1}],
+ back:[{health:4,agility:2},{health:7,defense:1},{defense:2,health:5}]
+};
+const gearSlotEffectWeights={
+ head:[1.4,1,.7,.5,.7,.8],
+ body:[1,1,1.5,1.2,1,1.3],
+ legs:[1.2,1,1.2,.8,1,.8],
+ feet:[.8,1,1,.7,.8,.6],
+ hands:[1.6,.8,1,1,1.2,.7],
+ back:[1,1.5,1.2,.8,1,1.5]
+};
+function gearPieceEffects(zone,tier,slotKey,variant){
+ const scale=gearTierEffectScale[tier]||1,weight=gearSlotEffectWeights[slotKey]?.[variant]||1;
+ const round=n=>Math.round(n*scale*weight*10)/10;
+ if(variant===0)return {critChance:round(1.25),doubleChance:round(.7),critDamage:round(slotKey==='hands'?2:1)};
+ if(variant===1)return {lootChance:round(1.25),coinBonus:round(.8),doubleReward:round(.35)};
+ return {damageReduction:round(1.05),counterChance:round(.9),maxHealthBonus:Math.round((slotKey==='body'||slotKey==='back'?3:1)*scale*weight)};
+}
+function gearSetBonus(tier,variant){
+ const scale=gearTierEffectScale[tier]||1;
+ if(variant===0)return {critChance:Math.round(7*scale*10)/10,doubleChance:Math.round(4.5*scale*10)/10,critDamage:Math.round(15*scale*10)/10};
+ if(variant===1)return {lootChance:Math.round(13*scale*10)/10,coinBonus:Math.round(8*scale*10)/10,doubleReward:Math.round(5*scale*10)/10};
+ return {damageReduction:Math.round(7*scale*10)/10,counterChance:Math.round(10*scale*10)/10,maxHealthBonus:Math.round(14*scale)};
+}
 const gearCatalog=[];
 const gearRound=n=>Math.max(1,Math.round(n));
 for(const [zone,loc] of Object.entries(gearLocations)){
@@ -2461,11 +2497,14 @@ for(const [zone,loc] of Object.entries(gearLocations)){
   for(const [slotKey,slot] of Object.entries(gearSlots)){
    for(let v=0;v<3;v++){
     const id='gear_'+zone+'_'+slotKey+'_'+tier+'_'+(v+1);
-    const mult=loc.factor*gearTierFactors[tier]*(1+v*.055);
-    const bonus={};for(const [stat,value] of Object.entries(slot.base))bonus[stat]=gearRound(value*mult);
+    const mult=loc.factor*gearTierFactors[tier];
+    const bonus={},base=gearVariantStats[slotKey][v];
+    for(const [stat,value] of Object.entries(base))bonus[stat]=gearRound(value*mult);
     const model=loc.names[v]+' комплект: '+slot.forms[v]+' '+gearVariantNames[v];
     const name=loc.theme+' '+model;
-    const it={name,icon:slot.icon,rarity:tier,type:'Снаряжение',slot:slot.slot,zone,zoneName:loc.label,desc:'Экипировка локации «'+loc.label+'». '+gearTierNames[tier]+' уровень. '+(v===0?'Лёгкая модель для мобильности.':v===1?'Усиленная модель с дополнительными пластинами.':'Специализированная модель с улучшенной защитой и креплениями.'),bonus,gearArt:true,gearVariant:v,gearZone:zone};
+    const setName=gearSetNames[zone][v],effects=gearPieceEffects(zone,tier,slotKey,v),setEffects=gearSetBonus(tier,v);
+    const effectLabel=v===0?'Точность и серия ударов':v===1?'Добыча и прибыль':'Снижение урона и контратака';
+    const it={name,icon:slot.icon,rarity:tier,type:'Снаряжение',slot:slot.slot,zone,zoneName:loc.label,desc:'Комплект «'+setName+'». '+gearTierNames[tier]+' уровень. Специализация: '+effectLabel+'.',bonus,gearEffects:effects,gearSetKey:zone+'_'+tier+'_'+v,gearSetName:setName,gearSetBonus:setEffects,gearArt:true,gearVariant:v,gearZone:zone};
     itemInfo[id]=it;gearCatalog.push({id,zone,tier,slot:slotKey,variant:v});
    }
   }
