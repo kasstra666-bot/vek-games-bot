@@ -382,7 +382,7 @@ function addServerXp(snapshot, amount) {
 function splitSquadReward(total,entries){
   const amount=Math.max(0,Math.min(1000000000,Math.floor(Number(total)||0)));
   if(!entries.length)return [];
-  const weights=entries.map(entry=>1+Math.max(0,Math.min(1000000000,Math.floor(Number(entry.contribution)||0))));
+  const weights=entries.map(entry=>1+Math.max(0,Math.min(1000000,Math.floor(Number(entry.contribution)||0))));
   const totalWeight=weights.reduce((sum,value)=>sum+value,0);
   const allocations=weights.map(weight=>Math.floor(amount*weight/totalWeight));
   let remainder=amount-allocations.reduce((sum,value)=>sum+value,0);
