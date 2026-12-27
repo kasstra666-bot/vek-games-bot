@@ -7,7 +7,7 @@ import sqlite3
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / "workers" / "api" / "index.js").read_text(encoding="utf-8")
 match = re.search(
-    r'const contributionRows=await env\\.DB\\.prepare\\("([^"]+)"\\)\\.all\\(\\);',
+    r'const contributionRows=await env\.DB\.prepare\("([^"]+)"\)\.all\(\);',
     SOURCE,
 )
 if not match:
