@@ -1283,6 +1283,22 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 @media(min-width:600px){#adventure .mission-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}#adventure .mission-option{grid-template-columns:94px minmax(0,1fr) 16px;min-height:112px}#adventure .mission-option-art{width:94px!important;min-width:94px!important;height:96px!important}}
 @media(prefers-reduced-motion:reduce){#adventure .mission-option{transition:none}}
 </style>
+
+<style id="survivor-character-art-2026">
+/* Character portrait: authored field art with the existing live equipment silhouette retained */
+#profileArt.has-portrait,#inventoryAvatar.has-portrait{position:relative;isolation:isolate;overflow:hidden;background-image:linear-gradient(180deg,#080d0a12 0%,#080d0a08 48%,#080d0ae8 100%),url('./assets/survivor-operative.webp')!important;background-size:cover!important;background-position:center 27%!important;border-color:#84906b!important}
+#profileArt.has-portrait:before,#inventoryAvatar.has-portrait:before{z-index:-1;bottom:15px;background:#050805;opacity:.65}
+.character-portrait-shade{position:absolute;inset:0;z-index:0;background:linear-gradient(90deg,#090e0b22,#090e0b00 40%,#090e0b66),linear-gradient(0deg,#070b08f2 0%,#070b0800 38%,#070b0818 100%);pointer-events:none}
+.character-silhouette{position:absolute;z-index:1;right:2%;bottom:26px;width:38%;height:54%;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;opacity:.34;filter:drop-shadow(0 3px 8px #000)}
+.character-silhouette .character-svg{width:100%;height:100%;max-height:240px;object-fit:contain}
+.character-portrait-stamp{position:absolute;z-index:2;left:12px;top:12px;display:flex;flex-direction:column;gap:4px;padding:7px 9px;border-left:2px solid #d2b778;background:linear-gradient(90deg,#0b100dd9,#0b100d55);text-shadow:0 2px 4px #000}
+.character-portrait-stamp span{font-size:7px;letter-spacing:1.3px;color:#d1c9a7}
+.character-portrait-stamp b{font-size:10px;letter-spacing:1.5px;color:#f0dfad}
+#profileArt.has-portrait .character-caption,#inventoryAvatar.has-portrait .character-caption{z-index:3;left:9px;right:9px;bottom:8px;padding:7px 5px;border-top:1px solid #b9b78a55;background:linear-gradient(90deg,#0b100dbb,#0b100d77);color:#e5dfc8;font-size:8px;letter-spacing:1.1px}
+#inventoryAvatar.has-portrait{min-height:380px;background-position:center 24%!important}
+.profile-dossier #profileArt.has-portrait{min-height:285px!important;background-position:center 22%!important}
+@media(max-width:390px){#inventoryAvatar.has-portrait{min-height:320px}.profile-dossier #profileArt.has-portrait{min-height:255px!important}.character-portrait-stamp{left:8px;top:8px;padding:6px 7px}.character-portrait-stamp span{font-size:6px}}
+</style>
 </head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
@@ -2812,7 +2828,7 @@ function characterGearDetails(){
 }
 function renderCharacter(){
  const art=characterSvg();
- ['profileArt','inventoryAvatar'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=art+'<div class="character-caption">ЭКИПИРОВКА ПЕРСОНАЖА</div>'});
+ ['profileArt','inventoryAvatar'].forEach(id=>{const el=document.getElementById(id);if(el){el.classList.add('has-portrait');el.innerHTML='<div class="character-portrait-shade" aria-hidden="true"></div><div class="character-silhouette">'+art+'</div><div class="character-portrait-stamp"><span>VEK // FIELD OPERATIVE</span><b>'+((classes[state.playerClass]||classes.scout).name).toUpperCase()+'</b></div><div class="character-caption">КОМПЛЕКТ ОПЕРАТИВНИКА · '+Object.values(state.equipment||{}).filter(Boolean).length+'/6 СЛОТОВ</div>'}});
  const key=document.getElementById('inventoryGearKey');
  if(key){const slots=[['head','🪖'],['body','🦺'],['legs','👖'],['feet','🥾'],['hands','🧤'],['back','🎒']];key.innerHTML=slots.map(([slot,icon])=>'<span>'+icon+' <b>'+(eqName(slot))+'</b></span>').join('')}
 }
