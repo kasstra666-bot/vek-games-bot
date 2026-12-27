@@ -896,7 +896,7 @@ async function handle(request, env) {
     const ownQueue=await env.DB.prepare("SELECT joined_at FROM pvp_duel_queue WHERE player_id=? AND expires_at>?").bind(playerId,now).first();
     const waited=Math.max(0,now-Number(ownQueue?.joined_at||now));
     const ratingWindow=Math.min(600,150+Math.floor(waited/20)*50);
-    const candidate=await env.DB.prepare("SELECT q.player_id,q.rating,p.first_name,s.snapshot_json FROM pvp_duel_queue q JOIN players p ON p.telegram_id=q.player_id JOIN player_saves s ON s.player_id=q.player_id WHERE q.player_id<>? AND q.expires_at>? AND ABS(q.rating-?)<=? AND NOT EXISTS (SELECT 1 FROM pvp_duels d WHERE d.status IN ('pending','active') AND (d.challenger_id=q.player_id OR d.challenged_id=q.player_id)) AND NOT EXISTS (SELECT 1 FROM expedition_runs e WHERE e.player_id=q.player_id AND e.status='active') AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=q.player_id AND e.status='active') ORDER BY ABS(q.rating-?),q.joined_at LIMIT 1").bind(playerId,now,rating,ratingWindow,rating).first();
+    const candidate=await env.DB.prepare("SELECT q.player_id,q.rating,p.first_name,s.snapshot_json FROM pvp_duel_queue q JOIN players p ON p.telegram_id=q.player_id JOIN player_saves s ON s.player_id=q.player_id WHERE q.player_id<>? AND q.expires_at>? AND q.rating BETWEEN ? AND ? AND NOT EXISTS (SELECT 1 FROM pvp_duels d WHERE d.status IN ('pending','active') AND (d.challenger_id=q.player_id OR d.challenged_id=q.player_id)) AND NOT EXISTS (SELECT 1 FROM expedition_runs e WHERE e.player_id=q.player_id AND e.status='active') AND NOT EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=q.player_id AND e.status='active') ORDER BY ABS(q.rating-?),q.joined_at LIMIT 1").bind(playerId,now,rating-ratingWindow,rating+ratingWindow,rating).first();
     if(!candidate){
       const count=await env.DB.prepare("SELECT COUNT(*) AS total FROM pvp_duel_queue WHERE expires_at>?").bind(now).first();
       return response({ok:true,status:"queued",rating,waitedSeconds:waited,ratingWindow,count:Number(count?.total)||1});
@@ -973,9 +973,14 @@ async function handle(request, env) {
     if(!/^[a-f0-9-]{36}$/i.test(duelId)||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0||!["attack","heavy","defend"].includes(action))return response({error:"invalid_pvp_action"},400);
     const prior=await env.DB.prepare("SELECT duel_id,player_id,result_json FROM pvp_duel_actions WHERE action_id=?").bind(actionId).first();
     if(prior){if(prior.duel_id!==duelId||prior.player_id!==playerId)return response({error:"pvp_action_id_conflict"},409);try{return response({...JSON.parse(prior.result_json),replayed:true});}catch{return response({error:"pvp_result_corrupt"},500);}}
-    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
+    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
     if(!duel)return response({error:"pvp_duel_not_found"},404);
     if(duel.status!=="active")return response({error:"pvp_duel_not_active"},409);
+    const idleSince=Number(duel.updated_at),checkedAt=Math.floor(Date.now()/1000);
+    if(Number.isSafeInteger(idleSince)&&idleSince>0&&idleSince<=checkedAt-900){
+      await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE id=? AND status='active' AND updated_at<=?").bind(checkedAt,checkedAt,duelId,checkedAt-900).run();
+      return response({error:"pvp_duel_idle_expired"},409);
+    }
     const seq=Number(duel.action_seq)||0;if(expectedSeq!==seq)return response({error:"stale_action",actionSeq:seq},409);
     let combat;try{combat=JSON.parse(duel.combat_json||"{}");}catch{return response({error:"pvp_state_corrupt"},409);}
     const opponentId=duel.challenger_id===playerId?duel.challenged_id:duel.challenger_id;
