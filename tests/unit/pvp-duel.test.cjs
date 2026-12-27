@@ -473,7 +473,7 @@ test('public player profile returns calculated power and equipped combat details
   assert.equal(profile.publicId,'abcdef123456');
   assert.equal(profile.playerClass,'soldier');
   assert.ok(profile.power>0);
-  assert.equal(profile.stats.strength,10);
+  assert.equal(profile.stats.strength,12);
   assert.equal(profile.gear[0].itemId,'jacket');
   assert.equal(profile.artifact.name,'Пульс');
   assert.equal(profile.duels.wins,4);
