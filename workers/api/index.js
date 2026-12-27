@@ -1441,7 +1441,7 @@ async function handle(request, env) {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
     const run = await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, event_json, combat_json, action_seq, last_action_id, created_at FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
-    return response({ ok: true, expedition: run ? { runId: run.id, regionId: run.region_id, taskIndex: run.task_index, enemy: run.encounter_json ? JSON.parse(run.encounter_json) : null, event: run.event_json ? JSON.parse(run.event_json) : null, combat: run.combat_json ? JSON.parse(run.combat_json) : null, actionSeq: Number(run.action_seq)||0, createdAt: run.created_at } : null });
+    return response({ ok: true, expedition: run ? { runId: run.id, regionId: run.region_id, taskIndex: run.task_index, enemy: run.encounter_json ? JSON.parse(run.encounter_json) : null, event: run.event_json ? JSON.parse(run.event_json) : null, combat: run.combat_json ? JSON.parse(run.combat_json) : null, actionSeq: Number(run.action_seq)||0, combatFeatures:["stealthAvoid"], createdAt: run.created_at } : null });
   }
 
   if (url.pathname === "/api/expeditions/action" && request.method === "POST") {
@@ -1556,7 +1556,7 @@ async function handle(request, env) {
     try {
       await env.DB.prepare("INSERT INTO expedition_runs (id, player_id, region_id, task_index, encounter_json, event_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?)").bind(runId, playerId, regionId, taskIndex, JSON.stringify(enemy), JSON.stringify(event), now).run();
     } catch { return response({ error: "expedition_already_active" }, 409); }
-    return response({ ok: true, runId, regionId, taskIndex, enemy, event, status: "active", serverAuthoritative: true }, 201);
+    return response({ ok: true, runId, regionId, taskIndex, enemy, event, status: "active", serverAuthoritative: true, combatFeatures:["stealthAvoid"] }, 201);
   }
 
   if (url.pathname === "/api/player/gear" && request.method === "POST") {
