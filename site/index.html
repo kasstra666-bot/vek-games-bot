@@ -949,6 +949,8 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .shared-world-state{margin:12px 0 18px;padding:13px;border:1px solid rgba(130,160,150,.18);background:linear-gradient(135deg,rgba(12,24,23,.92),rgba(8,14,16,.96));border-radius:12px;color:#d5ddd8}
 .shared-world-heading{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;font-size:10px;letter-spacing:1.2px;color:#a7b6ad}
 .shared-world-heading small{font-size:9px;color:#718078}
+.shared-world-online{flex-shrink:0;padding:5px 7px;border:1px solid #506849;border-radius:6px;background:#17251a;color:#c7d8a7!important;font-size:8px!important;letter-spacing:.5px;white-space:nowrap}
+.shared-world-activity{color:#a9d7c4!important;border:1px solid #36594c;background:#14251f!important}
 .shared-world-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .shared-world-region{min-width:0;padding:10px;border:1px solid rgba(130,160,150,.14);background:rgba(255,255,255,.025);border-radius:8px}
 .shared-world-region>b{display:block;font-size:11px;letter-spacing:.5px;margin-bottom:8px}
@@ -2683,6 +2685,7 @@ function renderSocialOverview(data){
    const card=document.createElement('div');card.className='social-contact';const info=document.createElement('div');const name=document.createElement('b');name.textContent=item.firstName||item.username||'Выживший';const meta=document.createElement('small');
    meta.textContent=kind==='friends'?'Уровень '+(item.level||1)+' · '+({scout:'Разведчик',soldier:'Боец',engineer:'Инженер',medic:'Медик'}[item.playerClass]||'Выживший')+' · Боссов: '+(item.bossesDefeated||0):item.username?'@'+item.username:'Код '+item.publicId;
    info.append(name,meta);card.append(info);
+   if(kind==='friends'){const presence=document.createElement('small');presence.className='social-presence '+(item.online?'is-online':'is-offline');presence.textContent=item.online?'В СЕТИ':'НЕ В СЕТИ';info.append(presence);}
    if(kind==='incoming'){const actions=document.createElement('div');actions.className='social-contact-actions';const accept=document.createElement('button');accept.textContent='ПРИНЯТЬ';accept.onclick=()=>respondFriendRequest(item.publicId,true);const decline=document.createElement('button');decline.textContent='ОТКЛОНИТЬ';decline.onclick=()=>respondFriendRequest(item.publicId,false);actions.append(accept,decline);card.append(actions);}
    else if(kind==='outgoing'){const pending=document.createElement('small');pending.textContent='ОЖИДАЕТ ОТВЕТА';card.append(pending);}
    else if(kind==='friends'){const challenge=document.createElement('button');challenge.className='action';challenge.textContent='ВЫЗВАТЬ НА ДУЭЛЬ';challenge.onclick=()=>challengePvpFriend(item.publicId);card.append(challenge);}
@@ -2848,7 +2851,7 @@ function renderSocialSquad(data){
  }else{
   const title=document.createElement('h4');title.textContent=squad.name+' · '+(squad.members?.length||0)+'/4';root.append(title);
   const roster=document.createElement('div');roster.className='squad-roster';
-  for(const member of squad.members||[]){const row=document.createElement('div');row.className='squad-member';const name=document.createElement('b');name.textContent=(member.firstName||member.username||'Выживший')+(member.role==='leader'?' · ЛИДЕР':'');const meta=document.createElement('small');meta.textContent='УР. '+(member.level||1)+' · '+({scout:'РАЗВЕДЧИК',soldier:'БОЕЦ',engineer:'ИНЖЕНЕР',medic:'МЕДИК'}[member.playerClass]||'ВЫЖИВШИЙ');row.append(name,meta);roster.append(row);}
+  for(const member of squad.members||[]){const row=document.createElement('div');row.className='squad-member';const name=document.createElement('b');name.textContent=(member.firstName||member.username||'Выживший')+(member.role==='leader'?' · ЛИДЕР':'');const meta=document.createElement('small');meta.textContent='УР. '+(member.level||1)+' · '+({scout:'РАЗВЕДЧИК',soldier:'БОЕЦ',engineer:'ИНЖЕНЕР',medic:'МЕДИК'}[member.playerClass]||'ВЫЖИВШИЙ')+' · '+(member.online?'В СЕТИ':'НЕ В СЕТИ');row.append(name,meta);roster.append(row);}
   root.append(roster);
   if(squad.leader){const invite=document.createElement('div');invite.className='squad-actions';const code=document.createElement('input');code.id='squadInviteCode';code.maxLength=12;code.placeholder='КОД СОЮЗНИКА';const send=document.createElement('button');send.textContent='ПРИГЛАСИТЬ';send.onclick=inviteSquadMember;invite.append(code,send);root.append(invite);}
   const leave=document.createElement('button');leave.className='action';leave.style.marginTop='9px';leave.textContent=squad.leader?'РАСПУСТИТЬ ОТРЯД':'ПОКИНУТЬ ОТРЯД';leave.onclick=leaveSocialSquad;root.append(leave);
@@ -3046,7 +3049,8 @@ function renderSharedWorldState(){
  const head=document.createElement('div');head.className='shared-world-heading';
  const label=document.createElement('span');label.textContent='ОБЩИЙ МИР · СОСТОЯНИЕ РАЙОНОВ';
  const cycle=document.createElement('small');cycle.textContent='СВОДКА ОБНОВЛЯЕТСЯ КАЖДЫЕ 6 ЧАСОВ';
- head.append(label,cycle);root.append(head);
+ const online=document.createElement('small');online.className='shared-world-online';online.textContent='АКТИВНЫЕ ОПЕРАТИВНИКИ · '+Math.max(0,Math.floor(Number(world.onlineCount)||0));
+ head.append(label,cycle,online);root.append(head);
  const grid=document.createElement('div');grid.className='shared-world-grid';
  for(const region of regions){
   const card=document.createElement('article');card.className='shared-world-region';
@@ -3055,11 +3059,13 @@ function renderSharedWorldState(){
   const stability=document.createElement('span');stability.textContent='СТАБИЛЬНОСТЬ '+Math.round(Number(region.stability)||0)+'%';
   const threat=document.createElement('span');const threatValue=Math.round(Number(region.threat)||0);threat.textContent='УГРОЗА '+threatValue+'%';threat.classList.add(threatValue>=70?'threat-high':threatValue>=45?'threat-medium':'threat-low');
   const event=document.createElement('small');event.className='shared-world-event';event.textContent=(region.event_title||'Событие не определено')+' — '+(region.event_description||'');
+  const activity=document.createElement('span');activity.className='shared-world-activity';activity.textContent='В ЭКСПЕДИЦИИ · '+Math.max(0,Math.floor(Number(region.active_players)||0));
   const pressure=document.createElement('small');pressure.className='shared-world-pressure';pressure.textContent='ДАВЛЕНИЕ НА РЕСУРСЫ '+Math.round(Number(region.salvage_pressure)||0)+'%';
-  stats.append(stability,threat);card.append(title,stats,event,pressure);grid.append(card);
+  stats.append(stability,threat,activity);card.append(title,stats,event,pressure);grid.append(card);
  }
  root.append(grid);
 }
+window.addEventListener('vek-world-state-updated',()=>renderSharedWorldState());
 function refresh(){renderShelter();renderSharedWorldState();if(document.getElementById('shopMarketPanel')?.style.display!=='none')renderPlayerMarket();document.getElementById('credits').textContent=state.credits;document.getElementById('xp').textContent=state.xp+'/100';document.getElementById('level').textContent=state.level;document.getElementById('profileLevel').textContent=state.level;document.getElementById('health').textContent=state.health+'/'+maxHealth();document.getElementById('xpbar').style.width=state.xp+'%';document.getElementById('progressText').textContent=state.xp+'%';document.getElementById('runs').textContent=state.runs+' вылазок';document.getElementById('log').innerHTML=state.log.length?state.log.map(x=>'• '+x).join('<br>'):'Пока пусто. Твоя первая экспедиция ещё впереди.';renderInventory();renderClass();renderSkillTree();renderCraft();renderShop();renderHomeDashboard();renderStory();save()}
 let activeRun=state.activeRun&&typeof state.activeRun==='object'?state.activeRun:null;
 const regionEvents={
