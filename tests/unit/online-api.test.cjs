@@ -2498,15 +2498,16 @@ test('development login requires the exact isolated dev origin and creates a ser
   }), fixture.env);
   assert.equal(denied.status, 403);
 
+  const developerId = '11111111-1111-4111-8111-111111111111';
   const allowed = await worker.fetch(new Request('https://api.example/api/auth/dev', {
     method: 'POST',
     headers: { origin: fixture.env.DEV_ORIGIN, 'content-type': 'application/json' },
-    body: '{}'
+    body: JSON.stringify({ developerId })
   }), fixture.env);
   assert.equal(allowed.status, 200);
   const payload = await allowed.json();
   assert.equal(payload.ok, true);
-  assert.equal(payload.player.id, '9000000001');
+  assert.equal(payload.player.id, 'dev-11111111111141118111111111111111');
   assert.ok(payload.token);
   assert.ok(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT INTO players')));
   assert.ok(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT INTO sessions')));
