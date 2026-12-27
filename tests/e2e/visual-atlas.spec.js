@@ -103,7 +103,7 @@ test('survivor portrait and six equipment slots use the published local artwork'
       inventoryClass: inventory?.classList.contains('has-portrait'),
       profileBackground: getComputedStyle(profile).backgroundImage,
       inventoryBackground: getComputedStyle(inventory).backgroundImage,
-      equipmentSlots: document.querySelectorAll('#inventory .gear-slot').length
+      equipmentSlots: document.querySelectorAll('#inventory .gear-slot:not(.artifact-gear-slot)').length
     };
   });
   expect(result.profileClass).toBeTruthy();
