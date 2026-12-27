@@ -959,6 +959,10 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .shared-world-stats .shared-world-activity{color:#a9d7c4;border:1px solid #36594c;background:#14251f}
 .shared-world-event{display:block;margin-top:8px;color:#c0c9c3;font-size:10px;line-height:1.45}
 .shared-world-pressure{display:block;margin-top:6px;color:#77877e;font-size:8px;letter-spacing:.7px}
+.shared-world-contributors{display:grid;gap:4px;margin-top:8px;padding-top:7px;border-top:1px solid rgba(130,160,150,.12)}
+.shared-world-contributors>small{color:#b8a77d;font-size:8px;letter-spacing:.8px}
+.shared-world-contributor{display:flex;justify-content:space-between;gap:8px;color:#aebbb0;font-size:9px}
+.shared-world-contributor b{color:#d9dfd2;font-weight:600}
 .shared-world-loading{padding:12px;text-align:center;color:#8c9a91;font-size:9px;letter-spacing:1px}
 @media(max-width:520px){.shared-world-grid{grid-template-columns:1fr}.shared-world-heading{align-items:flex-start;flex-direction:column}}
 
@@ -2216,7 +2220,21 @@ function renderSharedWorldState(){
   const event=document.createElement('small');event.className='shared-world-event';event.textContent=(region.event_title||'Событие не определено')+' — '+(region.event_description||'');
   const activity=document.createElement('span');activity.className='shared-world-activity';activity.textContent='В ЭКСПЕДИЦИИ · '+Math.max(0,Math.floor(Number(region.active_players)||0));
   const pressure=document.createElement('small');pressure.className='shared-world-pressure';pressure.textContent='ДАВЛЕНИЕ НА РЕСУРСЫ '+Math.round(Number(region.salvage_pressure)||0)+'%';
-  stats.append(stability,threat,activity);card.append(title,stats,event,pressure);grid.append(card);
+  stats.append(stability,threat,activity);card.append(title,stats,event,pressure);
+  const contributors=Array.isArray(region.top_contributors)?region.top_contributors:[];
+  if(contributors.length){
+   const contributionPanel=document.createElement('div');contributionPanel.className='shared-world-contributors';
+   const contributionTitle=document.createElement('small');contributionTitle.textContent='ВКЛАД В ТЕКУЩЕЕ СОБЫТИЕ';
+   contributionPanel.append(contributionTitle);
+   for(const contributor of contributors.slice(0,3)){
+    const line=document.createElement('div');line.className='shared-world-contributor';
+    const name=document.createElement('b');name.textContent=(Math.max(1,Math.floor(Number(contributor.rank)||1))+'. ')+(contributor.firstName||'Выживший');
+    const value=document.createElement('span');value.textContent=Math.max(0,Math.floor(Number(contributor.influence)||0))+' влияния';
+    line.append(name,value);contributionPanel.append(line);
+   }
+   card.append(contributionPanel);
+  }
+  grid.append(card);
  }
  root.append(grid);
 }
