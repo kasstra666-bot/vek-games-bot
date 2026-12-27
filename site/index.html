@@ -1299,6 +1299,29 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .profile-dossier #profileArt.has-portrait{min-height:285px!important;background-position:center 22%!important}
 @media(max-width:390px){#inventoryAvatar.has-portrait{min-height:320px}.profile-dossier #profileArt.has-portrait{min-height:255px!important}.character-portrait-stamp{left:8px;top:8px;padding:6px 7px}.character-portrait-stamp span{font-size:6px}}
 </style>
+
+<style id="inventory-illustration-pass-2026">
+/* Give existing item artwork real screen space instead of reducing it to tiny inline icons */
+#inventory .gear-slots{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#inventory .gear-slot{position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:146px;padding:11px 12px 12px;overflow:hidden;background:linear-gradient(145deg,#263326,#121b14 75%);border-color:#536449;box-shadow:inset 0 1px #ffffff0a,0 7px 15px #0003}
+#inventory .gear-slot:after{content:"";position:absolute;right:-20px;top:-24px;width:86px;height:86px;border:1px solid #c5b27b25;border-radius:50%;box-shadow:0 0 0 12px #c5b27b08,0 0 0 24px #c5b27b05;pointer-events:none}
+#inventory .gear-slot>b{position:relative;z-index:1;display:flex;align-items:center;gap:9px;min-height:58px;margin:8px 0 5px;font-size:11px;line-height:1.25}
+#inventory .gear-slot .item-illustration{width:58px;height:58px;flex:0 0 58px;padding:4px;object-fit:contain;border:1px solid #7e875d66;border-radius:9px;background:radial-gradient(circle at 35% 25%,#64724a88,#111a1288 72%);filter:drop-shadow(0 4px 7px #0009)}
+#inventory .gear-slot .rarity{margin:0 0 4px}
+#inventory .gear-slot .equip-btn{margin-top:auto}
+#inventory .item{align-items:center;gap:12px;padding:11px;border:1px solid #43533e;border-radius:12px;background:linear-gradient(110deg,#202c20,#121a13);box-shadow:0 4px 12px #0003}
+#inventory .item-art{width:68px;height:68px;flex:0 0 68px;border-radius:11px;border-color:#66764f;background:radial-gradient(circle at 35% 25%,#64744a,#172219 74%);box-shadow:inset 0 1px #ffffff12,0 4px 12px #0005}
+#inventory .item-art img{padding:5px;filter:drop-shadow(0 4px 5px #000b)}
+#inventory .item-info>b{font-size:12px;color:#f0eee0}
+#inventory .item-info small{font-size:9px;line-height:1.4}
+#inventory .gear-comparison{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+#inventory .gear-delta{padding:4px 6px;border:1px solid #53614b;border-radius:6px;background:#111a13}
+#inventory .gear-delta small{font-size:7px;letter-spacing:.5px}
+#inventory .gear-delta b{font-size:9px}
+#inventory .artifact-item{border-color:#79618c;background:linear-gradient(110deg,#30223c,#171b19)}
+@media(max-width:390px){#inventory .gear-slot{min-height:136px;padding:9px}#inventory .gear-slot .item-illustration{width:48px;height:48px;flex-basis:48px}#inventory .item{gap:8px;padding:8px}#inventory .item-art{width:58px;height:58px;flex-basis:58px}#inventory .item-info small{font-size:8px}}
+@media(min-width:700px){#inventory .gear-slots{grid-template-columns:repeat(3,minmax(0,1fr))}#inventory .item{padding:13px 15px}#inventory .item-art{width:76px;height:76px;flex-basis:76px}}
+</style>
 </head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
