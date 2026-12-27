@@ -1242,6 +1242,10 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 @media(min-width:900px){.combat-enemy{grid-template-columns:minmax(220px,32%) minmax(0,1fr);padding:16px}.combat-enemy-art{min-height:300px}.combat-actions{grid-template-columns:repeat(4,minmax(0,1fr))}.combat-actions .event-choice.retreat{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){.combat-live-dot{animation:none}.combat-hp i,.combat-player-hp i,.combat-energy .bar i{transition:none}}
 
+
+/* Override the legacy compact portrait rule with the full combat art frame. */
+@media(max-width:600px){.active-mission:has(.combat-box:not(.combat-win)) .combat-enemy-art{width:100%!important;height:100%!important;min-height:156px!important;margin:0!important;background-size:400% 400%!important;border-radius:2px!important}}
+@media(max-width:360px){.active-mission:has(.combat-box:not(.combat-win)) .combat-enemy-art{min-height:140px!important}}
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
