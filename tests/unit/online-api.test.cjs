@@ -1501,8 +1501,8 @@ test('squad invitation acceptance is rejected while a shared expedition is activ
 function makeSquadAssaultFixture({playerId='424242',membership={id:9,leader_id:'424242',role:'leader'},members=null,run=null,previousAction=null}={}){
   const calls=[];
   const memberRows=members||[
-    {player_id:'424242',public_id:'aaaaaaaaaaaa',first_name:'Лидер',status:'active',contribution:0,member_state_json:JSON.stringify({energy:6,playerStatuses:{}}),snapshot_json:JSON.stringify({health:100,level:5,xp:0,credits:100,skillPoints:0,playerClass:'soldier',inventory:{},artifacts:[{uid:'core-1',rarity:'legendary'}],equippedArtifact:'core-1'}),revision:1,schema_version:1},
-    {player_id:'222222',public_id:'bbbbbbbbbbbb',first_name:'Союзник',status:'active',contribution:0,member_state_json:JSON.stringify({energy:6,playerStatuses:{}}),snapshot_json:JSON.stringify({health:100,level:3,xp:0,credits:50,skillPoints:0,playerClass:'scout',inventory:{},artifacts:[]}),revision:4,schema_version:1}
+    {player_id:'424242',public_id:'aaaaaaaaaaaa',first_name:'Лидер',updated_at:Math.floor(Date.now()/1000),status:'active',contribution:0,member_state_json:JSON.stringify({energy:6,playerStatuses:{}}),snapshot_json:JSON.stringify({health:100,level:5,xp:0,credits:100,skillPoints:0,playerClass:'soldier',inventory:{},artifacts:[{uid:'core-1',rarity:'legendary'}],equippedArtifact:'core-1'}),revision:1,schema_version:1},
+    {player_id:'222222',public_id:'bbbbbbbbbbbb',first_name:'Союзник',updated_at:Math.floor(Date.now()/1000),status:'active',contribution:0,member_state_json:JSON.stringify({energy:6,playerStatuses:{}}),snapshot_json:JSON.stringify({health:100,level:3,xp:0,credits:50,skillPoints:0,playerClass:'scout',inventory:{},artifacts:[]}),revision:4,schema_version:1}
   ];
   const activeRun=run||{id:'squad-run-0001',squad_id:9,leader_id:'424242',region_id:'station',task_index:0,stage_type:'combat',event_json:null,combat_json:JSON.stringify({name:'Тестовый мародёр',hp:1,maxHp:1,attack:1,baseAttack:1,agility:1,skill:'ambush',rarity:'common',energy:6,maxEnergy:6,turns:0,enemyStatuses:{},defeated:false,lost:false}),action_seq:0,last_action_id:null,last_action_player_id:null,last_result_json:null,status:'active'};
   const DB={
@@ -1522,7 +1522,7 @@ function makeSquadAssaultFixture({playerId='424242',membership={id:9,leader_id:'
       },
       async all(){
         calls.push({kind:'all',sql,values:this.values});
-        if(sql.includes('SELECT sm.player_id,ps.snapshot_json FROM player_squad_members'))return {results:memberRows.map(row=>({player_id:row.player_id,snapshot_json:row.snapshot_json}))};
+        if(sql.includes('SELECT sm.player_id,ps.snapshot_json,p.updated_at FROM player_squad_members'))return {results:memberRows.map(row=>({player_id:row.player_id,snapshot_json:row.snapshot_json,updated_at:row.updated_at}))};
         if(sql.includes('SELECT m.player_id,m.member_state_json,m.status,m.contribution,s.snapshot_json,s.revision,s.schema_version,p.public_id,p.first_name FROM squad_expedition_members'))return {results:memberRows};
         if(sql.includes('SELECT s.snapshot_json FROM squad_expedition_members m JOIN player_saves s'))return {results:memberRows.map(row=>({snapshot_json:row.snapshot_json}))};
         if(sql.includes('SELECT m.player_id,m.member_state_json,m.status,m.contribution,p.public_id,p.username,p.first_name,s.snapshot_json FROM squad_expedition_members'))return {results:memberRows};
@@ -2061,4 +2061,16 @@ test('post-campaign directive reward is claimed once with a revision-guarded ser
   assert.equal((await retry.json()).error,'cloud_save_conflict');
   assert.equal(stored.inventory.signalCrystal,1);
   assert.equal(revision,5);
+});
+
+
+test('squad assault requires every member to be recently online before departure',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const members=makeSquadAssaultFixture().memberRows.map(row=>({...row}));
+  members[1].updated_at=Math.floor(Date.now()/1000)-91;
+  const fixture=makeSquadAssaultFixture({members});
+  const response=await squadRequest(fixture,'/api/social/squad/assault/start',{regionId:'station'});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'squad_member_offline');
+  assert.equal(fixture.calls.some(call=>call.sql?.includes('INSERT INTO squad_expeditions')),false);
 });
