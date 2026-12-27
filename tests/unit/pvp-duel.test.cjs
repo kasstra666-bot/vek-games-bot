@@ -479,3 +479,11 @@ test('public player profile returns calculated power and equipped combat details
   assert.equal(profile.duels.wins,4);
 });
 
+
+test('generated location equipment contributes server-side combat stats by region and rarity',async()=>{
+  const {serverGeneratedGearBonus}=await import('../../workers/api/index.js');
+  assert.deepEqual(serverGeneratedGearBonus('gear_station_body_common_1'),{defense:3,health:2});
+  assert.deepEqual(serverGeneratedGearBonus('gear_factory_body_legendary_3'),{defense:17,health:11});
+  assert.deepEqual(serverGeneratedGearBonus('gear_station_weapon_common_1'),null);
+  assert.deepEqual(serverGeneratedGearBonus('gear_park_head_divine_1'),null);
+});
