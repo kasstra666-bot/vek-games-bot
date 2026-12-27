@@ -1965,3 +1965,40 @@ test('world presence heartbeat rejects unauthenticated requests without updating
   assert.equal((await response.json()).error,'unauthorized');
   assert.equal(calls.some(sql=>sql.includes('UPDATE players')),false);
 });
+
+
+test('social overview exposes online status only for accepted friends', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const now=Math.floor(Date.now()/1000);
+  const friendRows=[
+    {public_id:'friendonline1',username:'north',first_name:'Север',updated_at:now-40,snapshot_json:JSON.stringify({level:8,playerClass:'scout'})},
+    {public_id:'friendoffline',username:'south',first_name:'Юг',updated_at:now-300,snapshot_json:JSON.stringify({level:3,playerClass:'medic'})}
+  ];
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT public_id FROM players'))return {public_id:'selfcode12345'};return null;},
+    async all(){if(sql.includes("f.status = 'accepted'"))return {results:friendRows};if(sql.includes("f.status = 'pending' AND f.requested_by <> ?"))return {results:[]};if(sql.includes("f.status = 'pending' AND f.requested_by = ?"))return {results:[]};return {results:[]};}
+  };}};
+  const response=await worker.fetch(new Request('https://api.example/api/social/overview',{headers:{authorization:'Bearer social-presence-token'}}),{DB});
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.deepEqual(data.friends.map(friend=>friend.online),[true,false]);
+  assert.equal('lastSeenAt' in data.friends[0],false);
+});
+
+test('squad roster reports online state without precise last-seen timestamps', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const now=Math.floor(Date.now()/1000);
+  const rows=[
+    {public_id:'leaderpublic1',username:'leader',first_name:'Командир',updated_at:now-10,role:'leader',snapshot_json:JSON.stringify({level:12,playerClass:'soldier'})},
+    {public_id:'memberpublic2',username:'member',first_name:'Разведчик',updated_at:now-240,role:'member',snapshot_json:JSON.stringify({level:6,playerClass:'scout'})}
+  ];
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('FROM player_squad_members m JOIN player_squads'))return {id:9,name:'Пепел',leader_id:'424242',created_at:now,role:'leader'};return null;},
+    async all(){if(sql.includes('FROM player_squad_invites'))return {results:[]};if(sql.includes('FROM player_squad_members m JOIN players'))return {results:rows};return {results:[]};}
+  };}};
+  const response=await worker.fetch(new Request('https://api.example/api/social/squad',{headers:{authorization:'Bearer squad-session-token'}}),{DB});
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.deepEqual(data.squad.members.map(member=>member.online),[true,false]);
+  assert.equal('lastSeenAt' in data.squad.members[0],false);
+});
