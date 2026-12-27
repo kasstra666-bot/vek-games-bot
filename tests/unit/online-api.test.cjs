@@ -695,7 +695,8 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
   let save = { snapshot_json: JSON.stringify({
     credits:100,xp:0,level:1,health:100,playerClass:'scout',skills:{},inventory:{cell:2,scrap:4,fabric:3},
     shelter:{medbay:0,generator:0,radio:0,workshop:0},shelterStaff:{},shelterStaffProgress:{},shelterStaffStories:{},
-    equipment:{},artifacts:[],runs:0,log:[]
+    equipment:{},artifacts:[],runs:0,log:[],story:{completed:true},
+    worldOps:{contracts:{station:{runs:0,bossDone:false,cycle:0},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}}
   }), revision:1, schema_version:1 };
   let run = { id:'event-run-0001',region_id:'station',task_index:0,event_json:JSON.stringify({
     rarity:'common',title:'Брошенный рюкзак',place:'Платформа станции «Эхо»',desc:'Находка',choices:[['careful','Проверить рюкзак','Осмотреть.'],['search','Вскрыть','Забрать.']]
@@ -742,6 +743,7 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
   assert.ok(payload.snapshot.credits>100&&payload.snapshot.credits<10000);
   assert.ok(payload.snapshot.inventory.cell>=3);
   assert.equal(payload.snapshot.inventory.singularityCore,undefined);
+  assert.equal(payload.snapshot.worldOps.contracts.station.runs,1,'successful post-campaign investigations advance the server contract');
   assert.equal(payload.cloudSave.revision,2);
   assert.deepEqual(payload.worldContribution,{regionId:'station',stability:2,threat:-2});
   assert.equal(world.stability,74);
@@ -757,6 +759,100 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
 });
 
 
+
+test('post-campaign world boss is started only when the server contract is ready',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const makeDb=(runs,bossDone=false)=>{
+    const snapshot={health:100,level:1,story:{completed:true},worldOps:{contracts:{
+      station:{runs,bossDone,cycle:0},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}
+    }},shelterStaffProgress:{scout:{rank:0}}};
+    let inserted=null;
+    const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+      async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+        if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot)};
+        if(sql.includes('SELECT id FROM expedition_runs'))return null;
+        if(sql.includes('SELECT se.id FROM squad_expedition_members'))return null;
+        return null;},
+      async run(){if(sql.includes('INSERT INTO expedition_runs'))inserted=this.values;return {meta:{changes:1}};}
+    };}};
+    return {DB,get inserted(){return inserted;}};
+  };
+  const send=fixture=>worker.fetch(new Request('https://api.example/api/expeditions/start',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',taskIndex:0,worldBoss:true})
+  }),{DB:fixture.DB});
+  const locked=makeDb(1),denied=await send(locked);
+  assert.equal(denied.status,409);
+  assert.equal((await denied.json()).error,'world_contract_boss_unavailable');
+  assert.equal(locked.inserted,null);
+  const ready=makeDb(2),started=await send(ready);
+  assert.equal(started.status,201);
+  const result=await started.json();
+  assert.equal(result.enemy.boss,true);
+  assert.equal(result.enemy.worldBoss,true);
+  assert.equal(result.enemy.name,'Смотритель Нулевой платформы');
+  assert.equal(JSON.parse(ready.inserted[4]).worldBoss,true);
+});
+
+test('post-campaign contract claim grants rewards and resets progress exactly once',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let snapshot={credits:100,xp:0,level:1,skillPoints:0,inventory:{},story:{completed:true},log:[],
+    worldOps:{contracts:{station:{runs:2,bossDone:true,cycle:1},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}}};
+  let revision=7,writes=0;
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT schema_version,revision,snapshot_json FROM player_saves'))return {schema_version:1,revision,snapshot_json:JSON.stringify(snapshot)};
+      return null;},
+    async run(){if(sql.includes('UPDATE player_saves SET snapshot_json')){snapshot=JSON.parse(this.values[0]);revision++;writes++;return {meta:{changes:1}};}return {meta:{changes:1}};}
+  };}};
+  const send=expectedRevision=>worker.fetch(new Request('https://api.example/api/world/contracts/claim',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',expectedRevision})
+  }),{DB});
+  const first=await send(7);
+  assert.equal(first.status,200);
+  const result=await first.json();
+  assert.deepEqual(result.reward,{coins:185,xp:115,itemId:'signalCrystal',quantity:1});
+  assert.equal(snapshot.credits,285);
+  assert.equal(snapshot.xp,15);
+  assert.equal(snapshot.inventory.signalCrystal,1);
+  assert.deepEqual(snapshot.worldOps.contracts.station,{runs:0,bossDone:false,cycle:2});
+  assert.equal(result.cloudSave.revision,8);
+  const replay=await send(7);
+  assert.equal(replay.status,409);
+  assert.equal((await replay.json()).error,'cloud_save_conflict');
+  assert.equal(writes,1);
+});
+
+test('post-campaign boss victory marks the server contract complete',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let snapshot={credits:100,xp:0,level:1,health:100,playerClass:'soldier',skills:{},inventory:{},equipment:{},artifacts:[],bossesDefeated:0,runs:0,
+    story:{completed:true},worldOps:{contracts:{station:{runs:2,bossDone:false,cycle:0},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}},log:[]};
+  let revision=2,batches=0;
+  const run={id:'world-boss-run-01',region_id:'station',task_index:0,
+    encounter_json:JSON.stringify({name:'Смотритель Нулевой платформы',boss:true,worldBoss:true,bossRegion:'station',hp:1,maxHp:100,attack:1,baseAttack:1,agility:1,skill:'boss_signal',rarity:'divine'}),
+    combat_json:JSON.stringify({name:'Смотритель Нулевой платформы',boss:true,worldBoss:true,bossRegion:'station',hp:1,maxHp:100,attack:1,baseAttack:1,agility:1,skill:'boss_signal',rarity:'divine',phase:1,taskIndex:0,energy:6,maxEnergy:6,turns:0,enemyStatuses:{},playerStatuses:{}}),
+    action_seq:0,last_action_id:null,status:'active'};
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT id, region_id, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
+      if(sql.includes('SELECT snapshot_json, revision FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision};
+      return null;}
+  };},async batch(statements){batches++;snapshot=JSON.parse(statements[0].values[0]);revision++;Object.assign(run,{combat_json:statements[1].values[0],action_seq:1,last_action_id:statements[1].values[1],status:'completed'});return [{meta:{changes:1}},{meta:{changes:1}}];}};
+  const original=globalThis.crypto.getRandomValues;
+  globalThis.crypto.getRandomValues=function(bytes){bytes.fill(0);return bytes;};
+  try{
+    const result=await worker.fetch(new Request('https://api.example/api/expeditions/action',{
+      method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+      body:JSON.stringify({runId:run.id,actionId:'world-boss-action-01',expectedSeq:0,action:'attack'})
+    }),{DB});
+    assert.equal(result.status,200);
+    assert.equal(snapshot.worldOps.contracts.station.bossDone,true);
+    assert.equal(snapshot.worldOps.contracts.station.runs,2);
+    assert.equal(snapshot.bossesDefeated,1);
+    assert.equal(batches,1);
+  }finally{globalThis.crypto.getRandomValues=original;}
+});
 
 test('campaign final mission starts the matching boss from server story state only', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
