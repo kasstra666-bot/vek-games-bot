@@ -1690,6 +1690,30 @@ button:focus-visible,[role="button"]:focus-visible{
   .item:has(.r-divine){animation:none!important}
 }
 
+
+/* Twenty distinct expedition scenes: 4 districts × 5 investigation spots. */
+.event-box:before{
+  background-image:url("./assets/expedition-atlas.svg")!important;
+  background-size:400% 500%!important;
+  background-repeat:no-repeat!important;
+  background-position-x:0%!important;
+  background-position-y:0%!important;
+  image-rendering:auto;
+  filter:saturate(.88) contrast(1.12);
+}
+.event-box.event-scene-station:before{background-position-x:0%!important}
+.event-box.event-scene-market:before{background-position-x:33.333%!important}
+.event-box.event-scene-park:before{background-position-x:66.667%!important}
+.event-box.event-scene-factory:before{background-position-x:100%!important}
+.event-box.event-point-1:before{background-position-y:0%!important}
+.event-box.event-point-2:before{background-position-y:25%!important}
+.event-box.event-point-3:before{background-position-y:50%!important}
+.event-box.event-point-4:before{background-position-y:75%!important}
+.event-box.event-point-5:before{background-position-y:100%!important}
+@media(max-width:520px){
+  .event-box:before{height:150px!important;background-size:400% 500%!important}
+}
+
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
