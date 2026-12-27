@@ -32,6 +32,82 @@ function fixture({turn=challenger}={}){
   };
   return {DB,duel,actions,get batches(){return batches;}};
 }
+function challengeFixture({friend=true,active=false}={}){
+  const calls=[];
+  const DB={prepare(sql){const q={sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
+      if(sql.includes('SELECT telegram_id FROM players WHERE public_id'))return {telegram_id:challenged};
+      if(sql.includes('FROM player_friends'))return friend?{ok:1}:null;
+      if(sql.includes('SELECT snapshot_json FROM player_saves'))return {snapshot_json:'{"health":100}'};
+      if(sql.includes('FROM expedition_runs WHERE player_id=?'))return null;
+      if(sql.includes('FROM squad_expedition_members m JOIN squad_expeditions'))return null;
+      if(sql.includes('FROM pvp_duels WHERE status IN'))return active?{active:1}:null;
+      return null;
+    },
+    async run(){
+      calls.push({kind:'run',sql,values:this.values});
+      if(sql.includes('INSERT INTO pvp_duels'))return {meta:{changes:1}};
+      return {meta:{changes:0}};
+    }
+  };return q;}};
+  return {DB,calls};
+}
+
+test('direct PvP challenge to an accepted friend creates a pending duel',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const f=challengeFixture();
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/challenge',{
+    method:'POST',
+    headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({publicId:'abcdef123456',regionId:'station'})
+  }),{DB:f.DB});
+  assert.equal(response.status,201);
+  const result=await response.json();
+  assert.equal(result.ok,true);
+  assert.equal(result.duel.status,'pending');
+  assert.equal(result.duel.regionId,'station');
+  assert.match(result.duel.id,/^[a-f0-9-]{36}$/i);
+  const expire=f.calls.find(call=>call.kind==='run'&&call.sql.includes("SET status='expired'"));
+  assert.ok(expire,'expired invitations are cleaned before the new challenge');
+  assert.ok(Number.isSafeInteger(expire.values[0]));
+  assert.equal(expire.values[0],expire.values[1]);
+  assert.equal(expire.values[2],expire.values[0]-600);
+  const insert=f.calls.find(call=>call.kind==='run'&&call.sql.includes('INSERT INTO pvp_duels'));
+  assert.ok(insert);
+  assert.equal(insert.values[1],challenger);
+  assert.equal(insert.values[2],challenged);
+  assert.equal(insert.values[4],expire.values[0]);
+  assert.equal(insert.values[5],expire.values[0]);
+});
+
+test('direct PvP challenge requires an accepted friendship',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const f=challengeFixture({friend:false});
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/challenge',{
+    method:'POST',
+    headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({publicId:'abcdef123456',regionId:'station'})
+  }),{DB:f.DB});
+  assert.equal(response.status,403);
+  assert.equal((await response.json()).error,'pvp_requires_friend');
+  assert.equal(f.calls.some(call=>call.kind==='run'&&call.sql.includes('INSERT INTO pvp_duels')),false);
+});
+
+test('direct PvP challenge refuses players already engaged in another duel',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const f=challengeFixture({active:true});
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/challenge',{
+    method:'POST',
+    headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({publicId:'abcdef123456',regionId:'station'})
+  }),{DB:f.DB});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'pvp_already_engaged');
+  assert.equal(f.calls.some(call=>call.kind==='run'&&call.sql.includes('INSERT INTO pvp_duels')),false);
+});
+
 async function call(f,body){
   worker ||= (await import('../../workers/api/index.js')).default;
   return worker.fetch(new Request('https://api.example/api/pvp/action',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)}),{DB:f.DB});
