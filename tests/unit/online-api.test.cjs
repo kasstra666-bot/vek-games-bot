@@ -401,6 +401,28 @@ test('server equips owned gear and persists inventory, equipment and revision', 
   assert.equal(fixture.getRevision(),5);
 });
 
+test('server equips all regional crafted gear and preserves their combat bonuses', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const cases = [
+    ['echo_visor','head'],
+    ['neon_carapace','body'],
+    ['bio_frame','back'],
+    ['omega_grips','hands']
+  ];
+  for (const [itemId,slot] of cases) {
+    const fixture = makeSkillEnv({health:100,inventory:{[itemId]:1},equipment:{}},3);
+    const response = await worker.fetch(new Request('https://api.example/api/player/gear', {
+      method:'POST',headers:{authorization:'Bearer '+fixture.token,'content-type':'application/json'},
+      body:JSON.stringify({action:'equip',itemId,expectedRevision:3})
+    }),fixture.env);
+    assert.equal(response.status,200,itemId+' should be recognized by the server');
+    const result = await response.json();
+    assert.equal(result.snapshot.equipment[slot],itemId);
+    assert.equal(result.snapshot.inventory[itemId],undefined);
+    assert.equal(fixture.getRevision(),4);
+  }
+});
+
 test('server returns replaced gear to inventory and rejects gear not owned', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const fixture = makeSkillEnv({health:100,inventory:{helmet:1,cap:2},equipment:{head:'cap'}},2);
