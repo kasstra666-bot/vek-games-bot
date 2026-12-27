@@ -8,6 +8,7 @@ const checks = [
   ["Online API unit tests", ["--test", "tests/unit/online-api.test.cjs"]],
   ["Authoritative combat tests", ["--test", "tests/unit/server-combat.test.cjs"]],
   ["PvP duel tests", ["--test", "tests/unit/pvp-duel.test.cjs"]],
+  ["VEK AI zero-budget guardrails", ["--test", "tests/unit/vek-ai-developer.test.cjs"]],
 ];
 
 const startedAt = new Date();
