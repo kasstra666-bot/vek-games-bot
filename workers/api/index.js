@@ -1120,7 +1120,7 @@ async function handle(request, env) {
     const occupied=await env.DB.prepare("SELECT squad_id FROM player_squad_members WHERE player_id=?").bind(targetId).first();
     if (occupied) return response({ error:"player_already_in_squad" },409);
     const now=Math.floor(Date.now()/1000);
-    const result=await env.DB.prepare("INSERT OR IGNORE INTO player_squad_invites (squad_id,player_id,invited_by,status,created_at,updated_at) VALUES (?,?,?,'pending',?,?)").bind(squad.id,targetId,playerId,now,now).run();
+    const result=await env.DB.prepare("INSERT INTO player_squad_invites (squad_id,player_id,invited_by,status,created_at,updated_at) VALUES (?,?,?,'pending',?,?) ON CONFLICT(squad_id,player_id) DO UPDATE SET invited_by=excluded.invited_by,status='pending',created_at=excluded.created_at,updated_at=excluded.updated_at WHERE player_squad_invites.status<>'pending'").bind(squad.id,targetId,playerId,now,now).run();
     if (Number(result.meta?.changes||0)!==1) return response({ error:"squad_invite_exists" },409);
     return response({ ok:true,status:"pending" },201);
   }
