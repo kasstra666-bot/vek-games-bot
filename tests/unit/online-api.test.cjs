@@ -1447,6 +1447,53 @@ test('squad invitations require a leader and an accepted friend', async () => {
   assert.equal((await friendDenied.json()).error,'squad_invite_requires_friend');
 });
 
+test('squad leaders can resend declined and previously accepted invitations', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let previousStatus='declined',insertCalls=0;
+  const calls=[];
+  const DB={prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      calls.push({kind:'first',sql,values:this.values});
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('JOIN player_squad_members'))return {id:9};
+      if(sql.includes('SELECT telegram_id FROM players'))return {telegram_id:'777777'};
+      if(sql.includes('FROM player_friends'))return {ok:1};
+      if(sql.includes('SELECT COUNT(*) AS total FROM player_squad_members'))return {total:1};
+      if(sql.includes('SELECT squad_id FROM player_squad_members WHERE player_id'))return null;
+      return null;
+    },
+    async run(){
+      calls.push({kind:'run',sql,values:this.values});
+      if(sql.includes('INSERT INTO player_squad_invites')){
+        insertCalls++;
+        assert.match(sql,/ON CONFLICT\(squad_id,player_id\) DO UPDATE/);
+        assert.match(sql,/WHERE player_squad_invites\.status<>'pending'/);
+        if(previousStatus==='pending')return {meta:{changes:0}};
+        previousStatus='pending';
+        return {meta:{changes:1}};
+      }
+      return {meta:{changes:0}};
+    }
+  };}};
+  const fixture={env:{DB}};
+  const send=()=>squadRequest(fixture,'/api/social/squad/invite',{publicId:'abcdef123456'});
+
+  const resentDeclined=await send();
+  assert.equal(resentDeclined.status,201);
+  assert.equal((await resentDeclined.json()).status,'pending');
+  assert.equal(previousStatus,'pending');
+
+  previousStatus='accepted'; // The former member has since left the squad.
+  const resentAfterLeaving=await send();
+  assert.equal(resentAfterLeaving.status,201);
+  assert.equal(previousStatus,'pending');
+
+  const duplicate=await send();
+  assert.equal(duplicate.status,409);
+  assert.equal((await duplicate.json()).error,'squad_invite_exists');
+  assert.equal(insertCalls,3);
+});
+
 test('squad invitation can be declined only by its invited player', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const fixture=makeSquadTestEnv({first:sql=>sql.includes('FROM player_squad_invites i JOIN player_squads')?
