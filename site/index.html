@@ -3882,6 +3882,27 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
  background-size:cover;background-position:center 52%;
 }
 @media(max-width:520px){.story-art-market,.story-art-park,.event-box.event-region-market,.event-box.event-region-park{background-position:center 50%}}
+
+/* VEK GAMES — CLASS PORTRAIT PASS 16.
+   Additional survivor portraits from FieraRyan's CC0 wasteland portrait pack.
+   Uses the same portrait sheet already used by shelter staff. */
+.class-card .class-art{
+ width:100%;height:108px;display:block;margin:0 0 8px;
+ border:1px solid #66715c;border-radius:10px;
+ background-color:#17211d;
+ background-image:linear-gradient(180deg,#101a1410 35%,#101a14a8 100%),url("https://cdn.getassetpack.com/images/3e4acd4ea76299849df559b5f3eba759.webp");
+ background-repeat:no-repeat;
+ background-size:100% 100%,400% 300%;
+ box-shadow:0 5px 14px #0008,inset 0 0 16px #0005;
+ filter:saturate(.78) contrast(1.04);
+ font-size:0;color:transparent;
+}
+.class-card[data-class="scout"] .class-art{background-position:center,0% 50%}
+.class-card[data-class="soldier"] .class-art{background-position:center,33.333% 50%}
+.class-card[data-class="engineer"] .class-art{background-position:center,66.666% 50%}
+.class-card[data-class="medic"] .class-art{background-position:center,100% 50%}
+.class-card.selected .class-art{border-color:#74dce8;filter:saturate(1.02) contrast(1.08);box-shadow:0 0 18px #60eaff24,inset 0 0 18px #0008}
+@media(max-width:390px){.class-card .class-art{height:94px}}
 </style>
 
 </body>
