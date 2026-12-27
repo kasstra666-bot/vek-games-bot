@@ -1,6 +1,15 @@
 name: Deploy VEK GAMES developer sandbox
 
 on:
+  push:
+    branches: [dev/sandbox]
+    paths:
+      - 'site/**'
+      - 'workers/api/**'
+      - 'migrations/**'
+      - 'tests/**'
+      - 'wrangler.dev.toml'
+      - '.github/workflows/deploy-dev.yml'
   pull_request:
     branches: [main]
     paths:
@@ -54,7 +63,7 @@ jobs:
   deploy:
     name: Publish isolated developer sandbox
     needs: verify
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'dev/sandbox'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/dev/sandbox') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'dev/sandbox')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
