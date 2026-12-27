@@ -2311,7 +2311,7 @@ export class SquadRoom {
 }
 
 
-export { serverStoryRegionFactor, serverMarketFactor };
+export { serverStoryRegionFactor, serverMarketFactor, serverGearSlot };
 
 export default {
   async fetch(request, env) {
