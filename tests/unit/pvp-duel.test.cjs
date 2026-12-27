@@ -482,8 +482,8 @@ test('public player profile returns calculated power and equipped combat details
 
 test('generated location equipment contributes server-side combat stats by region and rarity',async()=>{
   const {serverGeneratedGearBonus}=await import('../../workers/api/index.js');
-  assert.deepEqual(serverGeneratedGearBonus('gear_station_body_common_1'),{defense:3,health:2});
-  assert.deepEqual(serverGeneratedGearBonus('gear_factory_body_legendary_3'),{defense:17,health:11});
+  assert.deepEqual(serverGeneratedGearBonus('gear_station_body_common_1'),{defense:2,agility:1});
+  assert.deepEqual(serverGeneratedGearBonus('gear_factory_body_legendary_3'),{defense:20,health:15});
   assert.deepEqual(serverGeneratedGearBonus('gear_station_weapon_common_1'),null);
   assert.deepEqual(serverGeneratedGearBonus('gear_park_head_divine_1'),null);
 });
@@ -543,4 +543,26 @@ test('matchmaking duel requires explicit acceptance from both players',async()=>
   assert.equal(second.status,200);
   assert.equal((await second.json()).status,'active');
   assert.equal(duel.status,'active');
+});
+
+
+test('PvP applies generated gear critical, double-strike and counterattack traits',async()=>{
+  const f=fixture();
+  const combat=JSON.parse(f.duel.combat_json);
+  combat.players[challenger].stats.gearEffects={critChance:100,critDamage:50,doubleChance:100};
+  combat.players[challenged].stats.gearEffects={counterChance:100,damageReduction:0};
+  f.duel.combat_json=JSON.stringify(combat);
+  const originalRandom=crypto.getRandomValues;
+  crypto.getRandomValues=bytes=>{bytes[0]=0;return bytes;};
+  try{
+    const response=await call(f,{duelId:f.duel.id,actionId:'pvp-gear-effects-0001',expectedSeq:0,action:'attack'});
+    assert.equal(response.status,200);
+    const result=await response.json();
+    assert.match(result.notice,/КРИТ/);
+    assert.match(result.notice,/ДВОЙНОЙ УДАР/);
+    assert.match(result.notice,/Контратака/);
+    const saved=JSON.parse(f.duel.combat_json);
+    assert.ok(saved.players[challenger].health<100,'counterattack damages the attacker');
+    assert.ok(saved.players[challenged].health<100,'critical and double strike damage the defender');
+  }finally{crypto.getRandomValues=originalRandom;}
 });

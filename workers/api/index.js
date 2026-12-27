@@ -283,7 +283,7 @@ const SERVER_RESOURCE_SELL_PRICES = {
  wildMushroom:4,resin:9,bioSample:23,moonPetal:44,heartwood:90,
  steelBearing:5,ceramicPlate:11,servoMotor:26,reactorGlass:49,singularityCore:110
 };
-const SERVER_GEAR_SLOTS = { jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back" };
+const SERVER_GEAR_SLOTS = { jacket:"body",cap:"head",vest:"body",cargo:"legs",trackers:"feet",grips:"hands",fieldpack:"back",helmet:"head",chest:"body",pants:"legs",boots:"feet",gloves:"hands",backpack:"back",echo_visor:"head",neon_carapace:"body",bio_frame:"back",omega_grips:"hands" };
 function serverGearSlot(itemId) {
   if (Object.prototype.hasOwnProperty.call(SERVER_GEAR_SLOTS, itemId)) return SERVER_GEAR_SLOTS[itemId];
   const generated = /^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(String(itemId || ""));
@@ -395,10 +395,49 @@ function serverGeneratedGearBonus(itemId) {
   if(!match)return null;
   const zones={station:1,market:1.22,park:1.48,factory:1.78};
   const tiers={common:1,uncommon:1.25,rare:1.6,epic:2.15,legendary:2.8};
-  const bases={head:{defense:2},body:{defense:3,health:2},legs:{defense:1,agility:2},feet:{agility:2},hands:{defense:2,strength:1},back:{health:5,agility:1}};
-  const mult=zones[match[1]]*tiers[match[3]]*(1+(Number(match[4])-1)*.055),bonus={};
-  for(const [stat,value] of Object.entries(bases[match[2]]))bonus[stat]=Math.max(1,Math.round(value*mult));
+  const bases={
+    head:[{defense:1,agility:1},{defense:1,health:2},{defense:3}],
+    body:[{defense:2,agility:1},{defense:2,health:4},{defense:4,health:3}],
+    legs:[{defense:1,agility:3},{defense:1,health:2},{defense:3,agility:1}],
+    feet:[{agility:3},{agility:1,health:2},{defense:2,agility:1}],
+    hands:[{strength:2,agility:1},{defense:1,strength:1},{defense:3,strength:1}],
+    back:[{health:4,agility:2},{health:7,defense:1},{defense:2,health:5}]
+  };
+  const variant=Number(match[4])-1,mult=zones[match[1]]*tiers[match[3]],bonus={};
+  for(const [stat,value] of Object.entries(bases[match[2]][variant]))bonus[stat]=Math.max(1,Math.round(value*mult));
   return bonus;
+}
+function serverGearPieceEffects(itemId) {
+  const match=/^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(String(itemId||""));
+  if(!match)return {};
+  const variant=Number(match[4])-1,scale=({common:.75,uncommon:.9,rare:1.05,epic:1.25,legendary:1.5})[match[3]]||1;
+  const weights={head:[1.4,1,.7,.5,.7,.8],body:[1,1,1.5,1.2,1,1.3],legs:[1.2,1,1.2,.8,1,.8],feet:[.8,1,1,.7,.8,.6],hands:[1.6,.8,1,1,1.2,.7],back:[1,1.5,1.2,.8,1,1.5]};
+  const weight=weights[match[2]][variant],round=n=>Math.round(n*scale*weight*10)/10;
+  if(variant===0)return {critChance:round(1.25),doubleChance:round(.7),critDamage:round(match[2]==="hands"?2:1)};
+  if(variant===1)return {lootChance:round(1.25),coinBonus:round(.8),doubleReward:round(.35)};
+  return {damageReduction:round(1.05),counterChance:round(.9),maxHealthBonus:Math.round((match[2]==="body"||match[2]==="back"?3:1)*scale*weight)};
+}
+function serverGearSetBonus(tier,variant) {
+  const scale=({common:.75,uncommon:.9,rare:1.05,epic:1.25,legendary:1.5})[tier]||1;
+  if(variant===0)return {critChance:Math.round(7*scale*10)/10,doubleChance:Math.round(4.5*scale*10)/10,critDamage:Math.round(15*scale*10)/10};
+  if(variant===1)return {lootChance:Math.round(13*scale*10)/10,coinBonus:Math.round(8*scale*10)/10,doubleReward:Math.round(5*scale*10)/10};
+  return {damageReduction:Math.round(7*scale*10)/10,counterChance:Math.round(10*scale*10)/10,maxHealthBonus:Math.round(14*scale)};
+}
+function serverGearEffects(snapshot) {
+  const total={},equipment=snapshot?.equipment||{},slots=["head","body","legs","feet","hands","back"],parts=[];
+  for(const id of Object.values(equipment)){
+    if(typeof id!=="string")continue;
+    const effects=serverGearPieceEffects(id);
+    for(const [key,value] of Object.entries(effects))total[key]=(total[key]||0)+value;
+    const match=/^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(id);
+    if(match)parts.push({id,zone:match[1],slot:match[2],tier:match[3],variant:Number(match[4])-1});
+  }
+  if(parts.length===6){
+    const first=parts[0],same=parts.every(p=>p.zone===first.zone&&p.tier===first.tier&&p.variant===first.variant);
+    const unique=new Set(parts.map(p=>p.slot));
+    if(same&&unique.size===6)for(const [key,value] of Object.entries(serverGearSetBonus(first.tier,first.variant)))total[key]=(total[key]||0)+value;
+  }
+  return total;
 }
 function combatPlayerStats(snapshot) {
   const cls = COMBAT_CLASSES[snapshot.playerClass] || COMBAT_CLASSES.scout;
@@ -415,12 +454,14 @@ function combatPlayerStats(snapshot) {
     if (stat === "all") { stats.strength += amount*level; stats.defense += amount*level; stats.agility += amount*level; }
     else stats[stat] += amount*level;
   }
-  stats.health += (Number(snapshot.shelter?.medbay)||0)*12;
+  stats.gearEffects=serverGearEffects(snapshot);
+  stats.health += (Number(snapshot.shelter?.medbay)||0)*12+(Number(stats.gearEffects.maxHealthBonus)||0);
   return stats;
 }
 function combatMaxHealth(snapshot, stats) { return Math.max(1, stats.health); }
 function incomingCombatDamage(amount, snapshot) {
-  const reduction = Math.max(0,Math.min(.6,combatSkillBonus(snapshot,"reduction")/100));
+  const gearReduction=Math.max(0,Number(serverGearEffects(snapshot).damageReduction)||0)/100;
+  const reduction = Math.max(0,Math.min(.7,combatSkillBonus(snapshot,"reduction")/100+gearReduction));
   const value = Math.max(1,Math.round(Math.max(1,amount)*(1-reduction)));
   return Math.round(value * ((snapshot.playerClass || "scout") === "soldier" ? .88 : 1));
 }
@@ -556,8 +597,9 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
       const equippedArtifact=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact),artifactDamage=equippedArtifact?.passive==="combat"?1+Math.max(0,Number(equippedArtifact.passiveValue)||0)/100:1;
       let damage = Math.max(2,Math.round(stats.strength*(power?2.1:heavy?2.25:1)*moveBoost*artifactDamage*(1+combatSkillBonus(snapshot,"damage")/100)*(combat.enemyGuard?.72:1)+randomFloat()*4));
       combat.enemyGuard = 0;
-      const critical = randomFloat() < Math.min(.6,combatSkillBonus(snapshot,"crit")/100);
-      if (critical) damage = Math.round(damage*(1.5+combatSkillBonus(snapshot,"critDamage")/100));
+      const gearEffects=stats.gearEffects||{};
+      const critical = randomFloat() < Math.min(.6,(combatSkillBonus(snapshot,"crit")+Number(gearEffects.critChance||0))/100);
+      if (critical) damage = Math.round(damage*(1.5+(combatSkillBonus(snapshot,"critDamage")+Number(gearEffects.critDamage||0))/100));
       combat.hp = Math.max(0,combat.hp-damage);
       let extra = "";
       if (power && randomFloat()<.18) {
@@ -568,7 +610,7 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
         if(randomFloat()>=(Number(combat.statusResistances?.bleed)||0)){combat.enemyStatuses=combat.enemyStatuses||{};combat.enemyStatuses.bleed={turns:2,damage:Math.max(2,Math.round(damage*.08))};extra=" · КРОВОТЕЧЕНИЕ";}
         else extra=" · ПРОТИВНИК СОПРОТИВЛЯЕТСЯ КРОВОТЕЧЕНИЮ";
       }
-      if (randomFloat()<Math.min(.5,combatSkillBonus(snapshot,"double")/100)) { const second=Math.max(1,Math.round(damage*.65)); combat.hp=Math.max(0,combat.hp-second); damage+=second; extra+=" · ДВОЙНОЙ УДАР"; }
+      if (randomFloat()<Math.min(.55,(combatSkillBonus(snapshot,"double")+Number((stats.gearEffects||{}).doubleChance||0))/100)) { const second=Math.max(1,Math.round(damage*.65)); combat.hp=Math.max(0,combat.hp-second); damage+=second; extra+=" · ДВОЙНОЙ УДАР"; }
       notice = (power?"Разрывной выпад":heavy?"Сильный удар":"Обычная атака")+": "+damage+" урона"+(critical?" · КРИТ!":"")+extra+".";
       effect = critical?"critical":extra?"double":"hit";
     } else { notice="Атака промахнулась."; effect="miss"; }
@@ -588,7 +630,8 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
     combat.hp=0; combat.defeated=true; effect="win";
     if(combat.boss){
       const boss=SERVER_BOSSES[regionId],equipped=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact),passive=equipped?.passive,value=Math.max(0,Number(equipped?.passiveValue)||0);
-      let xp=Math.round(100+(SERVER_REGION_DIFFICULTY[regionId]||1)*25),coins=Math.round(80+(SERVER_REGION_DIFFICULTY[regionId]||1)*35);
+      const gearEffects=stats.gearEffects||{};let xp=Math.round(100+(SERVER_REGION_DIFFICULTY[regionId]||1)*25),coins=Math.round((80+(SERVER_REGION_DIFFICULTY[regionId]||1)*35)*(1+Number(gearEffects.coinBonus||0)/100));
+      if(randomFloat()<Math.min(.25,Number(gearEffects.doubleReward||0)/100))coins*=2;
       if(passive==="xp")xp=Math.round(xp*(1+value/100));
       if(passive==="coins"){coins=Math.round(coins*(1+value/100));if(randomFloat()<value/100)coins*=2;}
       xp=Math.round(xp*(1+combatSkillBonus(snapshot,"xp")/100)*(snapshot.shelterStaffStories?.quartermaster?.choice==="reserve"?1.05:1));
@@ -608,13 +651,15 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
       return {ok:true,action,combat,snapshot,notice:"Босс повержен: +"+xp+" XP, +"+coins+" ₡. Получен артефакт «"+artifact.name+"».",effect};
     }
     const rarity=SERVER_RARITY_MULT[combat.rarity]||1, difficulty=SERVER_REGION_DIFFICULTY[regionId]||1;
+    const gearEffects=stats.gearEffects||{};
     const xp=Math.round((18+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"xp")/100));
-    const coins=Math.round((8+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"coins")/100));
+    let coins=Math.round((8+difficulty*5)*rarity*(1+combatSkillBonus(snapshot,"coins")/100+Number(gearEffects.coinBonus||0)/100));
+    if(randomFloat()<Math.min(.25,Number(gearEffects.doubleReward||0)/100))coins*=2;
     const pool=SERVER_LOOT[regionId]?.[combat.rarity]||SERVER_LOOT[regionId]?.common||["scrap"];
     const drop=pool[randomInt(pool.length)], qty=["epic","legendary"].includes(combat.rarity)?2:1;
     snapshot.credits=(Number(snapshot.credits)||0)+coins;
     snapshot.inventory=snapshot.inventory||{}; snapshot.inventory[drop]=(Number(snapshot.inventory[drop])||0)+qty;
-    if (randomFloat()<Math.min(.8,({common:0,uncommon:.08,rare:.18,epic:.3,legendary:.45}[combat.rarity]||0)+combatSkillBonus(snapshot,"loot")/100)) {
+    if (randomFloat()<Math.min(.85,({common:0,uncommon:.08,rare:.18,epic:.3,legendary:.45}[combat.rarity]||0)+(combatSkillBonus(snapshot,"loot")+Number(gearEffects.lootChance||0))/100)) {
       const extra=pool[randomInt(pool.length)]; snapshot.inventory[extra]=(Number(snapshot.inventory[extra])||0)+1;
       combat.reward={xp,coins,drop,qty,extra};
     } else combat.reward={xp,coins,drop,qty};
@@ -664,9 +709,12 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
         const damage=combatEnemyDamage(combat.attack,stats.defense,pierce,enemyMult,armorMultiplier,snapshot);
         snapshot.health=Math.max(0,snapshot.health-damage);
         if(combat.pendingPlayerStatus){combat.playerStatuses=combat.playerStatuses||{};combat.playerStatuses[combat.pendingPlayerStatus.type]=combat.pendingPlayerStatus;combat.pendingPlayerStatus=null;}
-        const counter=Math.round(damage*combatSkillBonus(snapshot,"counter")/100);
+        const skillCounter=Math.round(damage*combatSkillBonus(snapshot,"counter")/100);
+        const gearCounterChance=Math.min(.5,Math.max(0,Number((stats.gearEffects||{}).counterChance)||0)/100);
+        const gearCounter=gearCounterChance>0&&randomFloat()<gearCounterChance?Math.max(1,Math.round(stats.strength*.55)):0;
+        const counter=skillCounter+gearCounter;
         if(counter>0)combat.hp=Math.max(1,combat.hp-counter);
-        notice+=" Противник наносит "+damage+" урона."+(counter?" Ответный импульс: "+counter+".":"");
+        notice+=" Противник наносит "+damage+" урона."+(counter?" Ответный импульс: "+counter+(gearCounter?" · контратака комплекта":"")+".":"");
       }
     }
     if(combat.playerArmor?.turns>0)combat.playerArmor.turns--;
@@ -1080,24 +1128,38 @@ async function handle(request, env) {
       const stats=actor.stats||{},targetStats=target.stats||{};
       const hitChance=action==="heavy"?.78:.94;
       if(randomFloat()<hitChance){
+        const actorGear=stats.gearEffects||{},targetGear=targetStats.gearEffects||{};
         let damage=Math.max(2,Math.round((Number(stats.strength)||1)*(action==="heavy"?2.15:1)+randomFloat()*4));
+        const critical=randomFloat()<Math.min(.6,Math.max(0,Number(actorGear.critChance)||0)/100);
+        if(critical)damage=Math.round(damage*(1.5+Math.max(0,Number(actorGear.critDamage)||0)/100));
         const defense=Math.max(0,Number(targetStats.defense)||0),reduction=Math.min(.65,defense/(defense+18));
-        damage=Math.max(1,Math.round(damage*(1-reduction)));
+        const gearReduction=Math.max(0,Math.min(.5,(Number(targetGear.damageReduction)||0)/100));
+        damage=Math.max(1,Math.round(damage*(1-reduction)*(1-gearReduction)));
         if(target.guard){damage=Math.max(1,Math.round(damage*.65));target.guard=false;}
         target.health=Math.max(0,target.health-damage);
-        notice=(action==="heavy"?"Сильный удар":"Атака")+" наносит "+damage+" урона.";
-        effect="hit";
+        let extra=critical?" · КРИТ!":"";
+        if(target.health>0&&randomFloat()<Math.min(.55,Math.max(0,Number(actorGear.doubleChance)||0)/100)){
+          const second=Math.max(1,Math.round(damage*.65));target.health=Math.max(0,target.health-second);damage+=second;extra+=" · ДВОЙНОЙ УДАР";
+        }
+        notice=(action==="heavy"?"Сильный удар":"Атака")+" наносит "+damage+" урона."+extra;
+        effect=critical?"critical":extra?"double":"hit";
+        if(target.health>0&&randomFloat()<Math.min(.5,Math.max(0,Number(targetGear.counterChance)||0)/100)){
+          const attackerDefense=Math.max(0,Number(stats.defense)||0),counterBase=Math.max(1,Math.round((Number(targetStats.strength)||1)*.65+randomFloat()*2));
+          const attackerReduction=Math.min(.65,attackerDefense/(attackerDefense+18)),attackerGearReduction=Math.max(0,Math.min(.5,(Number(actorGear.damageReduction)||0)/100));
+          const counterDamage=Math.max(1,Math.round(counterBase*(1-attackerReduction)*(1-attackerGearReduction)));
+          actor.health=Math.max(0,actor.health-counterDamage);notice+=" Контратака противника: -"+counterDamage+" HP.";effect="counter";
+        }
       }else{if(target.guard)target.guard=false;notice="Атака не достигла цели.";effect="miss";}
     }
-    const finished=target.health<=0;
+    const finished=target.health<=0||actor.health<=0;
     if(!finished){
       combat.turn=opponentId;combat.round=(Number(combat.round)||1)+(opponentId===duel.challenger_id?1:0);
       target.energy=Math.min(6,(Number(target.energy)||0)+2);
     }
-    const now=Math.floor(Date.now()/1000),nextSeq=seq+1,status=finished?"completed":"active",winner=finished?playerId:null;
+    const now=Math.floor(Date.now()/1000),nextSeq=seq+1,status=finished?"completed":"active",winner=finished?(target.health<=0?playerId:opponentId):null;
     combat.turnDeadlineAt=finished?null:now+15;
     combat.lastAction={playerId,action,notice,effect,at:now};
-    const publicResult={ok:true,duelId,status,action,notice,effect,actionSeq:nextSeq,yourTurn:!finished&&combat.turn===playerId,winner:winner?"you":null,combat:{round:combat.round,turn:combat.turn,turnDeadlineAt:combat.turnDeadlineAt,lastAction:combat.lastAction,players:Object.fromEntries(Object.entries(combat.players).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}};
+    const publicResult={ok:true,duelId,status,action,notice,effect,actionSeq:nextSeq,yourTurn:!finished&&combat.turn===playerId,winner:winner?(winner===playerId?"you":"opponent"):null,combat:{round:combat.round,turn:combat.turn,turnDeadlineAt:combat.turnDeadlineAt,lastAction:combat.lastAction,players:Object.fromEntries(Object.entries(combat.players).map(([id,p])=>[id,{health:p.health,maxHealth:p.maxHealth,energy:p.energy,guard:!!p.guard,self:id===playerId}]))}};
     const statements=[],finalSaveRevisions=[],saveUpdates=[];
     if(finished){
       for(const id of [duel.challenger_id,duel.challenged_id]){
@@ -2364,7 +2426,7 @@ export class SquadRoom {
 }
 
 
-export { serverStoryRegionFactor, serverMarketFactor, serverGearSlot, serverGeneratedGearBonus };
+export { serverStoryRegionFactor, serverMarketFactor, serverGearSlot, serverGeneratedGearBonus, serverGearEffects, serverGearSetBonus };
 
 export default {
   async fetch(request, env) {
