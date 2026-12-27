@@ -488,3 +488,37 @@ test('operative dossier social, arena and squad controls stay usable on mobile',
     expect(control.height, control.name + ' must remain touch-friendly').toBeGreaterThanOrEqual(40);
   }
 });
+
+test('city map district controls remain distinct, reachable and touch-friendly', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.nav button[data-page="worldmap"]').click();
+  const map = page.locator('#worldmap .city-map');
+  await expect(map).toBeVisible();
+  await expect(map.locator('.map-sector')).toHaveCount(4);
+
+  const sectors = await map.locator('.map-sector').evaluateAll(nodes => {
+    const mapRect = document.querySelector('#worldmap .city-map').getBoundingClientRect();
+    return nodes.map(node => {
+      const rect = node.getBoundingClientRect();
+      return {
+        label: node.getAttribute('aria-label'),
+        width: rect.width,
+        height: rect.height,
+        insideMap: rect.left >= mapRect.left && rect.right <= mapRect.right + 1 &&
+          rect.top >= mapRect.top && rect.bottom <= mapRect.bottom + 1
+      };
+    });
+  });
+  expect(new Set(sectors.map(sector => sector.label)).size).toBe(4);
+  for (const sector of sectors) {
+    expect(sector.label, 'each district needs an accessible name').toBeTruthy();
+    expect(sector.width, sector.label + ' must be wide enough to tap').toBeGreaterThanOrEqual(44);
+    expect(sector.height, sector.label + ' must be tall enough to tap').toBeGreaterThanOrEqual(44);
+    expect(sector.insideMap, sector.label + ' must stay inside the map artwork').toBeTruthy();
+  }
+
+  const firstSector = map.locator('.map-sector').first();
+  await firstSector.focus();
+  await expect(firstSector).toBeFocused();
+  await expect(firstSector).toHaveAttribute('aria-label', /Открыть экспедиции/);
+});
