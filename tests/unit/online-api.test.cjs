@@ -659,7 +659,7 @@ test('shared world endpoint initializes four persistent regions and rotates six-
   worker ||= (await import('../../workers/api/index.js')).default;
   const rows={};
   const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
-    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};return null;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('SELECT COUNT(*) AS online_count'))return {online_count:3};return null;},
     async run(){
       if(sql.includes('INSERT OR IGNORE INTO world_regions')){
         const v=this.values;if(!rows[v[0]])rows[v[0]]={region_id:v[0],stability:v[1],threat:v[2],salvage_pressure:v[3],event_cycle:v[4],event_id:v[5],event_title:v[6],event_description:v[7],event_danger_delta:v[8],event_loot_bonus:v[9],event_started_at:v[10],event_expires_at:v[11],revision:1,updated_at:v[12]};
@@ -672,7 +672,7 @@ test('shared world endpoint initializes four persistent regions and rotates six-
   };}};
   const request=()=>worker.fetch(new Request('https://api.example/api/world/state',{headers:{authorization:'Bearer test-session-token'}}),{DB});
   const first=await request();assert.equal(first.status,200);
-  const payload=await first.json();assert.equal(payload.regions.length,4);assert.equal(payload.cycleSeconds,21600);
+  const payload=await first.json();assert.equal(payload.regions.length,4);assert.equal(payload.cycleSeconds,21600);assert.equal(payload.onlineCount,3);
   assert.deepEqual(payload.regions.map(r=>r.region_id),['station','market','park','factory']);
   assert.ok(payload.regions.every(r=>r.event_id&&r.event_title&&r.event_expires_at-r.event_started_at===21600));
   const revisions=payload.regions.map(r=>r.revision);
