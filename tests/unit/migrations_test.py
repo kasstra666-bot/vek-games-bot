@@ -27,6 +27,7 @@ REQUIRED_MIGRATIONS = {
     "0017_pvp_duel_queue.sql",
     "0018_pvp_duel_player_locks.sql",
     "0019_player_activity_locks.sql",
+    "0020_online_world_query_indexes.sql",
 }
 
 
@@ -68,6 +69,17 @@ def main():
     assert required <= tables, f"missing migrated tables: {sorted(required - tables)}"
     assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    # Verify hot shared-world and matchmaking queries can use their intended indexes.
+    query_plans = {
+        "idx_players_updated_at": "SELECT COUNT(*) FROM players WHERE updated_at>=1",
+        "idx_expedition_active_region": "SELECT region_id,player_id FROM expedition_runs WHERE status='active'",
+        "idx_squad_expeditions_active_region": "SELECT region_id,id FROM squad_expeditions WHERE status='active'",
+        "idx_pvp_duel_queue_rating": "SELECT player_id FROM pvp_duel_queue WHERE rating BETWEEN 900 AND 1100",
+    }
+    for index_name, query in query_plans.items():
+        plan = " ".join(str(row) for row in db.execute("EXPLAIN QUERY PLAN " + query).fetchall())
+        assert index_name in plan, f"{query} did not use {index_name}: {plan}"
 
     db.executemany(
         "INSERT INTO players (telegram_id,first_name,created_at,updated_at,public_id) "
