@@ -201,6 +201,18 @@ test('server rejects unaffordable heavy attacks without consuming the turn',asyn
   assert.equal(f.batchCalls,0);
 });
 
+test('defend action costs no energy and still applies its defensive stance',async()=>{
+  const f=combatFixture();
+  const response=await action(f,{runId:f.run.id,actionId:'action-defend-free',expectedSeq:0,action:'defend'});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.ok,true);
+  assert.equal(result.combat.defending,true);
+  assert.equal(result.actionSeq,1);
+  assert.equal(f.run.action_seq,1);
+  assert.equal(f.batchCalls,1);
+});
+
 test('simultaneous requests cannot apply the same combat sequence twice',async()=>{
   const f=combatFixture();
   const body={runId:f.run.id,actionId:'action-race-01',expectedSeq:0,action:'surge'};
