@@ -429,3 +429,53 @@ test('PvP matchmaking preserves a legitimate zero Elo rating',async()=>{
   assert.equal(result.status,'queued');
   assert.equal(result.rating,0);
 });
+
+test('PvP turn deadline passes control to the opponent after fifteen seconds',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const combat={turn:challenger,round:1,turnDeadlineAt:1,players:{
+    [challenger]:{health:100,maxHealth:100,energy:3,stats:{strength:10,defense:4,agility:5}},
+    [challenged]:{health:100,maxHealth:100,energy:2,stats:{strength:9,defense:5,agility:4}}
+  }};
+  const duel={id:'11111111-1111-4111-8111-111111111111',challenger_id:challenger,challenged_id:challenged,status:'active',combat_json:JSON.stringify(combat),action_seq:0,updated_at:1};
+  let persisted=null;
+  const DB={prepare(sql){const q={values:[],bind(...v){this.values=v;return this;},async first(){
+    if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
+    if(sql.includes('SELECT duel_id,player_id,result_json FROM pvp_duel_actions'))return null;
+    if(sql.includes('SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels'))return {...duel};
+    return null;
+  },async run(){
+    if(sql.includes('UPDATE pvp_duels SET combat_json')){persisted=JSON.parse(this.values[0]);duel.combat_json=this.values[0];duel.action_seq++;return {meta:{changes:1}};}
+    return {meta:{changes:0}};
+  }};return q;}};
+  const response=await worker.fetch(new Request('https://api.example/api/pvp/action',{
+    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({duelId:duel.id,expectedSeq:0,action:'attack',actionId:'timeout-test-0001'})
+  }),{DB});
+  assert.equal(response.status,409);
+  assert.equal((await response.json()).error,'pvp_turn_expired');
+  assert.equal(persisted.turn,challenged);
+  assert.equal(persisted.lastAction.action,'timeout');
+  assert.ok(persisted.turnDeadlineAt>Math.floor(Date.now()/1000));
+});
+
+test('public player profile returns calculated power and equipped combat details',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const snapshot={level:8,playerClass:'soldier',health:90,skills:{power:2,guard:1},equipment:{body:'jacket',head:null},artifacts:[{uid:'art-1',name:'Пульс',rarity:'rare',bonus:{strength:2},icon:'✦'}],equippedArtifact:'art-1',shelter:{medbay:1}};
+  const DB={prepare(sql){const q={values:[],bind(...v){this.values=v;return this;},async first(){
+    if(sql.includes('SELECT player_id FROM sessions'))return {player_id:challenger};
+    if(sql.includes('FROM players p JOIN player_saves'))return {public_id:'abcdef123456',first_name:'Тестовый',username:null,snapshot_json:JSON.stringify(snapshot)};
+    if(sql.includes('SELECT wins,losses,played,rating'))return {wins:4,losses:2,played:6,rating:1042};
+    return null;
+  }};return q;}};
+  const response=await worker.fetch(new Request('https://api.example/api/player/profile?publicId=abcdef123456',{headers:{authorization:'Bearer '+token}}),{DB});
+  assert.equal(response.status,200);
+  const {profile}=await response.json();
+  assert.equal(profile.publicId,'abcdef123456');
+  assert.equal(profile.playerClass,'soldier');
+  assert.ok(profile.power>0);
+  assert.equal(profile.stats.strength,10);
+  assert.equal(profile.gear[0].itemId,'jacket');
+  assert.equal(profile.artifact.name,'Пульс');
+  assert.equal(profile.duels.wins,4);
+});
+
