@@ -738,3 +738,78 @@ test('post-campaign contract claim is server-backed and refreshes the board',asy
   await expect(page.locator('#credits')).toHaveText('285');
   await expect(page.locator('#postCampaignBoard .operation-claim')).toHaveCount(0);
 });
+
+
+test('mobile first tap waits for cloud bootstrap and starts the expedition exactly once', async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.name.includes('mobile'), 'Touch regression is exercised in the mobile Chromium project.');
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-mobile-first-tap", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'mobile-first-tap-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'mobile-first-tap-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
+    artifacts:[],tutorialCompleted:true};
+  let releaseMe,meStarted=false,startCalls=0;
+  const meGate=new Promise(resolve=>{releaseMe=resolve;});
+  await page.route('**/api/player/me',async route=>{
+    meStarted=true;
+    await meGate;
+    await route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}});
+  });
+  await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
+  await page.route('**/api/expeditions/start',async route=>{
+    startCalls++;
+    await route.fulfill({json:{ok:true,runId:'mobile-first-tap-run',regionId:'station',taskIndex:0,
+      enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,agility:8,skill:'ambush',rarity:'common'},
+      combatFeatures:['stealthAvoid']}});
+  });
+  await page.goto('/');
+  await expect.poll(()=>meStarted).toBe(true);
+  await page.locator('.nav button[data-page="worldmap"]').tap();
+  await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).tap();
+  const mission=page.locator('#missionArea .mission-option').first();
+  await expect(mission).toBeVisible();
+  await mission.tap();
+  await expect(page.locator('.mission-start-status')).toContainText('Синхронизация с сервером');
+  releaseMe();
+  await expect(page.locator('#missionArea')).toContainText('Туннельный мародёр');
+  await expect.poll(()=>startCalls).toBe(1);
+  expect(await page.locator('#missionArea .mission-option').count()).toBe(0);
+});
+
+test('avoid encounter abandons the server expedition and the duplicate bottom exit is removed', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-abandon-on-avoid", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'abandon-on-avoid-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'abandon-on-avoid-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
+    artifacts:[],tutorialCompleted:true};
+  await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
+  await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
+  await page.route('**/api/expeditions/start',route=>route.fulfill({json:{ok:true,runId:'abandon-on-avoid-run',regionId:'station',taskIndex:0,
+    enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,agility:8,skill:'ambush',rarity:'common'},combatFeatures:['stealthAvoid']}}));
+  let abandonCalls=0,abandonPayload=null;
+  await page.route('**/api/expeditions/abandon',async route=>{
+    abandonCalls++;abandonPayload=route.request().postDataJSON();
+    await route.fulfill({json:{ok:true,status:'abandoned'}});
+  });
+  page.on('dialog',dialog=>dialog.accept());
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await page.locator('.nav button[data-page="worldmap"]').click();
+  await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
+  await page.locator('#missionArea .mission-option').first().click();
+  await expect(page.getByRole('button',{name:/Избежать встречи/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Покинуть текущую вылазку/})).toHaveCount(0);
+  await page.getByRole('button',{name:/Избежать встречи/}).click();
+  await expect(page.locator('#missionArea .mission-options')).toBeVisible();
+  expect(abandonCalls).toBe(1);
+  expect(abandonPayload).toEqual({runId:'abandon-on-avoid-run'});
+});
