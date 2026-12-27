@@ -228,3 +228,30 @@ test('server gear slot resolver accepts generated equipment across zones and slo
   assert.equal(serverGearSlot('gear_moon_head_common_1'),null);
   assert.equal(serverGearSlot('gear_station_weapon_common_1'),null);
 });
+
+
+test('generated gear variants have different stat profiles and six-piece set effects',async()=>{
+  const {serverGeneratedGearBonus,serverGearEffects}=await import('../../workers/api/index.js');
+  const scout=serverGeneratedGearBonus('gear_station_head_rare_1');
+  const scavenger=serverGeneratedGearBonus('gear_station_head_rare_2');
+  const guard=serverGeneratedGearBonus('gear_station_head_rare_3');
+  assert.notDeepEqual(scout,scavenger);
+  assert.notDeepEqual(scavenger,guard);
+  assert.notDeepEqual(scout,guard);
+  const slots=['head','body','legs','feet','hands','back'];
+  const full={equipment:Object.fromEntries(slots.map(slot=>[slot,'gear_station_'+slot+'_rare_1']))};
+  const partial={equipment:Object.fromEntries(slots.slice(0,5).map(slot=>[slot,'gear_station_'+slot+'_rare_1']))};
+  const active=serverGearEffects(full),incomplete=serverGearEffects(partial);
+  assert.ok(active.critChance>incomplete.critChance);
+  assert.ok(active.doubleChance>incomplete.doubleChance);
+  assert.equal(active.critDamage, incomplete.critDamage+15.8);
+  const collector={equipment:Object.fromEntries(slots.map(slot=>[slot,'gear_market_'+slot+'_epic_2']))};
+  const collectorEffects=serverGearEffects(collector);
+  assert.ok(collectorEffects.lootChance>0);
+  assert.ok(collectorEffects.doubleReward>0);
+  const guardian={equipment:Object.fromEntries(slots.map(slot=>[slot,'gear_factory_'+slot+'_legendary_3']))};
+  const guardianEffects=serverGearEffects(guardian);
+  assert.ok(guardianEffects.damageReduction>0);
+  assert.ok(guardianEffects.counterChance>0);
+  assert.ok(guardianEffects.maxHealthBonus>0);
+});
