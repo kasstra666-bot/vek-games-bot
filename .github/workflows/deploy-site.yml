@@ -1,0 +1,96 @@
+name: Deploy VEK GAMES site (production)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'site/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'playwright.config.*'
+      - '.github/workflows/deploy-site.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vek-games-site-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify before publishing
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install test dependencies
+        run: npm install --no-package-lock
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Check online API syntax
+        run: npm run check:online
+
+      - name: Validate site Worker configuration
+        run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/vek-site-dry-run --config site/wrangler.jsonc
+
+      - name: Test online API authorization and expedition rules
+        run: npm run test:online
+
+      - name: Test authoritative server combat
+        run: npm run test:combat
+
+      - name: Test server-authoritative PvP duel turns
+        run: npm run test:pvp
+
+      - name: Test PvP database engagement locks
+        run: python tests/unit/pvp_locks_test.py
+
+      - name: Test cross-mode expedition activity locks
+        run: python tests/unit/activity_locks_test.py
+
+      - name: Run desktop and mobile browser tests
+        run: npm run test:e2e
+        env:
+          CI: true
+
+  deploy-site:
+    name: Publish game site only (no database migration)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate Cloudflare deployment credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Deploy game site and API gateway
+        run: npx --yes wrangler@latest deploy --config site/wrangler.jsonc
