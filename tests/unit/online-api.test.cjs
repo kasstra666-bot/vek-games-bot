@@ -873,6 +873,48 @@ test('post-campaign boss victory marks the server contract complete',async()=>{
   }finally{globalThis.crypto.getRandomValues=original;}
 });
 
+test('story decisions adjust server event rewards and risk using the campaign outcome',async()=>{
+  worker ||= (await import('../../workers/api/index.js')).default;
+  let snapshot={credits:100,xp:0,level:1,health:100,playerClass:'scout',skills:{},inventory:{fabric:0},
+    shelter:{medbay:0,generator:0,radio:0,workshop:0},shelterStaff:{},shelterStaffProgress:{},shelterStaffStories:{},
+    equipment:{},artifacts:[],runs:0,log:[],story:{completed:true,decisionIds:{2:'deal'}},
+    worldOps:{contracts:{station:{runs:0,bossDone:false,cycle:0},market:{runs:0,bossDone:false,cycle:0},park:{runs:0,bossDone:false,cycle:0},factory:{runs:0,bossDone:false,cycle:0}}}};
+  let save={snapshot_json:JSON.stringify(snapshot),revision:1,schema_version:1},batches=0;
+  let run={id:'market-event-run',region_id:'market',task_index:0,event_json:JSON.stringify({
+    rarity:'common',title:'Опустевший прилавок',place:'Торговый ряд Неон-маркета',desc:'Находка',
+    choices:[['careful','Проверить упаковку','Осмотреть.'],['search','Сгребать всё подряд','Забрать.']]
+  }),action_seq:0,last_action_id:null,status:'active'};
+  let world={region_id:'market',stability:52,threat:48,salvage_pressure:50,event_cycle:0,event_id:'black_exchange',
+    event_title:'Чёрный обмен',event_description:'Сводка',event_danger_delta:0,event_loot_bonus:0,event_started_at:0,event_expires_at:21600,revision:1,updated_at:1};
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('SELECT id,region_id,task_index,event_json'))return run;
+      if(sql.includes('SELECT snapshot_json,revision,schema_version'))return save;
+      if(sql.includes('FROM world_regions WHERE region_id'))return world;
+      return null;}
+  };},async batch(statements){batches++;const [saveStmt,runStmt,worldStmt]=statements;
+    snapshot=JSON.parse(saveStmt.values[0]);save={...save,snapshot_json:saveStmt.values[0],revision:2};
+    run={...run,event_json:runStmt.values[0],last_action_id:runStmt.values[1],status:'completed',action_seq:1};
+    world={...world,stability:world.stability+worldStmt.values[13],threat:world.threat+worldStmt.values[14],salvage_pressure:world.salvage_pressure+worldStmt.values[15],revision:world.revision+1};
+    return statements.map(()=>({meta:{changes:1}}));}};
+  const original=globalThis.crypto.getRandomValues;
+  globalThis.crypto.getRandomValues=function(bytes){bytes.fill(0);return bytes;};
+  try{
+    const response=await worker.fetch(new Request('https://api.example/api/expeditions/event/resolve',{
+      method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+      body:JSON.stringify({runId:run.id,actionId:'market-story-action-01',expectedSeq:0,expectedRevision:1,choiceId:'careful'})
+    }),{DB});
+    assert.equal(response.status,200);
+    const result=await response.json();
+    assert.equal(result.outcome.coins,15,'market deal discount/reward modifier must be applied before the safe-choice adjustment');
+    assert.equal(result.outcome.xp,23,'market deal reward modifier must also affect XP');
+    assert.equal(result.outcome.damage,0,'the market deal reduces expedition risk');
+    assert.equal(snapshot.worldOps.contracts.market.runs,1);
+    assert.equal(snapshot.inventory.fabric,2);
+    assert.equal(batches,1);
+  }finally{globalThis.crypto.getRandomValues=original;}
+});
+
 test('campaign final mission starts the matching boss from server story state only', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const snapshot={health:100,level:1,story:{chapter:1,step:3},shelterStaffProgress:{scout:{rank:0}}};
