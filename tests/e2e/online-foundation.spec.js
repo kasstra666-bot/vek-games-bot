@@ -813,3 +813,48 @@ test('avoid encounter abandons the server expedition and the duplicate bottom ex
   expect(abandonCalls).toBe(1);
   expect(abandonPayload).toEqual({runId:'abandon-on-avoid-run'});
 });
+
+test('post-campaign shop displays the exact story-adjusted price charged by the server', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-discount-shop-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'discount-shop-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'discount-shop-player'}}
+  }));
+  let revision=1,expectedPrice=0,purchase=null;
+  let snapshot={credits:5000,xp:0,level:10,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
+    artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},tutorialCompleted:true,
+    story:{chapter:4,step:3,clues:[],decisions:{},decisionIds:{2:'deal'},finalEnding:'rewrite',rewardsClaimed:[],completed:true}};
+  await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision,updatedAt:1},snapshot}}));
+  await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
+  await page.route('**/api/player/shop/buy',async route=>{
+    purchase=route.request().postDataJSON();
+    const itemId=purchase.itemId;
+    snapshot={...snapshot,credits:snapshot.credits-expectedPrice,inventory:{...snapshot.inventory,[itemId]:(snapshot.inventory[itemId]||0)+1},
+      shopHour:Math.floor(Date.now()/3600000),shopPurchases:{[itemId]:1}};
+    revision++;
+    await route.fulfill({json:{ok:true,itemId,price:expectedPrice,snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
+  });
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  const selected=await page.evaluate(()=>{
+    const item=currentShopProducts()[0];let factor=1;
+    if(state.story?.decisionIds?.[2]==='deal')factor*=.88;
+    if(state.story?.finalEnding==='rewrite')factor*=.96;
+    if(state.story?.finalEnding==='merge')factor*=.92;
+    return {id:item.id,expected:Math.max(1,Math.round(item.price*Math.max(.75,factor)))};
+  });
+  expectedPrice=selected.expected;
+  await page.evaluate(()=>show('shop'));
+  const firstCard=page.locator('.shop-product').first();
+  await expect(firstCard.locator('.shop-product-bottom strong')).toHaveText(selected.expected+' ₡');
+  await expect(firstCard.locator('.shop-buy-btn')).toContainText('Купить за '+selected.expected+' ₡');
+  await firstCard.locator('.shop-buy-btn').click();
+  await expect.poll(()=>purchase).toEqual({itemId:selected.id,expectedRevision:1});
+  await expect(page.locator('#shopResult')).toContainText('за '+selected.expected+' кредитов');
+  const final=await page.evaluate(()=>({credits:state.credits,revision:window.VEK_ONLINE.cloudSave.revision}));
+  expect(final.credits).toBe(5000-selected.expected);
+  expect(final.revision).toBe(2);
+});
