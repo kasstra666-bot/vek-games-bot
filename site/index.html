@@ -1794,6 +1794,50 @@ button:focus-visible,[role="button"]:focus-visible{
 }
 @media(prefers-reduced-motion:reduce){#inventory .item{transition:none}}
 
+
+
+/* Equipment dossier v3 — illustrated loadout slots and item rarity hierarchy */
+#equipmentSlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#equipmentSlots .gear-slot{position:relative;display:flex;flex-direction:column;min-width:0;min-height:128px;padding:10px;border:1px solid #4a5843;border-radius:11px;background:linear-gradient(145deg,#202a20,#101713);overflow:hidden}
+#equipmentSlots .gear-slot:after{content:"";position:absolute;inset:auto 0 0;height:2px;background:linear-gradient(90deg,#8d9a68,#b99b63,transparent);opacity:.65}
+#equipmentSlots .gear-slot>small:first-child{font-size:8px;letter-spacing:1.2px;color:#b7b99b}
+.gear-slot-body{display:flex;align-items:center;gap:9px;min-height:66px;margin:5px 0}
+.gear-slot-visual{display:grid;place-items:center;flex:0 0 58px;width:58px;height:58px;border:1px solid #526148;border-radius:9px;background:radial-gradient(circle at 35% 25%,#46553b,#151d17 76%);box-shadow:inset 0 0 15px #0008}
+.gear-slot-visual img{width:100%;height:100%;padding:5px;object-fit:contain;filter:drop-shadow(0 4px 5px #0009)}
+.gear-slot-visual.empty-visual{border-style:dashed;background:#121a15;color:#75806a;font-size:24px}
+.gear-slot-copy{min-width:0;flex:1}
+.gear-slot-copy b{display:block;font-family:Georgia,serif;font-size:11px;line-height:1.3;color:#e8e4d2}
+#equipmentSlots .gear-slot .rarity{align-self:flex-start;margin:0 0 5px;font-size:8px}
+#equipmentSlots .gear-slot>small:not(:first-child){font-size:9px;line-height:1.35;color:#aeb9a4}
+#equipmentSlots .gear-slot .equip-btn{align-self:flex-start;margin-top:6px;padding:5px 9px;font-size:9px}
+#equipmentSlots .gear-slot.empty{border-style:dashed;border-color:#394638;background:linear-gradient(145deg,#171e18,#101512)}
+#equipmentSlots .gear-slot.equipped{border-color:#657650;box-shadow:inset 0 0 18px #9cae5b0b,0 6px 14px #0004}
+#inventoryList .item{position:relative;isolation:isolate;border-color:#46523e;background:linear-gradient(115deg,#222c22,#131a15)}
+#inventoryList .item:before{content:"";position:absolute;z-index:-1;inset:0 auto 0 0;width:3px;background:#78815d}
+#inventoryList .item[data-rarity="uncommon"]:before{background:#78a77c}
+#inventoryList .item[data-rarity="rare"]:before{background:#6e9db8;box-shadow:0 0 12px #6e9db855}
+#inventoryList .item[data-rarity="epic"]:before{background:#a17cc0;box-shadow:0 0 12px #a17cc055}
+#inventoryList .item[data-rarity="legendary"]:before{background:#c6a15b;box-shadow:0 0 14px #c6a15b66}
+#inventoryList .item[data-rarity="divine"]:before{background:#d17ac5;box-shadow:0 0 16px #d17ac588}
+#inventoryList .item-art{flex:0 0 70px;width:70px;height:70px;border-radius:10px;border-color:#59664c;background:radial-gradient(circle at 35% 25%,#4b5940,#131b15 76%)}
+#inventoryList .item[data-rarity="rare"] .item-art{border-color:#648ba0}
+#inventoryList .item[data-rarity="epic"] .item-art{border-color:#9072ad}
+#inventoryList .item[data-rarity="legendary"] .item-art{border-color:#b89a5c;box-shadow:inset 0 0 15px #d6ae4a1a}
+#inventoryList .item[data-rarity="divine"] .item-art{border-color:#c276b7;box-shadow:inset 0 0 18px #d76bc322,0 0 12px #d76bc322}
+#inventoryList .item .gear-compared{padding-top:5px;border-top:1px solid #3d4939}
+#inventoryList .item .gear-delta{display:inline-flex;align-items:center;gap:4px;margin:4px 5px 0 0;padding:3px 6px;border:1px solid #3b4938;border-radius:6px;background:#111813}
+#inventoryList .item .gear-delta b{font-size:10px}
+#inventoryList .item .gear-delta.better{border-color:#547c54;background:#17251a}
+#inventoryList .item .gear-delta.worse{border-color:#805044;background:#281b18}
+#inventoryList .item .gear-actions .equip-btn{min-width:66px}
+@media(max-width:390px){
+ #equipmentSlots{gap:6px}
+ #equipmentSlots .gear-slot{padding:8px;min-height:120px}
+ .gear-slot-visual{flex-basis:48px;width:48px;height:48px}
+ #inventoryList .item-art{flex-basis:58px;width:58px;height:58px}
+ #inventoryList .item{gap:8px;padding:9px}
+}
+
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
@@ -3396,7 +3440,7 @@ function craftCategory(recipe,it){if(recipe.staffUnlock||Object.keys(recipe.cost
 function gearComparisonMarkup(id){const it=itemInfo[id],oldId=state.equipment?.[it.slot],old=oldId?itemInfo[oldId]:null,stats=[['strength','Сила'],['defense','Защита'],['agility','Ловкость'],['health','Здоровье']];return '<div class="gear-comparison">'+stats.map(([key,label])=>{const diff=(it.bonus?.[key]||0)-(old?.bonus?.[key]||0),arrow=diff>0?'↑':diff<0?'↓':'→',cls=diff>0?'better':diff<0?'worse':'equal';return '<span class="gear-delta '+cls+'"><small>'+label+'</small><b>'+arrow+' '+(diff>0?'+':'')+diff+'</b></span>'}).join('')+'</div><small class="gear-compared">Сравнение с: '+(old?old.name:'пустым слотом')+'</small>'}
 function renderInventory(){
  const slots=[['head','ШЛЕМ'],['body','НАГРУДНИК'],['legs','ШТАНЫ'],['feet','БОТИНКИ'],['hands','ПЕРЧАТКИ'],['back','РЮКЗАК']];
- document.getElementById('equipmentSlots').innerHTML=slots.map(([slot,label])=>{const id=state.equipment[slot],it=id?itemInfo[id]:null,rr=it?rarityInfo[it.rarity]:null;return '<div class="gear-slot"><small>'+label+'</small><b>'+(it?itemArt(it,id)+' '+it.name:'Пусто')+'</b>'+(it?'<span class="rarity '+rr.cls+'">'+rr.name+'</span><small>'+bonusText(it.bonus)+'</small><br><button class="equip-btn" onclick="unequip(&quot;'+slot+'&quot;)">Снять</button>':'<span class="muted">Слот свободен</span>')+'</div>'}).join('');
+ document.getElementById('equipmentSlots').innerHTML=slots.map(([slot,label])=>{const id=state.equipment[slot],it=id?itemInfo[id]:null,rr=it?rarityInfo[it.rarity]:null;return '<div class="gear-slot gear-slot-'+slot+' '+(it?'equipped':'empty')+'"><small>'+label+'</small><div class="gear-slot-body">'+(it?'<div class="gear-slot-visual">'+itemArt(it,id)+'</div><div class="gear-slot-copy"><b>'+it.name+'</b>':'<div class="gear-slot-visual empty-visual"><span>＋</span></div><div class="gear-slot-copy"><b>Пусто</b>')+'</div>'+(it?'<span class="rarity '+rr.cls+'">'+rr.name+'</span><small>'+bonusText(it.bonus)+'</small><br><button class="equip-btn" onclick="unequip(&quot;'+slot+'&quot;)">Снять</button></div>':'<span class="muted">Слот свободен</span></div>')+'</div>'}).join('');
  renderCharacter();
  const equippedArtifact=getEquippedArtifact();
  const artifactPanel='<div class="artifact-panel"><h3>✦ АРТЕФАКТ — СЛОТ ЭКИПИРОВКИ</h3><div class="gear-slot artifact-gear-slot"><small>АРТЕФАКТ</small>'+(equippedArtifact?'<b>'+equippedArtifact.icon+' '+equippedArtifact.name+'</b><span class="rarity r-'+equippedArtifact.rarity+'">'+artifactTierNames[equippedArtifact.rarity]+'</span><small>'+bonusText(equippedArtifact.bonus)+'</small><small class="artifact-active-note">'+equippedArtifact.ability+'</small><button class="equip-btn" onclick="unequipArtifact()">Снять артефакт</button>':'<b>Слот свободен</b><small>Выбери артефакт из коллекции ниже.</small>')+'</div>'+(state.artifacts.length?state.artifacts.map(a=>'<div class="artifact-item"><span>'+a.icon+'</span><div><b>'+a.name+'</b><small><span class="rarity r-'+a.rarity+'">'+artifactTierNames[a.rarity]+'</span> · '+bonusText(a.bonus)+'</small><small>'+a.ability+'</small></div>'+(state.equippedArtifact===a.uid?'<b>НАДЕТ</b>':'<button class="equip-btn" onclick="equipArtifact(&quot;'+a.uid+'&quot;)">Экипировать</button>')+'</div>').join(''):'<small>Побеждай боссов локаций, чтобы собрать коллекцию.</small>')+'</div>';
@@ -3408,7 +3452,7 @@ function renderInventory(){
  const rarityOrder={common:1,uncommon:2,rare:3,epic:4,legendary:5};
  const gearScore=it=>['strength','defense','agility','health'].reduce((n,key)=>n+(it.bonus?.[key]||0),0);
  filteredEntries.sort((a,b)=>{const ia=itemInfo[a[0]]||{},ib=itemInfo[b[0]]||{};if(inventorySortMode==='rarity')return (rarityOrder[ib.rarity]||0)-(rarityOrder[ia.rarity]||0)||ia.name?.localeCompare(ib.name||'')||0;if(inventorySortMode==='power')return (gearScore(ib)-gearScore(ia))||((rarityOrder[ib.rarity]||0)-(rarityOrder[ia.rarity]||0));if(inventorySortMode==='slot')return (ia.slot||'zzz').localeCompare(ib.slot||'zzz')||(ia.name||a[0]).localeCompare(ib.name||b[0]);return (ia.name||a[0]).localeCompare(ib.name||b[0])});
- const inventoryHtml=filteredEntries.map(([k,v])=>{const it=itemInfo[k]||{name:k,icon:'📦',rarity:'common',type:'Предмет'},rr=rarityInfo[it.rarity]||rarityInfo.common;const compare=it.slot?gearComparisonMarkup(k):'';return '<div class="item"><div class="item-art">'+itemArt(it,k)+'</div><div class="item-info"><b>'+it.name+'</b><small>'+it.type+' · <span class="rarity '+rr.cls+'">'+rr.name+'</span></small><small>'+(it.desc||'')+'</small><small>'+bonusText(it.bonus)+'</small>'+compare+'</div>'+(it.slot?'<div class="gear-actions"><button class="equip-btn" onclick="equip(&quot;'+k+'&quot;)">Надеть</button></div>':(['medkit','bandage','herb','water'].includes(k)?'<div class="gear-actions"><b>×'+v+'</b><button class="equip-btn" onclick="useItem(&quot;'+k+'&quot;)">Использовать</button></div>':'<div class="gear-actions"><b>×'+v+'</b></div>'))+'</div>'}).join('');
+ const inventoryHtml=filteredEntries.map(([k,v])=>{const it=itemInfo[k]||{name:k,icon:'📦',rarity:'common',type:'Предмет'},rr=rarityInfo[it.rarity]||rarityInfo.common;const compare=it.slot?gearComparisonMarkup(k):'';return '<div class="item item-rarity-'+it.rarity+'" data-rarity="'+it.rarity+'"'+(it.slot?' data-slot="'+it.slot+'"':'')+'><div class="item-art item-art-'+(it.slot||'resource')+'">'+itemArt(it,k)+'</div><div class="item-info"><b>'+it.name+'</b><small>'+it.type+' · <span class="rarity '+rr.cls+'">'+rr.name+'</span></small><small>'+(it.desc||'')+'</small><small>'+bonusText(it.bonus)+'</small>'+compare+'</div>'+(it.slot?'<div class="gear-actions"><button class="equip-btn" onclick="equip(&quot;'+k+'&quot;)">Надеть</button></div>':(['medkit','bandage','herb','water'].includes(k)?'<div class="gear-actions"><b>×'+v+'</b><button class="equip-btn" onclick="useItem(&quot;'+k+'&quot;)">Использовать</button></div>':'<div class="gear-actions"><b>×'+v+'</b></div>'))+'</div>'}).join('');
  const sortBar='<div class="inventory-sort"><label for="inventorySort">СОРТИРОВКА</label><select id="inventorySort" onchange="setInventorySort(this.value)"><option value="slot" '+(inventorySortMode==='slot'?'selected':'')+'>По типу снаряжения</option><option value="rarity" '+(inventorySortMode==='rarity'?'selected':'')+'>По редкости</option><option value="power" '+(inventorySortMode==='power'?'selected':'')+'>По сумме характеристик</option><option value="name" '+(inventorySortMode==='name'?'selected':'')+'>По названию</option></select><small>Стрелки показывают разницу с надетым предметом того же слота.</small></div>';
  document.getElementById('inventoryList').innerHTML=artifactPanel+sortBar+(inventoryHtml||'<p class="muted">По выбранной категории предметов нет.</p>');
 }
