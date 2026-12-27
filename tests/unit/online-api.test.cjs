@@ -870,7 +870,10 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
   assert.equal(batches,1);
   const replay=await worker.fetch(request('careful'),env);
   assert.equal(replay.status,200);
-  assert.equal((await replay.json()).replayed,true);
+  const replayPayload=await replay.json();
+  assert.equal(replayPayload.replayed,true);
+  assert.deepEqual(replayPayload.snapshot,JSON.parse(save.snapshot_json));
+  assert.equal(replayPayload.cloudSave.revision,2);
   assert.equal(batches,1);
   assert.equal(history.length,1);
 });
@@ -1164,7 +1167,10 @@ test('server boss victory awards artifact and advances campaign exactly once', a
   assert.equal(batches,1);
   const replay=await send();
   assert.equal(replay.status,200);
-  assert.equal((await replay.json()).replayed,true);
+  const replayPayload=await replay.json();
+  assert.equal(replayPayload.replayed,true);
+  assert.ok(replayPayload.combat&&Number.isFinite(replayPayload.combat.hp),'combat replay restores the complete combat state');
+  assert.equal(replayPayload.combat.lastResult,undefined);
   assert.equal(batches,1);
 });
 
@@ -2571,4 +2577,20 @@ test('server applies the exact combat bonuses for all regional crafted gear', as
       assert.equal(actual[stat]-baseline[stat],amount, item.itemId+' should apply '+stat+' bonus');
     }
   }
+});
+
+test('successful dodge clears a pending special-attack status before the next enemy turn', async () => {
+  const { resolveServerCombatAction } = await import('../../workers/api/index.js');
+  const snapshot={health:100,level:1,playerClass:'scout',skills:{},equipment:{},inventory:{},artifacts:[]};
+  const combat={name:'Заражённый охотник',hp:50,maxHp:50,attack:8,baseAttack:8,agility:1,skill:'mutant_slam',
+    energy:6,maxEnergy:6,turns:2,enemyStatuses:{},playerStatuses:{},pendingPlayerStatus:null,guaranteedDodge:true};
+  const originalRandom=Math.random;
+  Math.random=()=>0.99;
+  try {
+    const result=resolveServerCombatAction(snapshot,combat,'attack','park');
+    assert.equal(result.ok,true);
+    assert.match(result.notice,/Уклонение от атаки/);
+    assert.equal(result.combat.pendingPlayerStatus,null);
+    assert.equal(result.combat.playerStatuses.bleed,undefined);
+  } finally { Math.random=originalRandom; }
 });
