@@ -709,9 +709,11 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
         const damage=combatEnemyDamage(combat.attack,stats.defense,pierce,enemyMult,armorMultiplier,snapshot);
         snapshot.health=Math.max(0,snapshot.health-damage);
         if(combat.pendingPlayerStatus){combat.playerStatuses=combat.playerStatuses||{};combat.playerStatuses[combat.pendingPlayerStatus.type]=combat.pendingPlayerStatus;combat.pendingPlayerStatus=null;}
-        const counter=Math.round(damage*combatSkillBonus(snapshot,"counter")/100);
+        const skillCounter=Math.round(damage*combatSkillBonus(snapshot,"counter")/100);
+        const gearCounter=randomFloat()<Math.min(.5,Math.max(0,Number((stats.gearEffects||{}).counterChance)||0)/100)?Math.max(1,Math.round(stats.strength*.55)):0;
+        const counter=skillCounter+gearCounter;
         if(counter>0)combat.hp=Math.max(1,combat.hp-counter);
-        notice+=" Противник наносит "+damage+" урона."+(counter?" Ответный импульс: "+counter+".":"");
+        notice+=" Противник наносит "+damage+" урона."+(counter?" Ответный импульс: "+counter+(gearCounter?" · контратака комплекта":"")+".":"");
       }
     }
     if(combat.playerArmor?.turns>0)combat.playerArmor.turns--;
