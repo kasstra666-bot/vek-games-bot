@@ -4028,6 +4028,22 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
   url("https://res.cloudinary.com/dol86wsz1/image/upload/c_limit%2Cw_1600%2Cf_auto%2Cq_auto%3Agood/v1786282215/summer_art/img-7cddcce1-b18a-4653-85c3-6c7cf3a6e09d-1786282214603-0_1786282214603_v36q9rut.png"),
   url("./assets/location-factory.webp");
 }
+
+/* VEK GAMES — HOME MAP ART FIX.
+   Keep the bunker scene as a secondary layer while restoring the city map
+   as the primary home-screen environment. */
+.command-home-hero{
+ background-image:
+  linear-gradient(110deg,rgba(8,15,12,.94),rgba(8,15,12,.56) 62%,rgba(8,15,12,.28)),
+  url("./assets/city-map.webp"),
+  url("./assets/scene-3.webp") !important;
+ background-size:cover,cover,cover;
+ background-position:center,center 48%,center;
+ background-repeat:no-repeat;
+}
+@media(max-width:600px){
+ .command-home-hero{background-position:center,58% center,center}
+}
 </style>
 
 </body>
