@@ -2143,7 +2143,7 @@ async function loadSquadAssault(refreshSnapshot=true){
 async function startSquadAssault(){
  const regionId=document.getElementById('squadAssaultRegion')?.value||'station',status=document.getElementById('squadAssaultStatus');
  try{await window.VEK_ONLINE.request('/api/social/squad/assault/start',{regionId,taskIndex:0});if(status)status.textContent='ОТРЯД ВЫШЕЛ НА МАРШРУТ.';await loadSquadAssault();}
- catch(error){if(status)status.textContent='НЕ УДАЛОСЬ НАЧАТЬ ВЫЛАЗКУ: '+error.message;}
+ catch(error){const messages={squad_member_offline:'ВСЕ УЧАСТНИКИ ОТРЯДА ДОЛЖНЫ БЫТЬ В СЕТИ. ПОПРОСИ СОЮЗНИКОВ ОТКРЫТЬ ИГРУ И ПОДТВЕРДИТЬ ГОТОВНОСТЬ.',squad_member_unready:'ОДИН ИЗ УЧАСТНИКОВ НЕ МОЖЕТ ВЫЙТИ НА ЗАДАНИЕ: ПРОВЕРЬТЕ ЗДОРОВЬЕ.',squad_member_on_solo_expedition:'ОДИН ИЗ УЧАСТНИКОВ УЖЕ НА ОДИНОЧНОЙ ЭКСПЕДИЦИИ.'};if(status)status.textContent='НЕ УДАЛОСЬ НАЧАТЬ ВЫЛАЗКУ: '+(messages[error.message]||error.message);}
 }
 async function advanceSquadAssault(){
  const online=window.VEK_ONLINE,assault=online?.squadAssault,status=document.getElementById('squadAssaultStatus');if(!assault||assault.status!=='active'||assault.stageType!=='intermission')return;
