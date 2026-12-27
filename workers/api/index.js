@@ -906,6 +906,7 @@ async function handle(request, env) {
     if(!playerId)return response({error:"unauthorized"},401);
     const duelId=String(url.searchParams.get("duelId")||"");
     if(!/^[a-f0-9-]{36}$/i.test(duelId))return response({error:"invalid_pvp_duel"},400);
+    await expirePlayerPvpDuels(env,[playerId]);
     const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,status,region_id,combat_json,action_seq,created_at,updated_at,winner_id FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
     if(!duel)return response({error:"pvp_duel_not_found"},404);
     let combat=null;try{combat=duel.combat_json?JSON.parse(duel.combat_json):null;}catch{return response({error:"pvp_state_corrupt"},409);}
@@ -920,9 +921,14 @@ async function handle(request, env) {
     if(!/^[a-f0-9-]{36}$/i.test(duelId)||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0||!["attack","heavy","defend"].includes(action))return response({error:"invalid_pvp_action"},400);
     const prior=await env.DB.prepare("SELECT duel_id,player_id,result_json FROM pvp_duel_actions WHERE action_id=?").bind(actionId).first();
     if(prior){if(prior.duel_id!==duelId||prior.player_id!==playerId)return response({error:"pvp_action_id_conflict"},409);try{return response({...JSON.parse(prior.result_json),replayed:true});}catch{return response({error:"pvp_result_corrupt"},500);}}
-    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,status,combat_json,action_seq FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
+    const duel=await env.DB.prepare("SELECT id,challenger_id,challenged_id,status,combat_json,action_seq,updated_at FROM pvp_duels WHERE id=? AND (challenger_id=? OR challenged_id=?)").bind(duelId,playerId,playerId).first();
     if(!duel)return response({error:"pvp_duel_not_found"},404);
     if(duel.status!=="active")return response({error:"pvp_duel_not_active"},409);
+    const idleSince=Number(duel.updated_at),checkedAt=Math.floor(Date.now()/1000);
+    if(Number.isSafeInteger(idleSince)&&idleSince>0&&idleSince<=checkedAt-900){
+      await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE id=? AND status='active' AND updated_at<=?").bind(checkedAt,checkedAt,duelId,checkedAt-900).run();
+      return response({error:"pvp_duel_idle_expired"},409);
+    }
     const seq=Number(duel.action_seq)||0;if(expectedSeq!==seq)return response({error:"stale_action",actionSeq:seq},409);
     let combat;try{combat=JSON.parse(duel.combat_json||"{}");}catch{return response({error:"pvp_state_corrupt"},409);}
     const opponentId=duel.challenger_id===playerId?duel.challenged_id:duel.challenger_id;
