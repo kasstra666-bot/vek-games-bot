@@ -831,6 +831,7 @@ async function handle(request, env) {
     if(!Object.prototype.hasOwnProperty.call(REGION_ENCOUNTERS,regionId))return response({error:"invalid_pvp_region"},400);
     const now=Math.floor(Date.now()/1000);
     await env.DB.prepare("DELETE FROM pvp_duel_queue WHERE expires_at<=?").bind(now).run();
+    await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='pending' AND created_at<=?").bind(now,now,now-600).run();
     await env.DB.prepare("UPDATE pvp_duels SET status='expired',updated_at=?,finished_at=? WHERE status='active' AND updated_at<=?").bind(now,now,now-900).run();
     const busy=await env.DB.prepare("SELECT 1 AS busy WHERE EXISTS (SELECT 1 FROM expedition_runs WHERE player_id=? AND status='active') OR EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=? AND e.status='active') OR EXISTS (SELECT 1 FROM pvp_duels WHERE status IN ('pending','active') AND (challenger_id=? OR challenged_id=?))").bind(playerId,playerId,playerId,playerId).first();
     if(busy)return response({error:"pvp_player_busy"},409);
