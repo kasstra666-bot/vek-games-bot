@@ -1470,6 +1470,117 @@ button:focus-visible,[role="button"]:focus-visible{
 .panel.command-home:not(.active){display:none}
 .nav button{flex:1 1 0;min-width:0;max-width:210px;white-space:normal}
 @media(max-width:760px){.nav{justify-content:space-around;gap:2px}.nav button{flex:1 1 0;max-width:none}}
+
+
+/* VEK GAMES — district-specific expedition art and survivor presentation */
+#inventoryAvatar,#profileArt{
+  border-color:#7b875c!important;
+  background:
+    radial-gradient(ellipse at 50% 62%,#7d895533 0,transparent 43%),
+    radial-gradient(ellipse at 50% 100%,#050a06 0,#18271a 48%,#0c130d 100%)!important;
+}
+.character{
+  border-color:#78845b!important;
+  background:
+    radial-gradient(ellipse at 50% 68%,#71865a44 0,transparent 39%),
+    radial-gradient(ellipse at 50% 100%,#050906 0,#1c2b1c 54%,#0c130d 100%)!important;
+  box-shadow:inset 0 0 75px #020503c9,0 16px 34px #0008!important;
+}
+.character:after{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:
+    linear-gradient(90deg,transparent 49.8%,#e3d49a0b 50%,transparent 50.2%),
+    repeating-linear-gradient(0deg,transparent 0 5px,#d8e0c405 6px 7px),
+    radial-gradient(ellipse at 50% 50%,transparent 32%,#02050355 100%);
+}
+.character-svg{
+  filter:drop-shadow(0 14px 18px #000b) saturate(.78) contrast(1.08)!important;
+}
+.character-caption{
+  color:#d9d2ae!important;
+  letter-spacing:2px!important;
+}
+.character-equipment-key span{
+  border-color:#69734e!important;
+  background:linear-gradient(145deg,#263524,#111a12)!important;
+  color:#c4c9ae!important;
+  box-shadow:inset 0 1px #ffffff0b,0 4px 12px #0004;
+}
+.character-equipment-key b{color:#e2cf8b!important}
+.inventory-hero{
+  position:relative;overflow:hidden;
+  background:
+    linear-gradient(110deg,#293725f2,#151f16f5 70%),
+    repeating-linear-gradient(0deg,transparent 0 7px,#ffffff05 8px 9px)!important;
+}
+.inventory-hero:after{
+  content:"";position:absolute;right:60px;top:-38px;width:118px;height:118px;
+  border:1px solid #d3c18422;border-radius:50%;
+  box-shadow:0 0 0 12px #d3c18408,0 0 0 25px #d3c18405;
+  pointer-events:none;
+}
+.gear-slot{
+  background:linear-gradient(145deg,#293725,#111a12)!important;
+  border-color:#62734e!important;
+}
+.gear-slot .item-illustration{filter:drop-shadow(0 3px 5px #0008)}
+.gear-slot small{color:#aab493!important}
+.gear-slot b{color:#ece5c9!important}
+.item-art{
+  background:radial-gradient(circle at 35% 25%,#748057,#1a291b 72%)!important;
+  border-color:#78835a!important;
+}
+.item-info small{color:#aab39d!important}
+.event-box{
+  background-color:#101710!important;
+  background-image:linear-gradient(180deg,#0a1009 0%,#101710 100%)!important;
+}
+.event-box:before{
+  height:166px!important;
+  margin:-13px -13px 14px!important;
+  background-size:cover!important;
+  background-position:center 48%!important;
+  background-repeat:no-repeat!important;
+  opacity:.96!important;
+  filter:saturate(.82) contrast(1.08);
+}
+.event-box:after{
+  content:"";position:absolute;z-index:0;pointer-events:none;
+  left:0;right:0;top:0;height:166px;
+  background:linear-gradient(180deg,#070b08 0%,transparent 34%,#0b110bdc 100%);
+}
+.event-box>*{z-index:1}
+.event-box.event-scene-station:before{background-image:url("./assets/location-station.webp")!important}
+.event-box.event-scene-market:before{background-image:url("./assets/location-market.webp")!important}
+.event-box.event-scene-park:before{background-image:url("./assets/location-park.webp")!important}
+.event-box.event-scene-factory:before{background-image:url("./assets/location-factory.webp")!important}
+.event-box.event-point-1:before{background-position:50% 18%!important}
+.event-box.event-point-2:before{background-position:18% 50%!important}
+.event-box.event-point-3:before{background-position:82% 50%!important}
+.event-box.event-point-4:before{background-position:35% 82%!important}
+.event-box.event-point-5:before{background-position:68% 82%!important}
+.event-box .mission-head{padding-top:2px}
+.event-box h3{margin-top:8px!important;color:#f0e8d1!important;text-shadow:0 2px 12px #000b}
+.event-box .eyebrow{color:#d4c28e!important}
+.event-box p{color:#c2c5b6!important}
+.event-box .event-choice{
+  background:linear-gradient(110deg,#202c1fef,#121b13ef)!important;
+  border-color:#65714d!important;color:#e6e4d4!important;
+}
+.event-box .event-choice small{color:#b3b9a8!important}
+.event-rarity-rare.event-box{border-color:#6f9a9a}
+.event-rarity-epic.event-box{border-color:#9c82b6}
+.event-rarity-legendary.event-box{border-color:#b49a59}
+.event-rarity-divine.event-box{border-color:#a86c9d}
+@media(max-width:390px){
+  .event-box:before,.event-box:after{height:138px!important}
+  .event-box:before{margin:-13px -13px 11px!important}
+  .character{min-height:300px!important}
+  .character-svg{height:285px!important}
+  .character-equipment-key{gap:5px}
+  .character-equipment-key span{font-size:9px;padding:5px 7px}
+}
+
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
@@ -2517,7 +2628,7 @@ function renderActiveMission(){
  else if(f&&f.defeated){const rw=f.reward||{};if(f.boss){const a=rw.artifact;body='<div class="combat-box combat-win fx-win"><h3>👑 БОСС ПОВЕРЖЕН!</h3><p>Артефакт получен со 100% шансом. Награда: +'+rw.xp+' XP и +'+rw.coins+' ₡.'+(rw.regen?' Восстановлено '+rw.regen+' HP.':'')+'</p><div class="artifact-item"><span>'+a.icon+'</span><div><b>'+a.name+'</b><small><span class="rarity r-'+a.rarity+'">'+artifactTierNames[a.rarity]+'</span></small><small>'+bonusText(a.bonus)+' · '+a.ability+'</small></div></div><button class="action" onclick="continueAfterCombat()">Забрать артефакт и продолжить</button></div>'}else body='<div class="combat-box combat-win fx-win"><h3>🏆 Противник повержен!</h3><p>'+f.name+' больше не представляет угрозы.</p><div class="loot-row"><div class="loot"><span>✨</span><b>+'+rw.xp+' XP</b></div><div class="loot"><span>🪙</span><b>+'+rw.coins+' ₡</b></div><div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.drop],rw.drop)+'</span><b>'+itemInfo[rw.drop].name+' ×'+rw.qty+'</b></div>'+(rw.extra?'<div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.extra],rw.extra)+'</span><b>'+itemInfo[rw.extra].name+'</b></div>':'')+'</div><button class="action" onclick="continueAfterCombat()">Продолжить исследование →</button></div>'}
  else if(f&&f.lost){body='<div class="combat-box"><h3>💀 Ты потерпел поражение</h3><p>Пришлось отступить. Награда за эту точку потеряна.</p><button class="action" onclick="clearMissionSelection()">Вернуться к карте</button></div>'}
  else if(f&&f.avoided){body='<div class="combat-box" style="border:1px solid #d69a55;background:linear-gradient(145deg,#382719,#171d2c)"><div class="eyebrow">⚠️ ВСТРЕЧА ИЗБЕЖАНА</div><h3>Ты сумел скрыться!</h3><p>Противник: <b>'+f.name+'</b></p><div class="combat-vitals"><span>❤️ Потеряно здоровья: <b style="color:#ff9b85">−'+(f.avoidDamage||0)+'</b></span><span>Текущее здоровье: <b>'+state.health+'/'+maxHealth()+'</b></span></div><p class="combat-hint">Ты избежал поединка, но получил небольшой урон во время отступления.</p><div class="combat-actions"><button class="action" onclick="continueAfterAvoid()">▶ Продолжить исследование</button><button class="event-choice retreat" onclick="clearMissionSelection()">📍 Выбрать другое место</button></div></div>'}
- else{body='<div class="event-box event-rarity-'+e.rarity+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" '+(activeRun.serverEventBusy?'disabled':'')+' onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
+ else{body='<div class="event-box event-rarity-'+e.rarity+' event-scene-'+chosen+' event-point-'+(selectedTaskIndex+1)+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" '+(activeRun.serverEventBusy?'disabled':'')+' onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
  return '<div class="mission-card active-mission"><div class="mission-head"><span class="eyebrow">АКТИВНОЕ ИССЛЕДОВАНИЕ</span><span class="difficulty">'+r.label+'</span></div><h3>'+t[2]+' '+t[0]+'</h3><p>'+t[1]+'</p><div class="reward">Награда: '+r.coins[0]+'–'+r.coins[1]+' ₡ · '+r.xp[0]+'–'+r.xp[1]+' XP · риск до '+r.risk+' HP</div>'+body+'<div id="expeditionStats" class="stats-strip compact-expedition-stats">'+compactStatsMarkup()+'</div></div><button class="event-choice" onclick="leaveMission()">'+(activeRun?'↩ Покинуть текущую вылазку':'↩ Вернуться к выбору исследования')+'</button>';
 }
 function combatArtMarkup(f){const index=Number.isInteger(f.artIndex)?f.artIndex:0,row=Math.floor(index/4),col=index%4,x=col*100/3,y=row*100/3,bossClass=f.boss?' boss-art boss-'+(f.bossRegion||'station')+' boss-phase-'+(f.phase||1):'';return '<div class="combat-enemy-art'+bossClass+'" role="img" aria-label="Иллюстрация: '+f.name+(f.boss?' — фаза '+(f.phase||1):'')+'" style="background-position:'+x+'% '+y+'%"></div>'}
