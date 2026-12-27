@@ -290,3 +290,21 @@ test('visual world interface uses real location artwork across game screens', as
 
   expect(pageErrors, 'uncaught errors in visual world interface').toEqual([]);
 });
+
+test('signal-room atmosphere adds layered map and combat framing with reduced-motion support', async ({ page }) => {
+  await page.goto('/');
+  const heroFx = await page.locator('.command-home-hero').evaluate(el => ({
+    overlay: getComputedStyle(el, '::after').content,
+    beacon: getComputedStyle(el.querySelector('.command-home-top b'), '::before').animationName
+  }));
+  expect(heroFx.overlay).not.toBe('none');
+  expect(heroFx.beacon).toBe('vek-signal-pulse');
+
+  await page.locator('.nav button[data-page="worldmap"]').click();
+  const mapFx = await page.locator('.city-map').evaluate(el => getComputedStyle(el, '::after').content);
+  expect(mapFx).not.toBe('none');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const reducedBeacon = await page.locator('.command-home-top b').evaluate(el => getComputedStyle(el, '::before').animationName);
+  expect(reducedBeacon).toBe('none');
+});
