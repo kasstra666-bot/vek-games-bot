@@ -158,6 +158,18 @@ def main():
         "(id,player_id,region_id,task_index,status,created_at) "
         "VALUES ('solo-after-pvp','alpha','station',0,'active',8)"
     )
+    db.execute("UPDATE expedition_runs SET status='completed' WHERE id='solo-after-pvp'")
+
+    # Active duels also release their player locks when an idle timeout expires them.
+    db.execute(
+        "INSERT INTO pvp_duels "
+        "(id,challenger_id,challenged_id,status,region_id,created_at,updated_at) "
+        "VALUES ('duel-two','alpha','charlie','pending','station',9,9)"
+    )
+    assert db.execute("SELECT COUNT(*) FROM pvp_duel_player_locks").fetchone() == (2,)
+    db.execute("UPDATE pvp_duels SET status='active' WHERE id='duel-two'")
+    db.execute("UPDATE pvp_duels SET status='expired' WHERE id='duel-two'")
+    assert db.execute("SELECT COUNT(*) FROM pvp_duel_player_locks").fetchone() == (0,)
 
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
     print(
