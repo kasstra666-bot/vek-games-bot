@@ -1313,6 +1313,25 @@ test('social overview exposes only a 90-second online flag for friends and reque
   assert.equal(data.outgoing[0].online,false);
 });
 
+test('squad roster reports active presence without exposing precise last-seen time', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const now=Math.floor(Date.now()/1000);
+  const rows=[
+    {public_id:'leaderpublic1',username:'leader',first_name:'Командир',updated_at:now-10,role:'leader',snapshot_json:JSON.stringify({level:12,playerClass:'soldier'})},
+    {public_id:'memberpublic2',username:'member',first_name:'Разведчик',updated_at:now-240,role:'member',snapshot_json:JSON.stringify({level:6,playerClass:'scout'})}
+  ];
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};if(sql.includes('FROM player_squad_members m JOIN player_squads'))return {id:9,name:'Пепел',leader_id:'424242',created_at:now,role:'leader'};return null;},
+    async all(){if(sql.includes('FROM player_squad_invites'))return {results:[]};if(sql.includes('FROM player_squad_members m JOIN players'))return {results:rows};return {results:[]};}
+  };}};
+  const fixture={env:{DB}};
+  const response=await squadRequest(fixture,'/api/social/squad');
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.deepEqual(data.squad.members.map(member=>member.online),[true,false]);
+  assert.equal('lastSeenAt' in data.squad.members[0],false);
+});
+
 test('social friend requests are created from public codes and reciprocal requests accept safely', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   let actor='111111', relation=null, inserted=0, updated=0;
