@@ -1685,10 +1685,11 @@ test('squad leader advances a completed stage into a shared event with a durable
   assert.equal(denied.status,403);
 });
 
-test('shared squad event resolves once and splits experience and credits across the roster',async()=>{
+test('shared squad event weights XP and credits by contribution while preserving a base share',async()=>{
   worker ||= (await import('../../workers/api/index.js')).default;
-  const run={...makeSquadAssaultFixture().activeRun,stage_type:'event',event_json:JSON.stringify({rarity:'common',title:'Проверка находки'}),task_index:1,action_seq:3};
-  const fixture=makeSquadAssaultFixture({run});
+  const defaults=makeSquadAssaultFixture(),members=defaults.memberRows.map((row,index)=>({...row,contribution:index===0?90:10}));
+  const run={...defaults.activeRun,stage_type:'event',event_json:JSON.stringify({rarity:'common',title:'Проверка находки'}),task_index:1,action_seq:3};
+  const fixture=makeSquadAssaultFixture({run,members});
   const response=await squadRequest(fixture,'/api/social/squad/assault/event/resolve',{
     runId:'squad-run-0001',actionId:'squad-event-0001',expectedSeq:3,choiceId:'careful'
   });
@@ -1698,10 +1699,18 @@ test('shared squad event resolves once and splits experience and credits across 
   assert.equal(payload.status,'active');
   assert.ok(payload.reward.xpPerMember>0);
   assert.ok(payload.reward.creditsPerMember>0);
-  assert.equal(payload.snapshot.xp,Math.ceil(payload.outcome.xp/2));
-  assert.equal(payload.snapshot.credits,100+Math.ceil(payload.outcome.coins/2));
+  assert.deepEqual(payload.reward.shares.map(share=>share.contribution),[90,10]);
+  assert.ok(payload.reward.shares[0].xp>payload.reward.shares[1].xp);
+  assert.ok(payload.reward.shares[0].credits>payload.reward.shares[1].credits);
+  assert.equal(payload.reward.shares.reduce((sum,share)=>sum+share.xp,0),payload.outcome.xp);
+  assert.equal(payload.reward.shares.reduce((sum,share)=>sum+share.credits,0),payload.outcome.coins);
+  assert.equal(payload.snapshot.xp,payload.reward.shares[0].xp);
+  assert.equal(payload.snapshot.credits,100+payload.reward.shares[0].credits);
   const batch=fixture.calls.find(call=>call.kind==='batch');
   assert.equal(batch.statements.length,7);
+  const saved=batch.statements.filter(statement=>statement.sql.includes('UPDATE player_saves'));
+  assert.equal(JSON.parse(saved[1].values[0]).xp,payload.reward.shares[1].xp);
+  assert.equal(JSON.parse(saved[1].values[0]).credits,50+payload.reward.shares[1].credits);
   assert.ok(batch.statements.some(statement=>statement.sql.includes('INSERT INTO world_region_history')));
   assert.ok(batch.statements.at(-1).sql.includes('INSERT INTO squad_expedition_actions'));
 });
