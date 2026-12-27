@@ -390,11 +390,21 @@ const COMBAT_GEAR = {
   fieldpack:{health:8,agility:2},helmet:{defense:3},chest:{defense:6,health:5},pants:{defense:2,agility:1},
   boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1}
 };
+function serverGeneratedGearBonus(itemId) {
+  const match=/^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(String(itemId||""));
+  if(!match)return null;
+  const zones={station:1,market:1.22,park:1.48,factory:1.78};
+  const tiers={common:1,uncommon:1.25,rare:1.6,epic:2.15,legendary:2.8};
+  const bases={head:{defense:2},body:{defense:3,health:2},legs:{defense:1,agility:2},feet:{agility:2},hands:{defense:2,strength:1},back:{health:5,agility:1}};
+  const mult=zones[match[1]]*tiers[match[3]]*(1+(Number(match[4])-1)*.055),bonus={};
+  for(const [stat,value] of Object.entries(bases[match[2]]))bonus[stat]=Math.max(1,Math.round(value*mult));
+  return bonus;
+}
 function combatPlayerStats(snapshot) {
   const cls = COMBAT_CLASSES[snapshot.playerClass] || COMBAT_CLASSES.scout;
   const stats = { strength:cls.strength, defense:cls.defense, agility:cls.agility, health:cls.health };
   for (const id of Object.values(snapshot.equipment || {})) {
-    const bonus = COMBAT_GEAR[id]; if (bonus) for (const [key,value] of Object.entries(bonus)) stats[key] = (stats[key] || 0) + value;
+    const bonus = COMBAT_GEAR[id] || serverGeneratedGearBonus(id); if (bonus) for (const [key,value] of Object.entries(bonus)) stats[key] = (stats[key] || 0) + value;
   }
   const equippedArtifact=(snapshot.artifacts||[]).find(a=>a&&a.uid===snapshot.equippedArtifact);
   for(const [key,value] of Object.entries(equippedArtifact?.bonus||{}))stats[key]=(stats[key]||0)+(Number(value)||0);
@@ -2348,7 +2358,7 @@ export class SquadRoom {
 }
 
 
-export { serverStoryRegionFactor, serverMarketFactor, serverGearSlot };
+export { serverStoryRegionFactor, serverMarketFactor, serverGearSlot, serverGeneratedGearBonus };
 
 export default {
   async fetch(request, env) {
