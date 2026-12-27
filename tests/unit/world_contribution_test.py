@@ -39,7 +39,9 @@ INSERT INTO players VALUES
   ('harmful','public-h','Вредитель'),
   ('mixed','public-m','Нестабильный'),
   ('old','public-o','Старый цикл'),
-  ('factory','public-f','Сана');
+  ('factory','public-f','Сана'),
+  ('other','public-x','Следопыт'),
+  ('current','public-current','Выживший');
 INSERT INTO world_regions VALUES
   ('station',100,200),
   ('factory',100,200);
@@ -51,17 +53,22 @@ INSERT INTO world_region_history VALUES
   ('station','mixed',2,-2,-1,145),
   ('station','mixed',-1,2,2,146),
   ('station','old',2,-2,-1,99),
+  ('station','other',2,0,0,150),
+  ('station','current',1,0,0,155),
   ('factory','factory',2,-2,-1,150);
 """)
-rows = db.execute(match.group(1)).fetchall()
+rows = db.execute(match.group(1), ("current",)).fetchall()
 station = [row for row in rows if row[0] == "station"]
 factory = [row for row in rows if row[0] == "factory"]
 
-assert [(row[2], row[3], row[4]) for row in station] == [
-    ("Ирма", 2, 10),
-    ("Янек", 1, 5),
+assert [(row[3], row[4], row[5], row[6]) for row in station if row[6] <= 3] == [
+    ("Ирма", 2, 10, 1),
+    ("Янек", 1, 5, 2),
+    ("Следопыт", 1, 2, 3),
 ], station
-assert len(factory) == 1 and factory[0][2:5] == ("Сана", 1, 5), factory
-assert all(row[1] not in {"public-h", "public-m", "public-o"} for row in rows), rows
-assert all(row[5] <= 3 for row in rows), rows
-print("District contribution SQL: positive restoration, harmful actions and old cycles verified.")
+personal = [row for row in station if row[1] == "current"]
+assert len(personal) == 1 and personal[0][3:7] == ("Выживший", 1, 1, 4), personal
+assert len(factory) == 1 and factory[0][3:7] == ("Сана", 1, 5, 1), factory
+assert all(row[2] not in {"public-h", "public-m", "public-o"} for row in rows), rows
+assert all(row[6] <= 3 or row[1] == "current" for row in rows), rows
+print("District contribution SQL: positive restoration, personal rank, harmful actions and old cycles verified.")
