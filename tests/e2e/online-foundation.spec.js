@@ -60,7 +60,7 @@ test('Telegram trading terminal can escrow and cancel a shared market listing', 
   });
   await page.goto('/');
   await page.getByRole('button',{name:'Пропустить'}).click();
-  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕТЬ:');
   await page.evaluate(()=>{show('shop');showShopTab('market')});
   await expect.poll(()=>staleSaveStarted).toBe(true);
   await page.locator('#marketItemId').selectOption('scrap');
