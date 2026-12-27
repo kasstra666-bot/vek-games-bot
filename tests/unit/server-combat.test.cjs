@@ -215,33 +215,16 @@ test('simultaneous requests cannot apply the same combat sequence twice',async()
   assert.equal(f.run.action_seq,1);
 });
 
-test('server gear accepts generated location equipment identifiers',async()=>{
-  worker ||= (await import('../../workers/api/index.js')).default;
-  const token='gear-test-session';
-  const DB={prepare(sql){return {bind(){return this;},async first(){
-    if(sql.includes('SELECT player_id FROM sessions'))return {player_id};
-    if(sql.includes('SELECT snapshot_json, revision FROM player_saves'))return null;
-    return null;
-  }};}};
-  const response=await worker.fetch(new Request('https://api.example/api/player/gear',{
-    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
-    body:JSON.stringify({action:'equip',itemId:'gear_station_head_common_1',expectedRevision:1})
-  }),{DB});
-  assert.equal(response.status,404);
-  assert.equal((await response.json()).error,'player_save_unavailable');
-});
-
-test('server gear still rejects malformed generated equipment identifiers',async()=>{
-  worker ||= (await import('../../workers/api/index.js')).default;
-  const token='gear-test-session';
-  const DB={prepare(sql){return {bind(){return this;},async first(){
-    if(sql.includes('SELECT player_id FROM sessions'))return {player_id};
-    return null;
-  }};}};
-  const response=await worker.fetch(new Request('https://api.example/api/player/gear',{
-    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
-    body:JSON.stringify({action:'equip',itemId:'gear_station_head_divine_9',expectedRevision:1})
-  }),{DB});
-  assert.equal(response.status,400);
-  assert.equal((await response.json()).error,'unknown_equipment');
+test('server gear slot resolver accepts generated equipment across zones and slots',async()=>{
+  const {serverGearSlot}=await import('../../workers/api/index.js');
+  for(const zone of ['station','market','park','factory']){
+    for(const slot of ['head','body','legs','feet','hands','back']){
+      assert.equal(serverGearSlot('gear_'+zone+'_'+slot+'_common_1'),slot);
+      assert.equal(serverGearSlot('gear_'+zone+'_'+slot+'_legendary_3'),slot);
+    }
+  }
+  assert.equal(serverGearSlot('jacket'),'body');
+  assert.equal(serverGearSlot('gear_station_head_divine_9'),null);
+  assert.equal(serverGearSlot('gear_moon_head_common_1'),null);
+  assert.equal(serverGearSlot('gear_station_weapon_common_1'),null);
 });
