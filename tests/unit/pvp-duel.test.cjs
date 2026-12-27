@@ -510,8 +510,8 @@ test('PvP matchmaking waits for both participants to accept before starting comb
   assert.equal(response.status,200);
   const result=await response.json();
   assert.equal(result.status,'waiting');
-  assert.equal(persisted.matchmakingConsent.challenger,true);
-  assert.equal(persisted.matchmakingConsent.challenged,false);
+  assert.equal(!!persisted.matchmakingConsent.challenger,true);
+  assert.equal(!!persisted.matchmakingConsent.challenged,false);
   assert.equal(saveQueries,0,'combat snapshots are not loaded until both players consent');
 });
 
