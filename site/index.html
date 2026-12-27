@@ -956,6 +956,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .shared-world-stats{display:flex;flex-wrap:wrap;gap:6px;font-size:9px;color:#9eaaa3}
 .shared-world-stats span{padding:4px 6px;background:rgba(255,255,255,.04);border-radius:4px}
 .shared-world-stats .threat-low{color:#91bca0}.shared-world-stats .threat-medium{color:#d2b27a}.shared-world-stats .threat-high{color:#d47d72}
+.shared-world-stats .shared-world-activity{color:#a9d7c4;border:1px solid #36594c;background:#14251f}
 .shared-world-event{display:block;margin-top:8px;color:#c0c9c3;font-size:10px;line-height:1.45}
 .shared-world-pressure{display:block;margin-top:6px;color:#77877e;font-size:8px;letter-spacing:.7px}
 .shared-world-loading{padding:12px;text-align:center;color:#8c9a91;font-size:9px;letter-spacing:1px}
@@ -2197,8 +2198,9 @@ function renderSharedWorldState(){
   const stability=document.createElement('span');stability.textContent='СТАБИЛЬНОСТЬ '+Math.round(Number(region.stability)||0)+'%';
   const threat=document.createElement('span');const threatValue=Math.round(Number(region.threat)||0);threat.textContent='УГРОЗА '+threatValue+'%';threat.classList.add(threatValue>=70?'threat-high':threatValue>=45?'threat-medium':'threat-low');
   const event=document.createElement('small');event.className='shared-world-event';event.textContent=(region.event_title||'Событие не определено')+' — '+(region.event_description||'');
+  const activity=document.createElement('span');activity.className='shared-world-activity';activity.textContent='В ЭКСПЕДИЦИИ · '+Math.max(0,Math.floor(Number(region.active_players)||0));
   const pressure=document.createElement('small');pressure.className='shared-world-pressure';pressure.textContent='ДАВЛЕНИЕ НА РЕСУРСЫ '+Math.round(Number(region.salvage_pressure)||0)+'%';
-  stats.append(stability,threat);card.append(title,stats,event,pressure);grid.append(card);
+  stats.append(stability,threat,activity);card.append(title,stats,event,pressure);grid.append(card);
  }
  root.append(grid);
 }
