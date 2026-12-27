@@ -403,3 +403,30 @@ test('trade terminal and crafting cards remain readable and tappable on narrow s
   const craftButtonHeight = await craftButton.evaluate(el => el.getBoundingClientRect().height);
   expect(craftButtonHeight, 'craft action should remain easy to tap').toBeGreaterThanOrEqual(44);
 });
+
+
+test('skill branch stays expanded after an online-style tree refresh on upgrade', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('vek-demo-save', JSON.stringify({
+      tutorialCompleted: true,
+      tutorialStep: 0,
+      skillPoints: 1,
+      skills: {}
+    }));
+  });
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="profile"]').click();
+
+  const assault = page.locator('#skillTree details.talent-branch[data-branch="assault"]');
+  await assault.locator('summary').click();
+  await expect(assault).toHaveAttribute('open', '');
+  const upgrade = assault.locator('.skill-card button').first();
+  await expect(upgrade).toHaveText('УЛУЧШИТЬ');
+  await upgrade.click();
+
+  await expect(assault).toHaveAttribute('open', '');
+  await expect(assault.locator('.skill-card').first()).toContainText('Ур. 1/5');
+  await expect(page.locator('#skillPoints')).toHaveText('0');
+  await expect(assault).toHaveAttribute('open', '');
+});
