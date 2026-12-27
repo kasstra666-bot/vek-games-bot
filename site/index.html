@@ -2931,6 +2931,27 @@ async function loadPvpDuels(refreshStats=true){
  }catch(error){if(status)status.textContent='АРЕНА: '+error.message;}
  finally{pvpRenderBusy=false;}
 }
+async function openPublicPvpProfile(publicId){
+ const root=document.getElementById('pvpPublicProfile');if(!root||!publicId)return;
+ root.hidden=false;root.replaceChildren();root.textContent='ЗАГРУЗКА ДОСЬЕ ВЫЖИВШЕГО…';
+ try{
+  const data=await window.VEK_ONLINE.request('/api/pvp/profile?publicId='+encodeURIComponent(publicId)),p=data.profile;root.replaceChildren();
+  const head=document.createElement('div');head.className='pvp-profile-head';
+  const avatar=document.createElement('div');avatar.className='pvp-profile-emblem';avatar.textContent='☠';
+  const name=document.createElement('b');name.textContent=p.firstName;
+  const cls=document.createElement('small');cls.textContent='УР. '+p.level+' · '+({scout:'РАЗВЕДЧИК',soldier:'БОЕЦ',engineer:'ИНЖЕНЕР',medic:'МЕДИК'}[p.playerClass]||'ВЫЖИВШИЙ');
+  const identity=document.createElement('div');identity.append(name,cls);
+  const power=document.createElement('div');power.className='pvp-profile-power';const pl=document.createElement('small');pl.textContent='МОЩЬ';const pv=document.createElement('b');pv.textContent=String(p.power);power.append(pl,pv);head.append(avatar,identity,power);root.append(head);
+  const stats=document.createElement('div');stats.className='pvp-profile-stats';
+  for(const pair of [['СИЛА','strength'],['ЗАЩИТА','defense'],['ЛОВКОСТЬ','agility'],['ЗДОРОВЬЕ','health']]){const cell=document.createElement('div');cell.className='pvp-profile-stat';const l=document.createElement('small');l.textContent=pair[0];const v=document.createElement('b');v.textContent=String(p.stats[pair[1]]||0);cell.append(l,v);stats.append(cell);}root.append(stats);
+  const title=document.createElement('h4');title.textContent='ЭКИПИРОВКА';root.append(title);
+  const grid=document.createElement('div');grid.className='pvp-profile-gear-grid';const labels={head:'ШЛЕМ',body:'БРОНЯ',legs:'ШТАНЫ',feet:'ОБУВЬ',hands:'ПЕРЧАТКИ',back:'РЮКЗАК'};
+  for(const slot of ['head','body','legs','feet','hands','back']){const item=p.equipment?.[slot],cell=document.createElement('div');cell.className='pvp-profile-gear';const l=document.createElement('small');l.textContent=labels[slot];const v=document.createElement('b');v.textContent=item?(itemInfo[item.id]?.name||item.name||item.id):'ПУСТО';cell.append(l,v);if(item){const r=document.createElement('small');r.textContent=String(item.rarity||'common').toUpperCase();cell.append(r);}grid.append(cell);}root.append(grid);
+  const artifact=document.createElement('p');artifact.className='pvp-combat-log';artifact.textContent='АРТЕФАКТ · '+(p.artifact?.name||'НЕ ЭКИПИРОВАН');root.append(artifact);
+  const rating=document.createElement('p');rating.className='muted';rating.textContent='РЕЙТИНГ '+p.rating+' · ПОБЕДЫ '+p.wins+' · ПОРАЖЕНИЯ '+p.losses;root.append(rating);
+  root.append(pvpButton('ЗАКРЫТЬ ДОСЬЕ',()=>{root.hidden=true;root.replaceChildren();}));root.scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(error){root.textContent='НЕ УДАЛОСЬ ЗАГРУЗИТЬ ПРОФИЛЬ: '+error.message;}
+}
 function renderSocialSquad(data){
  const root=document.getElementById('squadContent');if(!root)return;root.replaceChildren();
  const squad=data?.squad;
