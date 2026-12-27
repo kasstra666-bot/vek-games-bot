@@ -900,7 +900,7 @@ test('post-campaign boss victory marks the server contract complete',async()=>{
     action_seq:0,last_action_id:null,status:'active'};
   const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
     async first(){if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
-      if(sql.includes('SELECT id, region_id, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
+      if(sql.includes('SELECT id, region_id, task_index, encounter_json, combat_json, action_seq, last_action_id, status'))return run;
       if(sql.includes('SELECT snapshot_json, revision FROM player_saves'))return {snapshot_json:JSON.stringify(snapshot),revision};
       return null;}
   };},async batch(statements){batches++;snapshot=JSON.parse(statements[0].values[0]);revision++;Object.assign(run,{combat_json:statements[1].values[0],action_seq:1,last_action_id:statements[1].values[1],status:'completed'});return [{meta:{changes:1}},{meta:{changes:1}}];}};
