@@ -255,6 +255,26 @@
     } finally { connecting=false; }
   };
   async function connect() {
+    if (location.hostname === 'vek-games-dev.kasstra666.workers.dev') {
+      if (connecting) return;
+      connecting = true;
+      setStatus('СЕТЬ: ИЗОЛИРОВАННЫЙ РЕЖИМ РАЗРАБОТКИ', 'pending');
+      try {
+        try { session = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch {}
+        if (!session?.token || Number(session.expiresAt) <= Math.floor(Date.now() / 1000)) {
+          session = await request('/api/auth/dev', null, {});
+        }
+        await finishConnect(session, false);
+      } catch (error) {
+        window.VEK_ONLINE = { connected:false, ready:false, combatReady:false, error:error.message };
+        showOnlineGate('Разработческая копия не смогла подключиться к своей тестовой базе. Опубликованный игровой мир не затронут.');
+        setStatus('DEV: НЕТ СВЯЗИ С ТЕСТОВЫМ СЕРВЕРОМ', 'error');
+        window.dispatchEvent(new CustomEvent('vek-online-error', { detail:{ error:error.message } }));
+      } finally {
+        connecting = false;
+      }
+      return;
+    }
     if(!tg?.initData) {
       try { session=JSON.parse(sessionStorage.getItem(storageKey)||'null'); } catch {}
       if(session?.token&&Number(session.expiresAt)>Math.floor(Date.now()/1000)){
