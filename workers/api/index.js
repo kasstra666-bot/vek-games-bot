@@ -1208,16 +1208,16 @@ async function handle(request, env) {
     if(Number(savedConsent.meta?.changes||0)!==1)return response({error:"pvp_response_conflict"},409);
     if(!consent.challenger||!consent.challenged)return response({ok:true,status:"waiting",acceptedByYou:true,notice:"ТВОЁ СОГЛАСИЕ ПРИНЯТО. ЖДЁМ РЕШЕНИЕ СОПЕРНИКА."});
     const challengerSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(duel.challenger_id).first();
-    const challengedSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
+    const challengedSave=await env.DB.prepare("SELECT snapshot_json FROM player_saves WHERE player_id=?").bind(duel.challenged_id).first();
     if(!challengerSave||!challengedSave)return response({error:"player_save_unavailable"},409);
     let a,b;try{a=JSON.parse(challengerSave.snapshot_json);b=JSON.parse(challengedSave.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
     if((Number(a.health)||0)<=0||(Number(b.health)||0)<=0)return response({error:"player_down"},409);
-    const busy=await env.DB.prepare("SELECT player_id FROM (SELECT ? AS player_id UNION ALL SELECT ?) p WHERE EXISTS (SELECT 1 FROM expedition_runs e WHERE e.player_id=p.player_id AND e.status='active') OR EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=p.player_id AND e.status='active') OR EXISTS (SELECT 1 FROM pvp_duels d WHERE d.id<>? AND d.status IN ('pending','active') AND (d.challenger_id=p.player_id OR d.challenged_id=p.player_id)) LIMIT 1").bind(duel.challenger_id,playerId,duelId).first();
+    const busy=await env.DB.prepare("SELECT player_id FROM (SELECT ? AS player_id UNION ALL SELECT ?) p WHERE EXISTS (SELECT 1 FROM expedition_runs e WHERE e.player_id=p.player_id AND e.status='active') OR EXISTS (SELECT 1 FROM squad_expedition_members m JOIN squad_expeditions e ON e.id=m.run_id WHERE m.player_id=p.player_id AND e.status='active') OR EXISTS (SELECT 1 FROM pvp_duels d WHERE d.id<>? AND d.status IN ('pending','active') AND (d.challenger_id=p.player_id OR d.challenged_id=p.player_id)) LIMIT 1").bind(duel.challenger_id,duel.challenged_id,duelId).first();
     if(busy)return response({error:"pvp_player_busy"},409);
     const statsA=combatPlayerStats(a),statsB=combatPlayerStats(b);
     const state={turn:duel.challenger_id,round:1,turnDeadlineAt:now+15,lastAction:null,players:{
       [duel.challenger_id]:{health:Number(a.health)||0,maxHealth:combatMaxHealth(a,statsA),stats:statsA,energy:6},
-      [playerId]:{health:Number(b.health)||0,maxHealth:combatMaxHealth(b,statsB),stats:statsB,energy:6}
+      [duel.challenged_id]:{health:Number(b.health)||0,maxHealth:combatMaxHealth(b,statsB),stats:statsB,energy:6}
     }};
     let started;
     try { started=await env.DB.prepare("UPDATE pvp_duels SET status='active',combat_json=?,updated_at=? WHERE id=? AND challenged_id=? AND status='pending'").bind(JSON.stringify(state),now,duelId,playerId).run(); }
