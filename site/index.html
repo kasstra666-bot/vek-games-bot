@@ -2079,6 +2079,135 @@ button:focus-visible,[role="button"]:focus-visible{
 }
 
 </style>
+<style id="expedition-visual-pass-2026">
+/* Expedition field dossier: distinct point art, threat telemetry and mobile-first hierarchy */
+#adventure .location-card{border-color:#667052;background:#101710;box-shadow:0 18px 38px #0009,inset 0 0 0 1px #ffffff08}
+#adventure .location-card .atlas-mission{height:276px;filter:saturate(.78) contrast(1.16);background-position:center 43%}
+#adventure .location-overlay{padding:55px 16px 15px;background:linear-gradient(0deg,#0b110cf7 0%,#0b110ce8 48%,#0b110c00 100%)}
+#adventure .location-overlay h3{font-size:clamp(22px,5vw,29px);letter-spacing:-.45px;text-shadow:0 3px 12px #000}
+#adventure .location-overlay>p{font-size:9px;letter-spacing:.8px;color:#d2d7c9}
+#adventure .sector-readout{display:grid;grid-template-columns:minmax(0,1fr) 86px;align-items:center;gap:4px 12px;margin-top:11px;padding:9px 10px;border:1px solid #a4a17a38;border-radius:7px;background:linear-gradient(100deg,#1b251bd9,#111912e8);box-shadow:inset 0 1px #ffffff0a}
+#adventure .sector-readout>span:first-child{display:flex;flex-direction:column;gap:3px}
+#adventure .sector-readout small{font-size:7px;letter-spacing:1.1px;color:#9eaa94}
+#adventure .sector-readout b{font-size:10px;letter-spacing:1.2px;color:#e1d09c}
+#adventure .sector-threat{display:flex;gap:4px;align-items:center}
+#adventure .sector-threat i{display:block;height:7px;flex:1;border:1px solid #647052;border-radius:2px;background:#182119}
+#adventure .sector-threat i.on{border-color:#c28c54;background:linear-gradient(180deg,#d4a46b,#81503a);box-shadow:0 0 8px #c58b4a55}
+#adventure .sector-signal{grid-column:1/-1;color:#9fca81;font-size:7px;letter-spacing:1px}
+#adventure .mission-section-title{margin-top:20px;padding:0 2px 10px;border-color:#596248}
+#adventure .mission-section-title h3{font-size:12px;letter-spacing:1px;color:#e5e5d7}
+#adventure .mission-section-title small{font-size:8px;letter-spacing:.8px;color:#c3b17e}
+#adventure .mission-options{gap:9px}
+#adventure .mission-option{grid-template-columns:100px minmax(0,1fr) 18px;min-height:104px;padding:7px;gap:11px;border-color:#46523e;border-radius:9px;background:linear-gradient(105deg,#202a20,#111811);box-shadow:0 5px 14px #0004;transition:transform .18s,border-color .18s,background .18s}
+#adventure .mission-option:active{transform:scale(.99)}
+#adventure .mission-option-art{position:relative;display:flex!important;flex-direction:column;align-items:flex-start;justify-content:flex-end;width:100px!important;min-width:100px!important;height:88px!important;overflow:hidden;padding:7px;border:1px solid #71805b;border-radius:6px;background-color:#172117;background-size:cover;background-position:center;box-shadow:inset 0 -35px 25px #080d09a8}
+#adventure .mission-option-art i{font-size:23px;font-style:normal;line-height:1.1;filter:drop-shadow(0 2px 4px #000)}
+#adventure .mission-option-art small{margin-top:4px;color:#e4d39e;font-size:7px;letter-spacing:1.2px;font-weight:900}
+#adventure .mission-option-copy{gap:4px;padding:3px 0}
+#adventure .mission-option-copy>small:first-child{font-size:7px;letter-spacing:.8px;color:#bcae80}
+#adventure .mission-option-copy b{font-size:12px;line-height:1.25;color:#f0eee1}
+#adventure .mission-option-copy em{font-size:9px;line-height:1.4;color:#b9c2b1}
+#adventure .mission-option-copy .loot-preview{display:block;margin-top:3px;font-size:8px;color:#a9d39a!important;letter-spacing:.1px}
+#adventure .mission-option-copy .loot-preview span{color:#84927d}
+#adventure .mission-option-arrow{font-size:17px;color:#d1bd7d}
+#adventure .mission-option.selected{border-color:#d4b36c;background:linear-gradient(105deg,#303b27,#172118);box-shadow:0 0 0 1px #d4b36c40,0 7px 18px #0006}
+@media(max-width:390px){#adventure .location-card .atlas-mission{height:238px}#adventure .location-overlay{padding:45px 12px 12px}#adventure .mission-option{grid-template-columns:82px minmax(0,1fr) 13px;gap:8px;min-height:94px;padding:6px}#adventure .mission-option-art{width:82px!important;min-width:82px!important;height:80px!important}#adventure .mission-option-copy b{font-size:11px}#adventure .mission-option-copy em{font-size:8px}#adventure .mission-option-copy .loot-preview{font-size:7px}}
+@media(min-width:600px){#adventure .mission-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}#adventure .mission-option{grid-template-columns:94px minmax(0,1fr) 16px;min-height:112px}#adventure .mission-option-art{width:94px!important;min-width:94px!important;height:96px!important}}
+@media(prefers-reduced-motion:reduce){#adventure .mission-option{transition:none}}
+</style>
+<style id="survivor-character-art-2026">
+/* Character portrait: authored field art with the existing live equipment silhouette retained */
+#profileArt.has-portrait,#inventoryAvatar.has-portrait{position:relative;isolation:isolate;overflow:hidden;background-image:linear-gradient(180deg,#080d0a12 0%,#080d0a08 48%,#080d0ae8 100%),url('./assets/survivor-operative.webp')!important;background-size:cover!important;background-position:center 27%!important;border-color:#84906b!important}
+#profileArt.has-portrait:before,#inventoryAvatar.has-portrait:before{z-index:-1;bottom:15px;background:#050805;opacity:.65}
+.character-portrait-shade{position:absolute;inset:0;z-index:0;background:linear-gradient(90deg,#090e0b22,#090e0b00 40%,#090e0b66),linear-gradient(0deg,#070b08f2 0%,#070b0800 38%,#070b0818 100%);pointer-events:none}
+.character-silhouette{position:absolute;z-index:1;right:2%;bottom:26px;width:38%;height:54%;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;opacity:.34;filter:drop-shadow(0 3px 8px #000)}
+.character-silhouette .character-svg{width:100%;height:100%;max-height:240px;object-fit:contain}
+.character-portrait-stamp{position:absolute;z-index:2;left:12px;top:12px;display:flex;flex-direction:column;gap:4px;padding:7px 9px;border-left:2px solid #d2b778;background:linear-gradient(90deg,#0b100dd9,#0b100d55);text-shadow:0 2px 4px #000}
+.character-portrait-stamp span{font-size:7px;letter-spacing:1.3px;color:#d1c9a7}
+.character-portrait-stamp b{font-size:10px;letter-spacing:1.5px;color:#f0dfad}
+#profileArt.has-portrait .character-caption,#inventoryAvatar.has-portrait .character-caption{z-index:3;left:9px;right:9px;bottom:8px;padding:7px 5px;border-top:1px solid #b9b78a55;background:linear-gradient(90deg,#0b100dbb,#0b100d77);color:#e5dfc8;font-size:8px;letter-spacing:1.1px}
+#inventoryAvatar.has-portrait{min-height:380px;background-position:center 24%!important}
+.profile-dossier #profileArt.has-portrait{min-height:285px!important;background-position:center 22%!important}
+@media(max-width:390px){#inventoryAvatar.has-portrait{min-height:320px}.profile-dossier #profileArt.has-portrait{min-height:255px!important}.character-portrait-stamp{left:8px;top:8px;padding:6px 7px}.character-portrait-stamp span{font-size:6px}}
+</style>
+<style id="inventory-illustration-pass-2026">
+/* Give existing item artwork real screen space instead of reducing it to tiny inline icons */
+#inventory .gear-slots{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#inventory .gear-slot{position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:146px;padding:11px 12px 12px;overflow:hidden;background:linear-gradient(145deg,#263326,#121b14 75%);border-color:#536449;box-shadow:inset 0 1px #ffffff0a,0 7px 15px #0003}
+#inventory .gear-slot:after{content:"";position:absolute;right:-20px;top:-24px;width:86px;height:86px;border:1px solid #c5b27b25;border-radius:50%;box-shadow:0 0 0 12px #c5b27b08,0 0 0 24px #c5b27b05;pointer-events:none}
+#inventory .gear-slot>b{position:relative;z-index:1;display:flex;align-items:center;gap:9px;min-height:58px;margin:8px 0 5px;font-size:11px;line-height:1.25}
+#inventory .gear-slot .item-illustration{width:58px;height:58px;flex:0 0 58px;padding:4px;object-fit:contain;border:1px solid #7e875d66;border-radius:9px;background:radial-gradient(circle at 35% 25%,#64724a88,#111a1288 72%);filter:drop-shadow(0 4px 7px #0009)}
+#inventory .gear-slot .rarity{margin:0 0 4px}
+#inventory .gear-slot .equip-btn{margin-top:auto}
+#inventory .item{align-items:center;gap:12px;padding:11px;border:1px solid #43533e;border-radius:12px;background:linear-gradient(110deg,#202c20,#121a13);box-shadow:0 4px 12px #0003}
+#inventory .item-art{width:68px;height:68px;flex:0 0 68px;border-radius:11px;border-color:#66764f;background:radial-gradient(circle at 35% 25%,#64744a,#172219 74%);box-shadow:inset 0 1px #ffffff12,0 4px 12px #0005}
+#inventory .item-art img{padding:5px;filter:drop-shadow(0 4px 5px #000b)}
+#inventory .item-info>b{font-size:12px;color:#f0eee0}
+#inventory .item-info small{font-size:9px;line-height:1.4}
+#inventory .gear-comparison{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+#inventory .gear-delta{padding:4px 6px;border:1px solid #53614b;border-radius:6px;background:#111a13}
+#inventory .gear-delta small{font-size:7px;letter-spacing:.5px}
+#inventory .gear-delta b{font-size:9px}
+#inventory .artifact-item{border-color:#79618c;background:linear-gradient(110deg,#30223c,#171b19)}
+@media(max-width:390px){#inventory .gear-slot{min-height:136px;padding:9px}#inventory .gear-slot .item-illustration{width:48px;height:48px;flex-basis:48px}#inventory .item{gap:8px;padding:8px}#inventory .item-art{width:58px;height:58px;flex-basis:58px}#inventory .item-info small{font-size:8px}}
+@media(min-width:700px){#inventory .gear-slots{grid-template-columns:repeat(3,minmax(0,1fr))}#inventory .item{padding:13px 15px}#inventory .item-art{width:76px;height:76px;flex-basis:76px}}
+</style>
+<style id="expedition-illustrated-cards-2026">
+/* Expedition atlas: make each point of interest an illustrated scene, not a text row */
+#missionArea .mission-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:12px}
+#missionArea .mission-option{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;min-height:0;padding:0;overflow:hidden;border:1px solid #53684a;border-radius:15px;background:linear-gradient(155deg,#202d20,#111a14 78%);box-shadow:0 8px 18px #0005;text-align:left;transition:transform .18s,border-color .18s,box-shadow .18s}
+#missionArea .mission-option:active{transform:scale(.985)}
+#missionArea .mission-option.selected{border-color:#c4bd80;box-shadow:0 0 0 1px #c4bd8055,0 12px 24px #0007}
+#missionArea .mission-option-art{position:relative;display:flex;align-items:flex-end;justify-content:space-between;width:100%;height:142px;min-width:0;flex:0 0 142px;padding:10px 12px;border:0;border-bottom:1px solid #aab58b55;border-radius:0;background-color:#1a2118;background-size:cover;background-position:center 45%;box-shadow:inset 0 -65px 45px -25px #070d08e8,inset 0 0 35px #070d0844;text-shadow:0 2px 6px #000}
+#missionArea .mission-option-art:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#0a100b44,transparent 52%,#0a100b33);pointer-events:none}
+#missionArea .mission-option-art i{position:relative;z-index:1;font-size:26px;font-style:normal;filter:drop-shadow(0 2px 4px #000)}
+#missionArea .mission-option-art small{position:relative;z-index:1;padding:5px 7px;border:1px solid #c4c49a55;border-radius:4px;background:#090f0bcc;color:#e5dfc3;font-size:8px;font-weight:900;letter-spacing:1.2px}
+#missionArea .mission-option-copy{display:flex;flex-direction:column;align-items:flex-start;flex:1;padding:11px 12px 13px}
+#missionArea .mission-option-copy small{font-size:8px;letter-spacing:1.1px;color:#b9c18c}
+#missionArea .mission-option-copy b{font-size:14px;line-height:1.3;color:#f0edda}
+#missionArea .mission-option-copy em{min-height:28px;margin-top:5px;color:#b8c0ad;font-size:10px;line-height:1.4}
+#missionArea .mission-option-copy .loot-preview{margin-top:9px;padding-top:8px;border-top:1px solid #77815b44;color:#e1d9b5;font-size:9px;letter-spacing:0}
+#missionArea .mission-option-copy .loot-preview span{color:#aab39d}
+#missionArea .mission-option-arrow{position:absolute;z-index:2;right:10px;top:153px;padding:4px 8px;border:1px solid #a7ae7b66;border-radius:50%;background:#0b120dd9;color:#e4dcae;font-size:16px}
+#missionArea .location-card{border-color:#65734f;background:#111a13}
+#missionArea .location-card .atlas-mission{height:230px;background-position:center 45%;filter:saturate(.88)}
+#missionArea .location-overlay{margin-top:-78px;padding:58px 16px 16px;background:linear-gradient(0deg,#0b120df5 76%,#0b120d00)}
+#missionArea .location-overlay .eyebrow{color:#c2c99a;letter-spacing:1.3px}
+#missionArea .location-overlay h3{font-size:24px;letter-spacing:.4px;color:#f0ead0;text-shadow:0 2px 10px #000}
+#missionArea .location-overlay p{color:#c2c9b6}
+@media(max-width:560px){#missionArea .mission-options{grid-template-columns:minmax(0,1fr);gap:11px}#missionArea .mission-option{display:grid;grid-template-columns:116px minmax(0,1fr);min-height:142px}#missionArea .mission-option-art{grid-row:1;grid-column:1;width:116px;height:100%;min-height:142px;flex-basis:auto;align-items:flex-end;flex-direction:column;justify-content:space-between;padding:9px 8px;background-position:center;background-size:cover;border:0;border-right:1px solid #aab58b55;box-shadow:inset 0 -45px 30px -18px #070d08e8,inset 0 0 24px #070d0844}#missionArea .mission-option-art i{font-size:24px}#missionArea .mission-option-art small{font-size:7px;padding:4px 5px}#missionArea .mission-option-copy{grid-row:1;grid-column:2;padding:10px 11px 10px 12px}#missionArea .mission-option-copy b{font-size:13px}#missionArea .mission-option-copy em{min-height:0;font-size:9px}#missionArea .mission-option-copy .loot-preview{margin-top:auto;padding-top:7px;font-size:8px}#missionArea .mission-option-arrow{top:auto;right:8px;bottom:8px;font-size:14px}#missionArea .location-card .atlas-mission{height:190px}#missionArea .location-overlay h3{font-size:21px}}
+@media(min-width:900px){#missionArea .mission-options{grid-template-columns:repeat(3,minmax(0,1fr))}#missionArea .mission-option-art{height:158px;flex-basis:158px}}
+</style>
+<style id="story-cinematic-illustrations-2026">
+/* Campaign chapters are illustrated field reports, not bare text dossiers */
+#storyContent .story-visual{position:relative;isolation:isolate;height:clamp(190px,48vw,310px);margin:13px 0 15px;overflow:hidden;border:1px solid #687451;border-radius:16px;background:#111a13;box-shadow:0 12px 28px #0006}
+#storyContent .story-visual:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#080e0bf2 0%,#080e0b35 45%,#080e0b08 100%),linear-gradient(90deg,#080e0b55,transparent 65%);pointer-events:none}
+#storyContent .story-visual img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 48%;filter:saturate(.82) contrast(1.06);animation:story-scene-arrive .65s ease-out both}
+#storyContent .story-visual figcaption{position:absolute;z-index:1;left:15px;right:15px;bottom:14px;display:flex;flex-direction:column;gap:5px;text-shadow:0 2px 7px #000}
+#storyContent .story-visual figcaption span{font-size:8px;letter-spacing:1.6px;color:#c4cda6}
+#storyContent .story-visual figcaption b{font-size:clamp(13px,3.8vw,18px);letter-spacing:.7px;color:#f2ecd4}
+#storyContent .story-visual>i{position:absolute;z-index:1;right:12px;top:12px;padding:6px 8px;border:1px solid #d7d6aa77;border-radius:5px;background:#0b110dbb;color:#e5dfc1;font-size:8px;font-style:normal;letter-spacing:1.2px}
+#storyContent .story-mission-card{position:relative;overflow:hidden}
+#storyContent .story-mission-card>small{letter-spacing:1.3px;color:#c5cda0}
+#storyContent .story-mission-card h3{font-size:clamp(19px,5vw,25px);line-height:1.2}
+#storyContent .story-clue{position:relative;padding:12px 12px 12px 44px;border:1px solid #40533e;border-radius:10px;background:linear-gradient(110deg,#1b291e,#121b16)}
+#storyContent .story-clue:before{content:"⌕";position:absolute;left:13px;top:11px;width:20px;height:20px;display:grid;place-items:center;border:1px solid #a4ad7c77;border-radius:50%;color:#d5d4a5;font-size:14px}
+#storyContent .story-clue b{display:block;margin-bottom:4px;color:#c8c99a;font-size:8px;letter-spacing:1.2px}
+#storyContent .story-clue span{color:#e0e2d1;font-size:11px;line-height:1.5}
+@keyframes story-scene-arrive{from{transform:scale(1.045);opacity:.65}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){#storyContent .story-visual img{animation:none}}
+@media(max-width:390px){#storyContent .story-visual{height:190px;margin:10px 0 12px}#storyContent .story-visual figcaption{left:11px;bottom:11px}}
+</style>
+<style id="vek-atlas-scene-bindings">
+/* Reuse the 20-scene atlas as both district backdrops and point-of-interest art. */
+#adventure .atlas-mission{background-image:linear-gradient(0deg,#080d19aa,transparent 60%),url("./assets/expedition-atlas.svg")!important;background-size:400% 500%!important;background-repeat:no-repeat!important}
+#adventure .atlas-mission.station{background-position:0% 0%!important}
+#adventure .atlas-mission.market{background-position:33.333% 0%!important}
+#adventure .atlas-mission.park{background-position:66.667% 0%!important}
+#adventure .atlas-mission.factory{background-position:100% 0%!important}
+#adventure .mission-option-art{background-image:url("./assets/expedition-atlas.svg")!important;background-size:400% 500%!important;background-repeat:no-repeat!important}
+#storyContent .story-visual{background-image:url("./assets/expedition-atlas.svg");background-size:400% 500%;background-repeat:no-repeat}
+</style>
 </head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
@@ -3134,9 +3263,10 @@ function renderRegionMissions(){
  const regionGrid=document.querySelector('.region-grid');
  if(regionGrid){regionGrid.style.display='none';if(regionGrid.previousElementSibling)regionGrid.previousElementSibling.style.display='none'}
  const locationImage='<div class="atlas-mission '+chosen+'"></div>';
- const locationMeta='<div class="location-overlay"><span class="eyebrow">ЛОКАЦИЯ ВЫБРАНА</span><h3>'+r.name+'</h3><p>'+r.label+' · СЛОЖНОСТЬ '+r.difficulty+'/4 · РИСК '+r.risk+'</p><button class="back" style="margin-top:10px" onclick="show(&quot;worldmap&quot;)">🗺 Открыть карту и выбрать другой район</button></div>';
+ const threatMeter=[1,2,3,4].map(n=>'<i class="'+(n<=r.difficulty?'on':'')+'"></i>').join('');
+ const locationMeta='<div class="location-overlay"><span class="eyebrow">ЛОКАЦИЯ ВЫБРАНА · ОПЕРАТИВНАЯ СВОДКА</span><h3>'+r.name+'</h3><p>'+r.label+' · СЛОЖНОСТЬ '+r.difficulty+'/4 · РИСК '+r.risk+'</p><div class="sector-readout"><span><small>УРОВЕНЬ УГРОЗЫ</small><b>'+(['НИЗКИЙ','УМЕРЕННЫЙ','ВЫСОКИЙ','КРИТИЧЕСКИЙ'][r.difficulty-1]||'НЕИЗВЕСТЕН')+'</b></span><div class="sector-threat" aria-label="Уровень угрозы '+r.difficulty+' из 4">'+threatMeter+'</div><span class="sector-signal">● СИГНАЛ АКТИВЕН</span></div><button class="back" style="margin-top:10px" onclick="show(&quot;worldmap&quot;)">🗺 Открыть карту и выбрать другой район</button></div>';
  const showOptions=selectedTaskIndex===null&&!activeRun;
- const tasks=showOptions?r.tasks.map((t,i)=>'<button class="mission-option" onclick="startMission('+i+')"><span class="mission-option-art mission-art-'+chosen+' mission-point-'+(i+1)+'">'+t[2]+'</span><span class="mission-option-copy"><small>ТОЧКА ИССЛЕДОВАНИЯ '+String(i+1).padStart(2,'0')+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">🎁 База: '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+' · бонус за редкость события</small></span><span class="mission-option-arrow">›</span></button>').join(''):'';
+ const tasks=showOptions?r.tasks.map((t,i)=>'<button class="mission-option" data-point="'+i+'" onclick="startMission('+i+')"><span class="mission-option-art mission-art-'+chosen+' mission-point-'+(i+1)+'"><i>'+t[2]+'</i><small>ТОЧКА '+String(i+1).padStart(2,'0')+'</small></span><span class="mission-option-copy"><small>МАРШРУТ · '+r.name.toUpperCase()+'</small><b>'+t[0]+'</b><em>'+t[1]+'</em><small class="loot-preview">📦 '+itemInfo[taskLoot[chosen][i][0]].name+' ×'+taskLoot[chosen][i][1]+' <span>· гарантированная база</span></small></span><span class="mission-option-arrow">⌖</span></button>').join(''):'';
  area.innerHTML='<div class="location-card">'+locationImage+locationMeta+'</div>'+(showOptions?'<div class="section mission-section-title"><h3>2. ВЫБЕРИ ЧТО ИССЛЕДОВАТЬ</h3><small>'+r.tasks.length+' точки интереса</small></div><div class="mission-options">'+tasks+'</div>':'')+'<div id="missionDetail" class="mission-detail">'+(activeRun?renderActiveMission():'<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Можно выбрать следующую точку</h3><button class="action" onclick="clearMissionSelection()">Выбрать другое исследование</button></div>')+'</div>';
  if(!showOptions){const list=area.querySelector('.mission-options'),heading=area.querySelector('.mission-section-title');if(list)list.style.display='none';if(heading)heading.style.display='none'}
  save();
@@ -3589,7 +3719,7 @@ function characterGearDetails(){
 }
 function renderCharacter(){
  const art=characterSvg();
- ['profileArt','inventoryAvatar'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=art+'<div class="character-caption">ЭКИПИРОВКА ПЕРСОНАЖА</div>'});
+ ['profileArt','inventoryAvatar'].forEach(id=>{const el=document.getElementById(id);if(el){el.classList.add('has-portrait');el.innerHTML='<div class="character-portrait-shade" aria-hidden="true"></div><div class="character-silhouette">'+art+'</div><div class="character-portrait-stamp"><span>VEK // FIELD OPERATIVE</span><b>'+((classes[state.playerClass]||classes.scout).name).toUpperCase()+'</b></div><div class="character-caption">КОМПЛЕКТ ОПЕРАТИВНИКА · '+Object.values(state.equipment||{}).filter(Boolean).length+'/6 СЛОТОВ</div>'}});
  const key=document.getElementById('inventoryGearKey');
  if(key){const slots=[['head','🪖'],['body','🦺'],['legs','👖'],['feet','🥾'],['hands','🧤'],['back','🎒']];key.innerHTML=slots.map(([slot,icon])=>'<span>'+icon+' <b>'+(eqName(slot))+'</b></span>').join('')}
 }
