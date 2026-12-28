@@ -1297,6 +1297,24 @@ function shelterRequest(fixture,path,body){
   return worker.fetch(new Request('https://api.example'+path,{method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},body:JSON.stringify(body)}),fixture.env);
 }
 
+test('server counts generated regional equipment toward survivor gear objectives', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const generated='gear_factory_hands_rare_2';
+  const fixture=makeObjectiveEnv({credits:0,xp:0,level:1,skillPoints:0,runs:0,bossesDefeated:0,
+    inventory:{[generated]:1},artifacts:[],equipment:{},skills:{},story:{chapter:1,step:0,completed:false},
+    claimedMiniTasks:Array.from({length:60},(_,i)=>['runs','bosses','levels','scrap','fabric','cells'][Math.floor(i/10)]+'_'+(i%10+1)),
+    miniTaskBaselines:{gear_1:0},log:[]});
+  const response=await worker.fetch(new Request('https://api.example/api/player/objectives/claim',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({taskId:'gear_1',expectedRevision:1})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.objective.id,'gear_1');
+  assert.equal(payload.snapshot.claimedMiniTasks.includes('gear_1'),true);
+  assert.equal(fixture.writes,1);
+});
+
 test('server equips only owned artifacts and clamps health when their bonus is removed', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const fixture=makeShelterActionEnv({health:130,level:1,playerClass:'soldier',skills:{},equipment:{},shelter:{medbay:0},
