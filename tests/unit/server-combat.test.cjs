@@ -340,7 +340,8 @@ test('victory over every regional boss grants exactly one guaranteed regional ar
       assert.equal(f.state.artifacts.length,1,boss.region+' exactly one artifact');
       assert.equal(f.state.bossesDefeated,1,boss.region+' boss counter');
       assert.equal(f.state.runs,1,boss.region+' completed run counter');
-      assert.ok(f.state.xp>0,boss.region+' saved XP');
+      assert.ok(f.state.xp>0||f.state.level>1,boss.region+' saved XP or level progression');
+      assert.ok(f.state.level>1,boss.region+' level progression');
       assert.ok(f.state.credits>20,boss.region+' saved credits');
       assert.equal(f.run.status,'completed',boss.region+' server run status');
       const savedCredits=f.state.credits,savedXp=f.state.xp,savedArtifacts=f.state.artifacts.length;
