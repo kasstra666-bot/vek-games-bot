@@ -1801,7 +1801,7 @@ async function handle(request, env) {
     if (run.status !== "active") return response({ error: "expedition_not_active" }, 409);
     const currentSeq = Number(run.action_seq)||0;
     if (expectedSeq !== currentSeq) return response({ error: "stale_action", actionSeq: currentSeq }, 409);
-    const saved = await env.DB.prepare("SELECT snapshot_json, revision FROM player_saves WHERE player_id = ?").bind(playerId).first();
+    const saved = await env.DB.prepare("SELECT snapshot_json, revision, schema_version FROM player_saves WHERE player_id = ?").bind(playerId).first();
     if (!saved) return response({ error: "save_not_migrated" }, 409);
     let snapshot; try { snapshot = JSON.parse(saved.snapshot_json); } catch { return response({ error: "save_corrupt" }, 409); }
     const enemy = run.encounter_json ? JSON.parse(run.encounter_json) : null;
@@ -1813,7 +1813,7 @@ async function handle(request, env) {
     if (result.error) return response({ error:result.error, required:result.required, energy:result.energy }, result.error === "invalid_combat_action" ? 400 : 409);
     const nextSeq = currentSeq + 1, now = Math.floor(Date.now()/1000);
     const status = result.combat.defeated ? "completed" : result.combat.lost || result.combat.avoided ? "abandoned" : "active";
-    const publicResult = { ok:true, action, combat:result.combat, notice:result.notice || "", effect:result.effect || "", reward:result.combat.reward || null, player:{health:snapshot.health,maxHealth:combatMaxHealth(snapshot,combatPlayerStats(snapshot)),xp:snapshot.xp,level:snapshot.level,credits:snapshot.credits,inventory:snapshot.inventory}, status, cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:Number(saved.revision)+1,updatedAt:now} };
+    const publicResult = { ok:true, action, combat:result.combat, notice:result.notice || "", effect:result.effect || "", reward:result.combat.reward || null, player:{health:snapshot.health,maxHealth:combatMaxHealth(snapshot,combatPlayerStats(snapshot)),xp:snapshot.xp,level:snapshot.level,credits:snapshot.credits,inventory:snapshot.inventory}, snapshot, status, cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:Number(saved.revision)+1,updatedAt:now} };
     result.combat.lastResult = { ok:true, action, notice:publicResult.notice, effect:publicResult.effect, reward:publicResult.reward, player:publicResult.player, status, cloudSave:publicResult.cloudSave };
     const saveStatement = env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ? AND EXISTS (SELECT 1 FROM expedition_runs WHERE id = ? AND player_id = ? AND status = 'active' AND action_seq = ?)").bind(JSON.stringify(snapshot),now,playerId,Number(saved.revision),runId,playerId,currentSeq);
     const runStatement = env.DB.prepare("UPDATE expedition_runs SET combat_json = ?, action_seq = action_seq + 1, last_action_id = ?, status = ?, finished_at = ? WHERE id = ? AND player_id = ? AND status = 'active' AND action_seq = ? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id = ? AND revision = ?)").bind(JSON.stringify(result.combat),actionId,status,status === "active" ? null : now,runId,playerId,currentSeq,playerId,Number(saved.revision)+1);
