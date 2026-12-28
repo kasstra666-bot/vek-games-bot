@@ -279,6 +279,7 @@ test('Telegram skill upgrades use the server snapshot and revision', async ({ pa
   });
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('ПЕРСОНАЖ ПОЛУЧЕН');
+  await page.evaluate(() => show('profile'));
   const assaultBranch = page.locator('details.talent-branch[data-branch="assault"]');
   await assaultBranch.locator('summary').click();
   await expect(assaultBranch).toHaveAttribute('open', '');
