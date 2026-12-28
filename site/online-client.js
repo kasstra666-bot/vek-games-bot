@@ -50,6 +50,19 @@
       }
       const headers = { 'content-type': 'application/json' };
       if (token) headers.authorization = 'Bearer ' + token;
+      const analytics = window.posthog;
+      if (analytics) {
+        try {
+          const distinctId = analytics.get_distinct_id?.();
+          if (typeof distinctId === 'string' && /^[A-Za-z0-9_.:-]{8,200}$/.test(distinctId)) {
+            headers['x-posthog-distinct-id'] = distinctId;
+          }
+          const sessionId = analytics.get_session_id?.();
+          if (typeof sessionId === 'string' && /^[A-Za-z0-9_.:-]{8,200}$/.test(sessionId)) {
+            headers['x-posthog-session-id'] = sessionId;
+          }
+        } catch {}
+      }
       const result = await fetch(apiBase + path, { method: bodyPayload ? 'POST' : 'GET', headers, body: bodyPayload ? JSON.stringify(bodyPayload) : undefined, cache: 'no-store' });
       const data = await result.json().catch(() => ({}));
       if (!result.ok) {
