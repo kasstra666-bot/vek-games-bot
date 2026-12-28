@@ -145,7 +145,8 @@ test('normal combat enemy atlas backgrounds resolve and render for all sixteen c
     }
 
     const host = document.createElement('div');
-    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:180px;display:grid;grid-template-columns:repeat(4,180px);';
+    host.style.cssText = 'position:fixed;left:0;top:0;width:180px;display:grid;grid-template-columns:repeat(4,180px);';
+    document.body.appendChild(host);
     const cells = [];
     for (let index = 0; index < 16; index += 1) {
       const art = document.createElement('div');
@@ -163,7 +164,6 @@ test('normal combat enemy atlas backgrounds resolve and render for all sixteen c
         height: rect.height
       });
     }
-    document.body.appendChild(host);
     return {
       status: response.status,
       contentType: response.headers.get('content-type'),
