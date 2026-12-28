@@ -8,12 +8,13 @@ const onlineClient = fs.readFileSync(path.join(__dirname, '../../site/online-cli
 
 test('expedition reward cards show rarity badges for guaranteed, bonus and equipment drops', () => {
   assert.match(html, /function missionItemRarityTag\(itemId\)/);
-  assert.match(html, /missionItemRarityTag\(o\.guaranteedItem\)/);
-  assert.match(html, /missionItemRarityTag\(o\.drop\)/);
-  assert.match(html, /missionItemRarityTag\(o\.gearDrop\)/);
-  assert.match(html, /missionItemRarityTag\(guaranteedItem\)/);
-  assert.match(html, /missionItemRarityTag\(drop\)/);
-  assert.match(html, /missionItemRarityTag\(gearDrop\)/);
+  assert.match(html, /function missionRewardItemMarkup\(itemId,quantity=1\)/);
+  assert.match(html, /missionItemRarityTag\(itemId\)/);
+  assert.match(html, /missionRewardItemMarkup\(o\.guaranteedItem,o\.guaranteedQty\)/);
+  assert.match(html, /missionRewardItemMarkup\(o\.drop,1\)/);
+  assert.match(html, /missionRewardItemMarkup\(o\.gearDrop,1\)/);
+  assert.match(html, /missionRewardItemMarkup\(guaranteedItem,guaranteedQty\)/);
+  assert.match(html, /loot-item/);
   assert.match(html, /loot-rarity/);
 });
 
