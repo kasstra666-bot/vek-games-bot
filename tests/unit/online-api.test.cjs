@@ -1419,13 +1419,17 @@ function makeMarketEnv({players,listings=[],locks={}}){
     };},
     async batch(statements){
       batches++;const results=[];
+      const beforePlayers=new Map([...playerMap].map(([id,row])=>[id,{...row}]));
+      const beforeListings=new Map([...listingMap].map(([id,row])=>[id,{...row}]));
+      const beforeTransactions=new Map(transactions);
       for(const statement of statements){
         const sql=statement.sql,v=statement.values;
         if(sql.includes('UPDATE player_saves SET snapshot_json')){
           const id=v[2],row=playerMap.get(id);
           const crossSaveOk=sql.includes('market_transactions')
-            ? (sql.includes('AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)')
-                ? (v[2]===v[7] ? playerMap.get(v[7])?.revision===v[8] : playerMap.get(v[4])?.revision===v[5]) : true)
+            ? (sql.includes('AND EXISTS (SELECT 1 FROM player_market_listings')
+                ? playerMap.get(v[7])?.revision===v[8]
+                : playerMap.get(v[4])?.revision===v[5])
             : true;
           if(row&&row.revision===v[3]&&!activeLocks.has(id)&&crossSaveOk){row.snapshot_json=v[0];row.revision++;row.updated_at=v[1];results.push({meta:{changes:1}});}
           else results.push({meta:{changes:0}});
@@ -1448,6 +1452,11 @@ function makeMarketEnv({players,listings=[],locks={}}){
           if(!transactions.has(actionId)&&buyer?.revision===v[11]&&seller?.revision===v[13]&&listing?.revision===v[15]){transactions.set(actionId,{buyer_id:buyerId,result_json:resultJson,listing_id:listingId,created_at:createdAt});results.push({meta:{changes:1}});}
           else results.push({meta:{changes:0}});
         }else results.push({meta:{changes:1}});
+      }
+      if(results.some(result=>Number(result?.meta?.changes||0)!==1)){
+        playerMap.clear();for(const [id,row] of beforePlayers)playerMap.set(id,row);
+        listingMap.clear();for(const [id,row] of beforeListings)listingMap.set(id,row);
+        transactions.clear();for(const [id,row] of beforeTransactions)transactions.set(id,row);
       }
       return results;
     }
