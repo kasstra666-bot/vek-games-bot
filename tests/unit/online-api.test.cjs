@@ -2594,3 +2594,67 @@ test('successful dodge clears a pending special-attack status before the next en
     assert.equal(result.combat.playerStatuses.bleed,undefined);
   } finally { Math.random=originalRandom; }
 });
+
+
+test('maps only successful gameplay mutations to stable PostHog events', async () => {
+  const { posthogEventName } = await import('../../workers/api/index.js');
+  assert.equal(posthogEventName(new Request('https://api.example/api/expeditions/start', { method: 'POST' }), 200), 'vek_expedition_started');
+  assert.equal(posthogEventName(new Request('https://api.example/api/expeditions/action', { method: 'POST' }), 409), 'vek_api_conflict');
+  assert.equal(posthogEventName(new Request('https://api.example/api/player/save'), 200), null);
+  assert.equal(posthogEventName(new Request('https://api.example/api/expeditions/start'), 200), null);
+  assert.equal(posthogEventName(new Request('https://api.example/api/expeditions/start', { method: 'POST' }), 500), 'vek_api_error');
+});
+
+test('sends privacy-safe server events with browser session context', async () => {
+  const { capturePostHogEvent } = await import('../../workers/api/index.js');
+  const originalFetch = globalThis.fetch;
+  let sent;
+  globalThis.fetch = async (url, options) => {
+    sent = { url: String(url), payload: JSON.parse(options.body) };
+    return new Response('{}', { status: 200 });
+  };
+  try {
+    await capturePostHogEvent(
+      { POSTHOG_PROJECT_TOKEN: 'phc_test_project_token', POSTHOG_API_HOST: 'https://us.i.posthog.com', DEV_MODE: 'true' },
+      new Request('https://api.example/api/expeditions/start', {
+        method: 'POST',
+        headers: { 'x-posthog-distinct-id': 'anon-12345678', 'x-posthog-session-id': 'session-12345678' }
+      }),
+      'vek_expedition_started'
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(sent.url, 'https://us.i.posthog.com/capture/');
+  assert.equal(sent.payload.api_key, 'phc_test_project_token');
+  assert.equal(sent.payload.event, 'vek_expedition_started');
+  assert.equal(sent.payload.properties.distinct_id, 'anon-12345678');
+  assert.equal(sent.payload.properties.$session_id, 'session-12345678');
+  assert.equal(sent.payload.properties.environment, 'development');
+  assert.equal(sent.payload.properties.$process_person_profile, false);
+  assert.equal(Object.hasOwn(sent.payload.properties, 'telegram_id'), false);
+});
+
+test('does not send server events without a browser identity or project configuration', async () => {
+  const { capturePostHogEvent } = await import('../../workers/api/index.js');
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; return new Response('{}'); };
+  try {
+    await capturePostHogEvent(
+      { POSTHOG_PROJECT_TOKEN: 'phc_test_project_token', POSTHOG_API_HOST: 'https://us.i.posthog.com' },
+      new Request('https://api.example/api/expeditions/start', { method: 'POST' }),
+      'vek_expedition_started'
+    );
+    await capturePostHogEvent(
+      {},
+      new Request('https://api.example/api/expeditions/start', {
+        method: 'POST', headers: { 'x-posthog-distinct-id': 'anon-12345678' }
+      }),
+      'vek_expedition_started'
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(calls, 0);
+});
