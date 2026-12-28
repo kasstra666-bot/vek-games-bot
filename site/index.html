@@ -2477,7 +2477,78 @@ const rarityInfo={common:{name:'Обычное',cls:'r-common',mult:1},uncommon:
 
 /* CC0 hand-painted item art — Drummyfish, OpenGameArt: Fantasy RPG Icons 3 */
 const itemImageUrls={jacket:'jacket',cap:'hood',vest:'vest',cargo:'cargo_pants',trackers:'tracker_boots',grips:'mechanic_gloves',fieldpack:'scavenger_backpack',helmet:'scout_helmet',chest:'raider_armor',pants:'tactical_pants',boots:'boots_courier',medkit:'medkit',bandage:'bandage',cell:'energy_cell',gloves:'reinforced_gloves',backpack:'expedition_backpack',herb:'herb',water:'canteen',scrap:'metal_ingots',alloy:'steel_gears',fabric:'cloth',seed:'seed_pouch',core:'singularity_core',circuit:'circuit_board',subwayCopper:'copper_spool',transitToken:'transit_token',signalCrystal:'signal_crystal',phaseCoil:'phase_coil',echoRelic:'blue_relic',marketSpice:'spice_pouch',synthFiber:'synthetic_fiber',holoChip:'holo_chip',blackPass:'black_pass',neonDiamond:'neon_diamond',wildMushroom:'mutant_mushroom',resin:'resin_lump',bioSample:'bio_sample',moonPetal:'moon_petal',heartwood:'heartwood',steelBearing:'steel_bearing',ceramicPlate:'ceramic_plate',servoMotor:'servo_motor',reactorGlass:'reactor_glass',singularityCore:'singularity_core',relic:'blue_relic'};
-function itemArt(it,id){if(it?.gearArt)return gearIllustration(it,id);const file=itemImageUrls[id];if(file)return '<img class="item-illustration" src="./assets/'+file+'.webp" alt="'+(it?.name||'Предмет')+'" loading="lazy">';return (it?.icon||'📦')}
+function survivalItemIllustration(it,id){
+ const key=String(id||'unknown'),hash=Array.from(key).reduce((n,c)=>(n*33+c.charCodeAt(0))>>>0,5381),uid='ia'+hash.toString(36);
+ const zone=({jacket:'station',cap:'station',vest:'station',cargo:'station',trackers:'station',grips:'station',fieldpack:'station',helmet:'station',chest:'station',pants:'station',boots:'station',gloves:'station',backpack:'station',medkit:'station',bandage:'station',cell:'station',scrap:'factory',alloy:'factory',fabric:'station',seed:'park',core:'factory',circuit:'factory',subwayCopper:'station',transitToken:'station',signalCrystal:'station',phaseCoil:'factory',echoRelic:'station',marketSpice:'market',synthFiber:'market',holoChip:'market',blackPass:'market',neonDiamond:'market',wildMushroom:'park',resin:'park',bioSample:'park',moonPetal:'park',heartwood:'park',steelBearing:'factory',ceramicPlate:'factory',servoMotor:'factory',singularityCore:'factory',relic:'market'})[key]||it?.gearZone||'station';
+ const palette={station:{base:'#78999a',dark:'#1b3032',light:'#c0d0bf',glow:'#79dce0'},market:{base:'#a47c9a',dark:'#302137',light:'#e0bdd2',glow:'#e28acb'},park:{base:'#82985e',dark:'#1d3020',light:'#c4d58c',glow:'#b8df70'},factory:{base:'#a17b55',dark:'#30251b',light:'#d7b783',glow:'#e2a35f'}}[zone];
+ const rarity=gearRarityColorFromRarity(it?.rarity||'common'),shape={
+ jacket:'M31 25L43 17H57L69 25L82 39L72 82H28L18 39Z',
+ cap:'M20 59Q20 32 43 20Q63 13 78 35L85 59L20 59Z',
+ vest:'M35 18L45 14H55L65 18L77 30L70 82H30L23 30Z',
+ cargo:'M27 17H73L68 84H54L50 49L46 84H32Z',
+ trackers:'M30 20H48L50 60L73 68Q82 73 78 83H20Q16 77 25 67Z',
+ grips:'M32 22L44 16L50 42L56 16L68 22L75 68L64 83H36L25 68Z',
+ fieldpack:'M35 18Q50 10 65 18L73 29V82H27V29Z',
+ helmet:'M18 60Q18 29 40 17L50 12L60 17Q82 29 82 60L70 73H30Z',
+ chest:'M34 20L44 14H56L66 20L80 34L72 82H28L20 34Z',
+ pants:'M28 17H72L67 84H54L50 48L46 84H33Z',
+ boots:'M29 21H48L50 60L74 68L81 83H19L22 68Z',
+ gloves:'M30 27L42 18L49 45L55 18L69 27L75 70L63 83H37L25 70Z',
+ backpack:'M35 16Q50 8 65 16L78 30V84H22V30Z',
+ medkit:'M25 35H75V78H25Z',
+ bandage:'M26 40Q26 26 42 26H58Q74 26 74 40V61Q74 75 58 75H42Q26 75 26 61Z',
+ cell:'M34 22H66V80H34Z',
+ herb:'M50 80Q16 60 27 31Q50 28 50 53Q50 18 74 19Q86 53 50 80Z',
+ water:'M40 17H60V29L70 39V80H30V39L40 29Z',
+ scrap:'M25 42L38 24H62L77 42L64 76H36Z',
+ alloy:'M20 42L50 23L80 42L70 76H30Z',
+ fabric:'M26 27L74 27L80 70L50 82L20 70Z',
+ seed:'M28 36Q50 15 72 36L67 72Q50 87 33 72Z',
+ core:'M50 12L66 28L84 50L66 72L50 88L34 72L16 50L34 28Z',
+ circuit:'M25 25H75V75H25Z',
+ subwayCopper:'M29 31Q29 19 41 19H59Q71 19 71 31V69Q71 81 59 81H41Q29 81 29 69Z',
+ transitToken:'M50 14A36 36 0 1 1 49.9 14Z',
+ signalCrystal:'M50 12L72 35L65 76L50 88L35 76L28 35Z',
+ phaseCoil:'M50 16C22 16 22 40 50 40S78 64 50 64S22 88 50 88',
+ echoRelic:'M50 12L80 34L72 74L50 88L28 74L20 34Z',
+ marketSpice:'M31 34L69 34L74 77H26Z',
+ synthFiber:'M27 23Q50 10 73 23L65 78Q50 90 35 78Z',
+ holoChip:'M25 25H75V75H25Z',
+ blackPass:'M25 32H75V68H25Z',
+ neonDiamond:'M50 12L82 42L50 88L18 42Z',
+ wildMushroom:'M17 51Q21 20 50 20Q79 20 83 51L72 59H28Z M43 56H57L63 82H37Z',
+ resin:'M31 21L69 21L78 67L50 84L22 67Z',
+ bioSample:'M39 17H61V29L72 41V81H28V41L39 29Z',
+ moonPetal:'M50 86Q12 54 30 25Q50 13 50 43Q50 13 70 25Q88 54 50 86Z',
+ heartwood:'M50 16Q79 27 75 54Q72 82 50 86Q28 82 25 54Q21 27 50 16Z',
+ steelBearing:'M50 14A36 36 0 1 1 49.9 14Z',
+ ceramicPlate:'M22 30L50 16L78 30L72 76L50 86L28 76Z',
+ servoMotor:'M28 29H72V71H28Z',
+ singularityCore:'M50 10L63 27L84 37L70 55L66 80L50 69L34 80L30 55L16 37L37 27Z',
+ radio:'M24 28H76V76H24Z',
+ scanner:'M28 20H72V80H28Z',
+ flashlight:'M39 18H61L68 73L50 86L32 73Z',
+ toolkit:'M22 36H78V78H22Z'
+ }[key]||'M25 30L50 14L75 30L75 70L50 86L25 70Z';
+ const detail=({
+ medkit:'<path d="M43 44H57V58H43Z" fill="'+palette.light+'"/><path d="M50 38V64M37 51H63" stroke="'+palette.dark+'" stroke-width="5"/>',
+ bandage:'<path d="M34 39L66 63M34 52L48 64" stroke="'+palette.light+'" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="40" r="3" fill="'+palette.glow+'"/>',
+ cell:'<path d="M43 13H57V23H43Z" fill="'+palette.light+'"/><path d="M50 33L41 52H51L45 69L62 46H52L59 33Z" fill="'+palette.glow+'"/>',
+ herb:'<path d="M50 76V39M50 54Q35 37 31 35M50 46Q66 29 72 28" stroke="'+palette.light+'" stroke-width="3" fill="none"/>',
+ circuit:'<path d="M36 36H64V64H36Z" fill="none" stroke="'+palette.light+'" stroke-width="4"/><path d="M36 44H20M64 44H80M36 56H20M64 56H80M44 36V20M56 36V20M44 64V80M56 64V80" stroke="'+palette.glow+'" stroke-width="3"/>',
+ transitToken:'<path d="M50 30V70M34 50H66" stroke="'+palette.light+'" stroke-width="5"/><circle cx="50" cy="50" r="23" fill="none" stroke="'+palette.light+'" stroke-width="3"/>',
+ signalCrystal:'<path d="M50 20V80M35 36L65 64M65 36L35 64" stroke="'+palette.light+'" stroke-width="3"/>',
+ radio:'<rect x="34" y="39" width="32" height="25" rx="3" fill="'+palette.dark+'" stroke="'+palette.light+'" stroke-width="3"/><path d="M43 33L62 20M42 70H58" stroke="'+palette.glow+'" stroke-width="3"/>',
+ scanner:'<rect x="36" y="32" width="28" height="24" rx="4" fill="'+palette.dark+'" stroke="'+palette.light+'" stroke-width="3"/><path d="M36 68H64M50 56V78" stroke="'+palette.glow+'" stroke-width="3"/>',
+ flashlight:'<path d="M50 24V69M37 36H63M42 72H58" stroke="'+palette.light+'" stroke-width="4"/><path d="M39 19H61L67 34H33Z" fill="'+palette.glow+'" opacity=".65"/>',
+ toolkit:'<path d="M40 36V25H60V36M50 48V68M38 57H62" stroke="'+palette.light+'" stroke-width="4" fill="none"/>',
+ servoMotor:'<circle cx="50" cy="50" r="15" fill="'+palette.dark+'" stroke="'+palette.light+'" stroke-width="4"/><path d="M50 28V18M50 82V72M28 50H18M82 50H72" stroke="'+palette.glow+'" stroke-width="4"/>',
+ steelBearing:'<circle cx="50" cy="50" r="22" fill="'+palette.dark+'" stroke="'+palette.light+'" stroke-width="5"/><circle cx="50" cy="50" r="9" fill="'+palette.glow+'"/>'
+ })[key]||'<path d="M32 42L68 42M32 58H68" stroke="'+palette.light+'" stroke-width="3" opacity=".8"/><circle cx="35" cy="35" r="3" fill="'+palette.glow+'"/><circle cx="65" cy="65" r="3" fill="'+palette.glow+'"/>';
+ const marks=Array.from({length:Math.max(1,gearTiers.indexOf(it?.rarity||'common')+1)},(_,n)=>'<circle cx="'+(29+n*14)+'" cy="89" r="2.8" fill="'+rarity+'"/>').join('');
+ return '<span class="gear-art item-gear-art"><svg viewBox="0 0 100 100" role="img" aria-label="'+String(it?.name||key).replace(/[&<>"]/g,'')+'"><defs><linearGradient id="'+uid+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+palette.base+'" stop-opacity=".68"/><stop offset=".52" stop-color="'+palette.dark+'"/><stop offset="1" stop-color="#0b100d"/></linearGradient><linearGradient id="'+uid+'m" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+palette.light+'"/><stop offset="1" stop-color="'+palette.base+'"/></linearGradient></defs><ellipse cx="50" cy="86" rx="31" ry="6" fill="#000" opacity=".5"/><rect x="4" y="4" width="92" height="92" rx="17" fill="url(#'+uid+')" stroke="'+rarity+'" stroke-width="3"/><path d="'+shape+'" fill="url(#'+uid+'m)" stroke="#101711" stroke-width="5" stroke-linejoin="round"/><path d="'+shape+'" fill="none" stroke="'+palette.light+'" stroke-width="1.8" opacity=".55" transform="translate(-1 -2)"/>'+detail+'<path d="M19 18H30M70 18H81M19 82H30M70 82H81" stroke="'+palette.glow+'" stroke-width="2" opacity=".7"/>'+marks+'</svg></span>';
+}
+function itemArt(it,id){if(it?.gearArt)return gearIllustration(it,id);return survivalItemIllustration(it,id)}
 
 const bossCatalog={station:{name:'Смотритель Нулевой платформы',icon:'👁️',hp:100,attack:8,artifact:'Сердце последнего сигнала',artifactIcon:'💠',stat:'agility',passive:'xp',phases:['Сбой системы','Протокол охоты','Последний сигнал']},market:{name:'Король Неон-маркета',icon:'👑',hp:125,attack:10,artifact:'Монета короля теней',artifactIcon:'🪙',stat:'strength',passive:'coins',phases:['Хозяин рынка','Неоновая ярость','Королевский приговор']},park:{name:'Прародитель мутаций',icon:'🌿',hp:150,attack:12,artifact:'Семя мирового древа',artifactIcon:'🌱',stat:'health',passive:'resources',phases:['Древний инстинкт','Ядовитое цветение','Ярость прародителя']},factory:{name:'Ядро-колосс Ω',icon:'🤖',hp:175,attack:14,artifact:'Призма сингулярности',artifactIcon:'🔮',stat:'defense',passive:'combat',phases:['Защитный протокол','Перегрузка реактора','Критическая сингулярность']}};
 const artifactTiers=['common','uncommon','rare','epic','legendary'],artifactTierNames={common:'Обычный',uncommon:'Необычный',rare:'Редкий',epic:'Эпический',legendary:'Легендарный'};
