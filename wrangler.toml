@@ -10,6 +10,7 @@ migrations_dir = "migrations"
 
 [previews.vars]
 ALLOWED_ORIGINS = "https://vek-games-bot.kasstra666.workers.dev"
+POSTHOG_API_HOST = "https://us.i.posthog.com"
 
 [[previews.d1_databases]]
 binding = "DB"
@@ -19,6 +20,7 @@ migrations_dir = "migrations"
 
 [vars]
 ALLOWED_ORIGINS = "https://vek-games-bot.kasstra666.workers.dev"
+POSTHOG_API_HOST = "https://us.i.posthog.com"
 
 [[durable_objects.bindings]]
 name = "SQUAD_ROOMS"
