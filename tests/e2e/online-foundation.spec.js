@@ -266,7 +266,7 @@ test('Telegram skill upgrades use the server snapshot and revision', async ({ pa
   }));
   await page.route('**/api/player/me', route => route.fulfill({
     json: { ok: true, cloudSave: { schemaVersion: 1, revision: 7, updatedAt: 1 }, snapshot: {
-      credits: 100, xp: 0, level: 1, health: 100, playerClass: 'scout', classSelectionConfirmed: true,
+      credits: 100, xp: 0, level: 1, health: 100, playerClass: 'scout', classSelectionConfirmed: true, tutorialCompleted: true,
       skillPoints: 3, skills: {}, inventory: { jacket: 1, medkit: 1, cell: 2, scrap: 4, fabric: 3 }
     } }
   }));
