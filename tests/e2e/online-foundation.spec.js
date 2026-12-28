@@ -463,7 +463,7 @@ test('Telegram non-combat expedition event is resolved by the server', async ({ 
   const result=await page.evaluate(()=>({credits:window.VEK_ONLINE.snapshot.credits,revision:window.VEK_ONLINE.cloudSave.revision}));
   expect(result).toEqual({credits:112,revision:2});
   await expect(page.locator('#missionArea .loot-item .item-art')).toBeVisible();
-  await expect(page.locator('#missionArea .loot-item .item-art img')).toHaveAttribute('src', /cell/);
+  await expect(page.locator('#missionArea .loot-item .item-art .item-gear-art svg')).toHaveAttribute('viewBox', '0 0 100 100');
   await page.getByRole('button',{name:'Повторить исследование'}).click();
   await expect.poll(()=>startCalls).toBe(2);
   await expect(page.locator('#missionArea .event-box')).toContainText('Брошенный рюкзак');
