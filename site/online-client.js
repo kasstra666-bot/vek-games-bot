@@ -93,6 +93,9 @@
       return data;
     };
     if (!payload) return perform();
+    // Combat and expedition-event writes have their own server-side sequence/revision guards.
+    // Let them bypass the global profile-mutation queue so unrelated requests cannot add latency.
+    if (path === '/api/expeditions/action' || path === '/api/expeditions/event/resolve') return perform();
     const operation = mutationQueue.then(perform, perform);
     mutationQueue = operation.then(() => undefined, () => undefined);
     return operation;
@@ -163,7 +166,8 @@
       if(result.snapshot){this.snapshot=result.snapshot;this.cloudSave=result.cloudSave;}
       else {const snapshot=await this.refreshCloudSnapshot();result.snapshot=snapshot;result.cloudSave=this.cloudSave;}
       if(activeExpedition?.runId===runId){activeExpedition=null;this.activeExpedition=null;}
-      try{await this.refreshWorldState();}catch{}
+      // World-board refresh is secondary to the expedition result; never hold the action UI open for it.
+      void this.refreshWorldState().catch(()=>{});
       return result;
     },
     async submitCombatAction(runId,actionId,expectedSeq,action) {
