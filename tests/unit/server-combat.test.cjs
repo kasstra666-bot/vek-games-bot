@@ -267,6 +267,95 @@ test('simultaneous requests cannot apply the same combat sequence twice',async()
   assert.equal(f.run.action_seq,1);
 });
 
+
+test('all four regional bosses advance through phase two and phase three with escalating attacks',async()=>{
+  const originalGetRandomValues=crypto.getRandomValues;
+  crypto.getRandomValues=bytes=>{bytes.fill(0);return bytes;};
+  const bosses=[
+    {region:'station',name:'Смотритель Нулевой платформы',baseAttack:9,moves:['boss_signal','drone_burst']},
+    {region:'market',name:'Король Неон-маркета',baseAttack:12,moves:['frenzy','boss_crown']},
+    {region:'park',name:'Прародитель мутаций',baseAttack:15,moves:['toxic','boss_spore']},
+    {region:'factory',name:'Ядро-колосс Ω',baseAttack:18,moves:['fortify','boss_core']}
+  ];
+  try{
+    for(const boss of bosses){
+      const f=combatFixture();
+      f.run.region_id=boss.region;
+      const enemy={name:boss.name,hp:65,maxHp:100,attack:boss.baseAttack,baseAttack:boss.baseAttack,agility:5,skill:boss.moves[0],rarity:'divine',boss:true,bossRegion:boss.region,worldBoss:false,phase:1,statusResistances:{}};
+      f.run.encounter_json=JSON.stringify(enemy);
+      f.run.combat_json=JSON.stringify({...enemy,energy:2,maxEnergy:6,turns:0,taskIndex:0,enemyStatuses:{},playerStatuses:{}});
+      const phaseTwoResponse=await action(f,{runId:f.run.id,actionId:'boss-phase-two-'+boss.region,expectedSeq:0,action:'attack'});
+      assert.equal(phaseTwoResponse.status,200,boss.region+' phase two response');
+      const phaseTwo=await phaseTwoResponse.json();
+      assert.equal(phaseTwo.combat.phase,2,boss.region+' phase two');
+      assert.equal(phaseTwo.combat.skill,boss.moves[0],boss.region+' phase two move');
+      assert.equal(phaseTwo.combat.attack,Math.round(boss.baseAttack*1.22),boss.region+' phase two attack');
+      assert.match(phaseTwo.notice,/ФАЗА 2/,boss.region+' phase two notice');
+
+      const persisted=JSON.parse(f.run.combat_json);
+      persisted.hp=30;
+      persisted.phase=2;
+      persisted.attack=Math.round(boss.baseAttack*1.22);
+      persisted.skill=boss.moves[0];
+      f.run.combat_json=JSON.stringify(persisted);
+      const phaseThreeResponse=await action(f,{runId:f.run.id,actionId:'boss-phase-three-'+boss.region,expectedSeq:1,action:'attack'});
+      assert.equal(phaseThreeResponse.status,200,boss.region+' phase three response');
+      const phaseThree=await phaseThreeResponse.json();
+      assert.equal(phaseThree.combat.phase,3,boss.region+' phase three');
+      assert.equal(phaseThree.combat.skill,boss.moves[1],boss.region+' phase three move');
+      assert.equal(phaseThree.combat.attack,Math.round(boss.baseAttack*1.48),boss.region+' phase three attack');
+      assert.match(phaseThree.notice,/ФАЗА 3/,boss.region+' phase three notice');
+    }
+  }finally{crypto.getRandomValues=originalGetRandomValues;}
+});
+
+test('victory over every regional boss grants exactly one guaranteed regional artifact and boss reward',async()=>{
+  const originalGetRandomValues=crypto.getRandomValues;
+  crypto.getRandomValues=bytes=>{bytes.fill(0);return bytes;};
+  const bosses=[
+    {region:'station',name:'Смотритель Нулевой платформы',artifact:'Сердце последнего сигнала',stat:'agility'},
+    {region:'market',name:'Король Неон-маркета',artifact:'Монета короля теней',stat:'strength'},
+    {region:'park',name:'Прародитель мутаций',artifact:'Семя мирового древа',stat:'health'},
+    {region:'factory',name:'Ядро-колосс Ω',artifact:'Призма сингулярности',stat:'defense'}
+  ];
+  try{
+    for(const boss of bosses){
+      const f=combatFixture();
+      f.run.region_id=boss.region;
+      f.run.encounter_json=JSON.stringify({name:boss.name,hp:1,maxHp:1,attack:1,baseAttack:1,agility:5,skill:'boss_signal',rarity:'divine',boss:true,bossRegion:boss.region,worldBoss:false,phase:1,statusResistances:{}});
+      const body={runId:f.run.id,actionId:'boss-victory-'+boss.region,expectedSeq:0,action:'attack'};
+      const response=await action(f,body);
+      assert.equal(response.status,200,boss.region+' victory response');
+      const result=await response.json();
+      assert.equal(result.status,'completed',boss.region+' expedition completion');
+      assert.equal(result.combat.defeated,true,boss.region+' boss defeated');
+      assert.ok(result.reward,boss.region+' reward object');
+      assert.ok(result.reward.artifact,boss.region+' guaranteed artifact');
+      assert.equal(result.reward.artifact.region,boss.region);
+      assert.equal(result.reward.artifact.name,boss.artifact);
+      assert.ok(['common','uncommon','rare','epic','legendary'].includes(result.reward.artifact.rarity));
+      assert.ok(Number(result.reward.xp)>0,boss.region+' XP reward');
+      assert.ok(Number(result.reward.coins)>0,boss.region+' credit reward');
+      assert.ok(Number(result.reward.artifact.bonus?.[boss.stat])>0,boss.region+' regional stat bonus');
+      assert.equal(f.state.artifacts.length,1,boss.region+' exactly one artifact');
+      assert.equal(f.state.bossesDefeated,1,boss.region+' boss counter');
+      assert.equal(f.state.runs,1,boss.region+' completed run counter');
+      assert.ok(f.state.xp>0,boss.region+' saved XP');
+      assert.ok(f.state.credits>20,boss.region+' saved credits');
+      assert.equal(f.run.status,'completed',boss.region+' server run status');
+      const savedCredits=f.state.credits,savedXp=f.state.xp,savedArtifacts=f.state.artifacts.length;
+      const replay=await action(f,body);
+      assert.equal(replay.status,200,boss.region+' replay response');
+      assert.equal((await replay.json()).replayed,true,boss.region+' replay marker');
+      assert.equal(f.state.credits,savedCredits,boss.region+' no duplicate credits');
+      assert.equal(f.state.xp,savedXp,boss.region+' no duplicate XP');
+      assert.equal(f.state.artifacts.length,savedArtifacts,boss.region+' no duplicate artifact');
+      assert.equal(f.state.bossesDefeated,1,boss.region+' no duplicate boss count');
+      assert.equal(f.batchCalls,1,boss.region+' no duplicate persistence');
+    }
+  }finally{crypto.getRandomValues=originalGetRandomValues;}
+});
+
 test('server gear slot resolver accepts generated equipment across zones and slots',async()=>{
   const {serverGearSlot}=await import('../../workers/api/index.js');
   for(const zone of ['station','market','park','factory']){
