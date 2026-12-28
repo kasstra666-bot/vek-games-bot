@@ -3501,10 +3501,16 @@ async function submitServerCombatAction(action){
  const activeCombat=document.querySelector('#missionArea .combat-box');if(activeCombat)activeCombat.setAttribute('aria-busy','true');
  try{
   const runId=activeRun.serverRunId;
-  const actionId='act-'+(crypto.randomUUID?crypto.randomUUID().replaceAll('-',''):Date.now().toString(36)+Math.random().toString(36).slice(2));
-  const result=await window.VEK_ONLINE.submitCombatAction(runId,actionId,Number(f.actionSeq)||0,action);
+  const expectedSeq=Number(f.actionSeq)||0;
+  const pendingAction=f.pendingCombatAction;
+  const actionId=pendingAction&&pendingAction.seq===expectedSeq&&pendingAction.action===action
+   ?pendingAction.id
+   :'act-'+(crypto.randomUUID?crypto.randomUUID().replaceAll('-',''):Date.now().toString(36)+Math.random().toString(36).slice(2));
+  f.pendingCombatAction={seq:expectedSeq,action,id:actionId};
+  const result=await window.VEK_ONLINE.submitCombatAction(runId,actionId,expectedSeq,action);
   const artIndex=f.artIndex;
   Object.assign(f,result.combat,{serverAuthoritative:true,actionSeq:result.actionSeq,enemySkill:result.combat.skill||f.enemySkill,artIndex,pending:false,serverBusy:false});
+  delete f.pendingCombatAction;
   const snapshot=await window.VEK_ONLINE.refreshCloudSnapshot();
   applyOnlineSnapshot(snapshot);
   window.VEK_ONLINE.acceptLocalState(state);
@@ -3514,31 +3520,32 @@ async function submitServerCombatAction(action){
   refresh();renderRegionMissions();
  }catch(error){
   f.serverBusy=false;
-  if(error.message==='stale_action'||error.message==='concurrent_action_conflict'){
-   try{
-    const [latest,snapshot]=await Promise.all([window.VEK_ONLINE.getActiveExpedition(),window.VEK_ONLINE.refreshCloudSnapshot()]);
-    applyOnlineSnapshot(snapshot);window.VEK_ONLINE.acceptLocalState(state);
-    if(latest?.runId===activeRun?.serverRunId){f.actionSeq=latest.actionSeq;if(latest.combat)Object.assign(f,latest.combat,{serverAuthoritative:true,actionSeq:latest.actionSeq,enemySkill:latest.combat.skill||f.enemySkill,artIndex:f.artIndex,pending:false,serverBusy:false});f.notice='Состояние боя синхронизировано с сервером. Повтори действие, если ход не был принят.';}
-   }catch{}
-  }else if(error.message==='expedition_not_active'||error.message==='expedition_not_found'){
-   try{
-    const [latest,snapshot]=await Promise.all([window.VEK_ONLINE.getActiveExpedition(),window.VEK_ONLINE.refreshCloudSnapshot()]);
-    applyOnlineSnapshot(snapshot);window.VEK_ONLINE.acceptLocalState(state);
-    if(latest){
-     activeRun.serverRunId=latest.runId;
-     if(latest.combat)Object.assign(f,latest.combat,{serverAuthoritative:true,actionSeq:latest.actionSeq,enemySkill:latest.combat.skill||f.enemySkill,artIndex:f.artIndex,pending:false,serverBusy:false,serverExpired:false});
-     else if(latest.enemy)Object.assign(f,latest.enemy,{hp:latest.enemy.hp,maxHp:latest.enemy.maxHp,serverAuthoritative:true,actionSeq:latest.actionSeq,artIndex:f.artIndex,pending:false,serverBusy:false,serverExpired:false});
-     f.actionSeq=Number(latest.actionSeq)||0;
-     f.notice=latest.runId===runId?'Бой синхронизирован с сервером. Повтори действие.':'Обнаружена актуальная вылазка на сервере. Состояние боя обновлено.';
+  try{
+   const [latest,snapshot]=await Promise.all([window.VEK_ONLINE.getActiveExpedition(runId),window.VEK_ONLINE.refreshCloudSnapshot()]);
+   applyOnlineSnapshot(snapshot);window.VEK_ONLINE.acceptLocalState(state);
+   if(latest?.runId===runId){
+    const latestSeq=Number(latest.actionSeq)||0;
+    if(latest.combat)Object.assign(f,latest.combat,{serverAuthoritative:true,actionSeq:latestSeq,enemySkill:latest.combat.skill||f.enemySkill,artIndex:f.artIndex,pending:false,serverBusy:false,serverExpired:false});
+    else if(latest.enemy)Object.assign(f,latest.enemy,{hp:latest.enemy.hp,maxHp:latest.enemy.maxHp,serverAuthoritative:true,actionSeq:latestSeq,artIndex:f.artIndex,pending:false,serverBusy:false,serverExpired:false});
+    f.actionSeq=latestSeq;
+    if(latestSeq>expectedSeq||latest.status!=='active')delete f.pendingCombatAction;
+    if(latest.status==='completed'&&latest.combat?.defeated){
+     f.defeated=true;f.lost=false;f.avoided=false;f.reward=latest.combat.lastResult?.reward||latest.combat.reward||{};
+     f.notice=latest.combat.lastResult?.notice||'Противник повержен. Сервер сохранил результат и награду.';
+    }else if(latest.status==='abandoned'){
+     f.avoided=!!latest.combat?.avoided;f.lost=!f.avoided;f.serverExpired=false;
+     f.notice=latest.combat?.lastResult?.notice||(f.avoided?'Встреча завершена.':'Бой завершён поражением.');
     }else{
-     f.serverExpired=true;
-     f.notice='Сервер больше не считает эту вылазку активной. Вернись к точкам исследования и начни новую.';
+     f.notice=latestSeq>expectedSeq?'Ход подтверждён сервером. Бой восстановлен.':'Ответ потерялся, но состояние боя сохранено. Повтори то же действие.';
     }
-   }catch{
-    f.serverExpired=true;
-    f.notice='Не удалось восстановить состояние вылазки с сервера. Локальный бой остановлен, чтобы не начислять награды без подтверждения.';
+   }else if(error.message==='expedition_not_found'){
+    f.serverExpired=true;f.notice='Сервер не нашёл эту вылазку. Награды без подтверждения не начислялись.';
+   }else{
+    f.notice='Не удалось получить ответ сервера. Бой не будет завершён локально; проверь связь и повтори последнее действие.';
    }
-  }else f.notice='Сервер не подтвердил ход ('+(error.message||'ошибка сети')+'). Повторная локальная атака не выполнялась.';
+  }catch{
+   f.notice='Связь с сервером временно прервана. Состояние боя не сброшено — повтори последнее действие после восстановления связи.';
+  }
   renderRegionMissions();
  }
 }
