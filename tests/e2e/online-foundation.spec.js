@@ -324,14 +324,15 @@ test('clean-start Telegram player gets server combat without importing any local
     ok:true,runId:'run-clean-0001',regionId:'station',taskIndex:0,
     enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,agility:8,skill:'ambush',rarity:'common'}
   }}));
+  const updated={...starter,health:93,xp:23,credits:108,inventory:{...starter.inventory,scrap:5}};
   await page.route('**/api/expeditions/action', async route => {
     actionCalls++;actionPayload=route.request().postDataJSON();
     await new Promise(resolve=>setTimeout(resolve,120));
     await route.fulfill({json:{ok:true,action:'attack',actionSeq:1,status:'completed',notice:'Победа: +23 XP, +8 ₡.',reward:{xp:23,coins:8,drop:'scrap',qty:1},
       combat:{name:'Туннельный мародёр',hp:0,maxHp:40,attack:7,agility:8,skill:'ambush',energy:3,maxEnergy:6,turns:1,defeated:true,reward:{xp:23,coins:8,drop:'scrap',qty:1},enemyStatuses:{},playerStatuses:{}},
-      player:{health:93,maxHealth:100,xp:23,level:1,credits:108,inventory:{...starter.inventory,scrap:5}}}});
+      player:{health:93,maxHealth:100,xp:23,level:1,credits:108,inventory:{...starter.inventory,scrap:5}},
+      snapshot:updated,cloudSave:{schemaVersion:1,revision:2,updatedAt:2}}});
   });
-  const updated={...starter,health:93,xp:23,credits:108,inventory:{...starter.inventory,scrap:5}};
   await page.route('**/api/player/save', route => route.fulfill({json:{ok:true,schemaVersion:1,revision:2,updatedAt:2,snapshot:updated}}));
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
