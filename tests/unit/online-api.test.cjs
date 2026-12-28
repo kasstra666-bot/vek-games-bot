@@ -1302,7 +1302,7 @@ test('server counts generated regional equipment toward survivor gear objectives
   const generated='gear_factory_hands_rare_2';
   const fixture=makeObjectiveEnv({credits:0,xp:0,level:1,skillPoints:0,runs:0,bossesDefeated:0,
     inventory:{[generated]:1},artifacts:[],equipment:{},skills:{},story:{chapter:1,step:0,completed:false},
-    claimedMiniTasks:Array.from({length:60},(_,i)=>['runs','bosses','levels','scrap','fabric','cells'][Math.floor(i/10)]+'_'+(i%10+1)),
+    claimedMiniTasks:Array.from({length:70},(_,i)=>['runs','bosses','levels','scrap','fabric','cells','artifacts'][Math.floor(i/10)]+'_'+(i%10+1)),
     miniTaskBaselines:{gear_1:0},log:[]});
   const response=await worker.fetch(new Request('https://api.example/api/player/objectives/claim',{
     method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
