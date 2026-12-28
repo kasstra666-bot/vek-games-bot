@@ -63,7 +63,7 @@ export function posthogEventName(request, status) {
   if (status < 200 || status >= 300 || request.method !== "POST") return null;
   return POSTHOG_ACTION_EVENTS[new URL(request.url).pathname] || null;
 }
-export async function capturePostHogEvent(env, request, eventName) {
+export async function capturePostHogEvent(env, request, eventName, status = null) {
   const token = String(env?.POSTHOG_PROJECT_TOKEN || "").trim();
   const host = String(env?.POSTHOG_API_HOST || "").trim();
   const distinctId = String(request?.headers?.get("x-posthog-distinct-id") || "").trim();
@@ -79,8 +79,10 @@ export async function capturePostHogEvent(env, request, eventName) {
   const properties = {
     distinct_id: distinctId,
     $process_person_profile: false,
-    environment: env.DEV_MODE === "true" ? "development" : "production"
+    environment: env.DEV_MODE === "true" ? "development" : "production",
+    route: new URL(request.url).pathname
   };
+  if (Number.isSafeInteger(status)) properties.http_status = status;
   if (safeId(sessionId)) properties.$session_id = sessionId;
   try {
     const result = await fetch(apiHost + "/capture/", {
@@ -2534,7 +2536,7 @@ export default {
       const outgoing = new Response(result.body, { status: result.status, headers });
       const eventName = posthogEventName(request, result.status);
       if (eventName) {
-        const telemetry = capturePostHogEvent(env, request, eventName);
+        const telemetry = capturePostHogEvent(env, request, eventName, result.status);
         if (typeof ctx?.waitUntil === "function") ctx.waitUntil(telemetry);
         else await telemetry;
       }
@@ -2542,7 +2544,7 @@ export default {
     } catch {
       const eventName = posthogEventName(request, 500);
       if (eventName) {
-        const telemetry = capturePostHogEvent(env, request, eventName);
+        const telemetry = capturePostHogEvent(env, request, eventName, 500);
         if (typeof ctx?.waitUntil === "function") ctx.waitUntil(telemetry);
         else await telemetry;
       }
