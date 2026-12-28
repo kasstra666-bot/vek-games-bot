@@ -2268,6 +2268,68 @@ button:focus-visible,[role="button"]:focus-visible{
 .event-box[class*="event-region-"]{background-image:none!important}
 .event-box[class*="event-region-"]:before{background-image:url("./assets/expedition-atlas.svg")!important;background-size:400% 500%!important;background-repeat:no-repeat!important;opacity:.68!important}
 </style>
+<style id="vek-unified-equipment-art">
+/* Unified visual treatment: equipment illustrations are the canonical art direction. */
+:root{
+ --vek-art-ink:#111711;
+ --vek-art-metal:#77816c;
+ --vek-art-brass:#c6ad72;
+ --vek-art-paper:#d6d0b6;
+}
+.item-art,.resource-icon,.recipe-icon,.loot-art,.shop-product-art{
+ position:relative;
+ border-color:#6d765b!important;
+ background:
+  radial-gradient(ellipse at 50% 20%,#65725366,transparent 58%),
+  linear-gradient(145deg,#293328,#111811 72%)!important;
+ box-shadow:inset 0 1px #e0dfc01c,inset 0 -12px 18px #05080588,0 5px 13px #0007;
+}
+.item-art img,.resource-icon img,.recipe-icon img,.loot-art img,
+.shop-product-art img,.item-illustration{
+ filter:sepia(.14) saturate(.78) contrast(1.12) brightness(.94)
+        drop-shadow(0 3px 4px #000b)!important;
+}
+.item-art .gear-art,.resource-icon .gear-art,.recipe-icon .gear-art,
+.loot-art .gear-art,.shop-product-art .gear-art{
+ filter:drop-shadow(0 3px 5px #000b);
+}
+.combat-enemy-art{
+ position:relative;
+ isolation:isolate;
+ overflow:hidden;
+ border:1px solid #8a8b64!important;
+ border-radius:13px!important;
+ box-shadow:inset 0 0 0 1px #e0d3a51c,inset 0 -34px 42px #05080577,
+            0 12px 28px #000a!important;
+}
+.combat-enemy-art:before{
+ content:"";
+ position:absolute;
+ z-index:2;
+ inset:7px;
+ pointer-events:none;
+ border:1px solid #c5b47a66;
+ border-radius:8px;
+ background:
+  linear-gradient(#d5c58b,#d5c58b) left top/18px 2px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) left top/2px 18px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) right top/18px 2px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) right top/2px 18px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) left bottom/18px 2px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) left bottom/2px 18px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) right bottom/18px 2px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) right bottom/2px 18px no-repeat;
+ opacity:.8;
+}
+.combat-enemy-art.boss-art{
+ border-color:#c5a96e!important;
+ box-shadow:inset 0 0 0 1px #f4d99a33,inset 0 -42px 48px #05060488,
+            0 0 25px #b69a5830,0 14px 32px #000b!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .combat-enemy-art{animation:none!important}
+}
+</style>
 </head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
