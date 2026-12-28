@@ -2620,7 +2620,8 @@ test('sends privacy-safe server events with browser session context', async () =
         method: 'POST',
         headers: { 'x-posthog-distinct-id': 'anon-12345678', 'x-posthog-session-id': 'session-12345678' }
       }),
-      'vek_expedition_started'
+      'vek_expedition_started',
+      200
     );
   } finally {
     globalThis.fetch = originalFetch;
@@ -2631,6 +2632,8 @@ test('sends privacy-safe server events with browser session context', async () =
   assert.equal(sent.payload.properties.distinct_id, 'anon-12345678');
   assert.equal(sent.payload.properties.$session_id, 'session-12345678');
   assert.equal(sent.payload.properties.environment, 'development');
+  assert.equal(sent.payload.properties.route, '/api/expeditions/start');
+  assert.equal(sent.payload.properties.http_status, 200);
   assert.equal(sent.payload.properties.$process_person_profile, false);
   assert.equal(Object.hasOwn(sent.payload.properties, 'telegram_id'), false);
 });
