@@ -2658,3 +2658,18 @@ test('does not send server events without a browser identity or project configur
   }
   assert.equal(calls, 0);
 });
+
+
+test('developer site serves PostHog bootstrap only for the configured HTTPS project host', async () => {
+  const siteWorker = (await import('../../site/worker.mjs')).default;
+  const response = await siteWorker.fetch(
+    new Request('https://vek-games-dev.kasstra666.workers.dev/posthog.js'),
+    { POSTHOG_PROJECT_TOKEN: 'phc_test_project_token', POSTHOG_API_HOST: 'https://us.i.posthog.com' }
+  );
+  const script = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(script, /posthog\\.init\\(/);
+  assert.match(script, /https:\\/\\/us\\.i\\.posthog\\.com/);
+  assert.match(script, /capture_exceptions:\\s*true/);
+  assert.match(script, /web_vitals:\\s*true/);
+});
