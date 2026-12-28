@@ -3499,9 +3499,9 @@ async function submitServerCombatAction(action){
  f.serverBusy=true;
  document.querySelectorAll('#missionArea .combat-actions button').forEach(button=>{button.disabled=true;button.setAttribute('aria-busy','true')});
  const activeCombat=document.querySelector('#missionArea .combat-box');if(activeCombat)activeCombat.setAttribute('aria-busy','true');
+ const runId=activeRun.serverRunId;
+ const expectedSeq=Number(f.actionSeq)||0;
  try{
-  const runId=activeRun.serverRunId;
-  const expectedSeq=Number(f.actionSeq)||0;
   const pendingAction=f.pendingCombatAction;
   const actionId=pendingAction&&pendingAction.seq===expectedSeq&&pendingAction.action===action
    ?pendingAction.id
