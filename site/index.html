@@ -2378,6 +2378,50 @@ button:focus-visible,[role="button"]:focus-visible{
 }
 @media(prefers-reduced-motion:reduce){.combat-enemy-art{animation:none!important}}
 </style>
+<style id="vek-creature-atlas-render-fix-v3">
+/* Every normal enemy gets its own cell from the 4x4 creature atlas.
+   Explicitly bind the local atlas here: older remote-image overrides could
+   replace the sprite source and leave an empty combat frame on mobile. */
+.combat-enemy-art:not(.boss-art){
+  background-image:url("./assets/combat-atlas.svg")!important;
+  background-size:400% 400%!important;
+  background-repeat:no-repeat!important;
+  background-color:#0b120f!important;
+  background-position:var(--enemy-atlas-position,center)!important;
+  min-height:190px;
+  aspect-ratio:1.18/1;
+  isolation:isolate;
+  overflow:hidden;
+  border:2px solid #9a956b!important;
+  box-shadow:inset 0 0 0 1px #e2d7a52b,inset 0 -38px 44px #05080588,
+             0 12px 26px #000b,0 0 26px #b7a36b22!important;
+}
+.combat-enemy-art:not(.boss-art):before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:
+    linear-gradient(180deg,#d8d0a40a 0%,transparent 34%,#05080570 100%),
+    repeating-linear-gradient(0deg,transparent 0 3px,#d9d2ae08 4px);
+  box-shadow:inset 0 0 34px #02060488;
+}
+.combat-enemy-art:not(.boss-art):after{
+  content:"";position:absolute;inset:7px;pointer-events:none;z-index:2;
+  border:1px solid #d0c18a55;
+  box-shadow:inset 0 0 18px #05080566;
+}
+.combat-enemy-art.boss-art{
+  min-height:230px;
+  aspect-ratio:1.18/1;
+  background-repeat:no-repeat!important;
+  background-color:#0b120f!important;
+  box-shadow:inset 0 0 0 1px #f4e3b533,inset 0 -42px 48px #05060499,
+             0 0 28px #b69a5844,0 14px 32px #000b!important;
+}
+@media(max-width:430px){
+ .combat-enemy-art:not(.boss-art){min-height:174px;aspect-ratio:1.12/1}
+ .combat-enemy-art.boss-art{min-height:205px;aspect-ratio:1.12/1}
+}
+@media(prefers-reduced-motion:reduce){.combat-enemy-art{animation:none!important}}
+</style>
 </head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
