@@ -348,27 +348,22 @@ test('clean-start Telegram player gets server combat without importing any local
   await page.locator('#missionArea .mission-option').first().click();
   await page.getByRole('button',{name:/Вступить в бой/}).click();
   await page.locator('#missionArea').screenshot({path:testInfo.outputPath('combat-before-turn.png'),animations:'disabled'});
-  const enemyArtDiagnostics = await page.locator('#missionArea .combat-enemy-art').evaluate(element => {
-    const style = getComputedStyle(element);
+  const enemyArtDiagnostics = await page.locator('#missionArea .combat-enemy-art').evaluate(async element => {
+    const image = element.querySelector('.combat-enemy-sprite');
     const rect = element.getBoundingClientRect();
-    return {
-      className: element.className,
-      artIndex: element.dataset.artIndex,
-      backgroundImage: style.backgroundImage,
-      backgroundSize: style.backgroundSize,
-      backgroundPosition: style.backgroundPosition,
-      backgroundRepeat: style.backgroundRepeat,
-      width: Math.round(rect.width),
-      height: Math.round(rect.height)
-    };
+    if (image && !image.complete) await new Promise((resolve, reject) => {
+      image.addEventListener('load', resolve, { once: true });
+      image.addEventListener('error', reject, { once: true });
+    });
+    return {className:element.className,artIndex:element.dataset.artIndex,imageSrc:image?.getAttribute('src'),imageComplete:image?.complete,naturalWidth:image?.naturalWidth,naturalHeight:image?.naturalHeight,imageTransform:image?getComputedStyle(image).transform:null,width:Math.round(rect.width),height:Math.round(rect.height)};
   });
-  expect(enemyArtDiagnostics.backgroundImage, 'live combat enemy must use the local illustrated atlas: ' + JSON.stringify(enemyArtDiagnostics))
-    .toContain('combat-atlas.svg');
-  expect(enemyArtDiagnostics.backgroundSize).toBe('400% 400%');
+  expect(enemyArtDiagnostics.imageSrc, 'live enemy must contain the local SVG sprite: ' + JSON.stringify(enemyArtDiagnostics)).toBe('./assets/combat-atlas.svg');
+  expect(enemyArtDiagnostics.imageComplete).toBeTruthy();
+  expect(enemyArtDiagnostics.naturalWidth).toBe(1200);
+  expect(enemyArtDiagnostics.naturalHeight).toBe(1200);
   expect(enemyArtDiagnostics.width).toBeGreaterThan(40);
   expect(enemyArtDiagnostics.height).toBeGreaterThan(40);
-  await page.locator('#missionArea .combat-enemy-art')
-    .screenshot({path:testInfo.outputPath('combat-enemy-art-only.png'),animations:'disabled'});
+  await page.locator('#missionArea .combat-enemy-art').screenshot({path:testInfo.outputPath('combat-enemy-art-only.png'),animations:'disabled'});
   const attackButton=page.getByRole('button',{name:/Обычная атака/});
   await attackButton.evaluate(button=>{button.click();button.click();});
   await expect(page.locator('#missionArea')).toContainText('Противник повержен!');
