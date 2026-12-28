@@ -3501,6 +3501,8 @@ async function submitServerCombatAction(action){
  const activeCombat=document.querySelector('#missionArea .combat-box');if(activeCombat)activeCombat.setAttribute('aria-busy','true');
  const runId=activeRun.serverRunId;
  const expectedSeq=Number(f.actionSeq)||0;
+ f.notice='Сервер применяет ход…';
+ renderRegionMissions();
  try{
   const pendingAction=f.pendingCombatAction;
   const actionId=pendingAction&&pendingAction.seq===expectedSeq&&pendingAction.action===action
@@ -3511,9 +3513,9 @@ async function submitServerCombatAction(action){
   const artIndex=f.artIndex;
   Object.assign(f,result.combat,{serverAuthoritative:true,actionSeq:result.actionSeq,enemySkill:result.combat.skill||f.enemySkill,artIndex,pending:false,serverBusy:false});
   delete f.pendingCombatAction;
-  const snapshot=await window.VEK_ONLINE.refreshCloudSnapshot();
-  applyOnlineSnapshot(snapshot);
-  window.VEK_ONLINE.acceptLocalState(state);
+  // Reuse the committed snapshot returned with the combat action; no second save request per turn.
+  const snapshot=result.snapshot||window.VEK_ONLINE.snapshot;
+  if(snapshot){applyOnlineSnapshot(snapshot);window.VEK_ONLINE.acceptLocalState(state);}
   if(result.status==='completed'){f.defeated=true;f.reward=result.reward||f.reward||{};f.notice=result.notice||'Противник повержен. Награда сохранена сервером.';f.effect='win';}
   else if(result.status==='abandoned'){f.avoided=!!result.combat.avoided;f.lost=!!result.combat.lost&&!f.avoided;f.notice=result.notice||(f.avoided?'Ты сумел скрыться.':'Экспедиция завершена отступлением.');}
   else f.notice=result.notice||'Ход принят сервером.';
