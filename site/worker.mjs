@@ -7,7 +7,10 @@ export default {
       let apiHost = "";
       try {
         const parsed = new URL(configuredHost);
-        if (parsed.protocol === "https:" && /^[a-z0-9-]+\\.i\\.posthog\\.com$/i.test(parsed.hostname) &&
+        const hostParts = parsed.hostname.toLowerCase().split(".");
+        const validPostHogHost = hostParts.length === 4 && hostParts[1] === "i" &&
+          hostParts[2] === "posthog" && hostParts[3] === "com" && /^[a-z0-9-]+$/.test(hostParts[0]);
+        if (parsed.protocol === "https:" && validPostHogHost &&
             parsed.pathname === "/" && !parsed.search && !parsed.hash) apiHost = parsed.origin;
       } catch {}
       if (!token || !apiHost) {
