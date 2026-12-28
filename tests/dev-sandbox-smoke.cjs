@@ -34,6 +34,15 @@ const DEV_TEST_ID = '00000000-0000-4000-8000-' + commitSeed;
     if (!state.playerId.startsWith('dev-')) throw new Error('Developer copy did not receive an isolated dev character.');
     if (state.gateDisplay !== 'none') throw new Error('Telegram login gate is still visible in the developer copy.');
 
+    // Follow the real first-run onboarding instead of bypassing its modal overlay.
+    const tutorialOverlay = page.locator('#tutorialOverlay');
+    if (await tutorialOverlay.count()) {
+      const skipTutorial = page.getByRole('button', { name: 'Пропустить' });
+      if (!(await skipTutorial.count())) throw new Error('First-run tutorial is open but its skip control is missing.');
+      await skipTutorial.click();
+      await page.waitForFunction(() => !document.getElementById('tutorialOverlay'), null, { timeout: 20000 });
+    }
+
     // Reconcile and release only this dedicated smoke-test account's previous run.
     await page.evaluate(async () => {
       const online = window.VEK_ONLINE;
