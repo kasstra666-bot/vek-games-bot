@@ -2673,6 +2673,6 @@ test('developer site serves PostHog bootstrap only for the configured HTTPS proj
   assert.equal(response.status, 200);
   assert.ok(script.includes('posthog.init('));
   assert.ok(script.includes('https://us.i.posthog.com'));
-  assert.ok(script.includes('capture_exceptions: true'));
-  assert.ok(script.includes('web_vitals: true'));
+  assert.ok(script.includes('capture_pageview: true'));
+  assert.ok(script.includes('autocapture: true'));
 });
