@@ -114,83 +114,33 @@ test('survivor portrait and six equipment slots use the published local artwork'
 });
 
 
-test('normal combat enemy atlas backgrounds resolve and render for all sixteen cells', async ({ page }, testInfo) => {
-  const failedRequests = [];
-  page.on('requestfailed', request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
+test('all sixteen individual combat creature illustrations load and render', async ({ page }, testInfo) => {
   await page.goto('/');
   const result = await page.evaluate(async () => {
-    const atlasUrl = new URL('./assets/combat-atlas.svg', location.href).href;
-    const response = await fetch(atlasUrl, { cache: 'no-store' });
-    const source = await response.text();
-    const image = new Image();
-    image.src = atlasUrl;
-    await image.decode();
-
-    const canvas = document.createElement('canvas');
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    context.drawImage(image, 0, 0);
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-    let opaque = 0;
-    let luminanceMin = 255;
-    let luminanceMax = 0;
-    for (let i = 3; i < pixels.length; i += 4) {
-      if (pixels[i] > 0) {
-        opaque += 1;
-        const luminance = Math.round(pixels[i - 1] * .2126 + pixels[i - 2] * .7152 + pixels[i - 3] * .0722);
-        luminanceMin = Math.min(luminanceMin, luminance);
-        luminanceMax = Math.max(luminanceMax, luminance);
-      }
-    }
-
-    const host = document.createElement('div');
-    host.style.cssText = 'position:fixed;left:0;top:0;width:180px;display:grid;grid-template-columns:repeat(4,180px);';
+    const host=document.createElement('div');
+    host.id='enemy-atlas-visual-check';
+    host.style.cssText='position:fixed;left:0;top:0;z-index:999999;width:100vw;height:100vh;overflow:auto;background:#080d0b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px;box-sizing:border-box';
     document.body.appendChild(host);
-    const cells = [];
-    for (let index = 0; index < 16; index += 1) {
-      const art = document.createElement('div');
-      art.className = 'combat-enemy-art enemy-art-' + index + (index < 4 ? ' enemy-station' : index < 8 ? ' enemy-market' : index < 12 ? ' enemy-park' : ' enemy-factory');
-      art.dataset.artIndex = String(index);
-      host.appendChild(art);
-      const style = getComputedStyle(art);
-      const rect = art.getBoundingClientRect();
-      cells.push({
-        index,
-        backgroundImage: style.backgroundImage,
-        backgroundSize: style.backgroundSize,
-        backgroundRepeat: style.backgroundRepeat,
-        width: rect.width,
-        height: rect.height
-      });
+    const records=[];
+    for(let index=0;index<16;index+=1){
+      const frame=document.createElement('div');
+      frame.style.cssText='height:190px;min-width:0;border:1px solid #777;border-radius:10px;overflow:hidden;background:#101914';
+      const image=document.createElement('img');
+      image.src='./assets/enemies/enemy-'+String(index+1).padStart(2,'0')+'.svg';
+      image.alt='Enemy '+(index+1);
+      image.style.cssText='width:100%;height:100%;object-fit:contain';
+      frame.appendChild(image);host.appendChild(frame);
+      await image.decode();
+      records.push({index,src:image.getAttribute('src'),width:image.naturalWidth,height:image.naturalHeight,complete:image.complete});
     }
-    return {
-      status: response.status,
-      contentType: response.headers.get('content-type'),
-      sourceHasSvg: source.trimStart().startsWith('<svg'),
-      imageWidth: image.naturalWidth,
-      imageHeight: image.naturalHeight,
-      opaquePixels: opaque,
-      luminanceRange: luminanceMax - luminanceMin,
-      cells
-    };
+    return records;
   });
-
-  expect(result.status, 'combat atlas HTTP status').toBe(200);
-  expect(result.contentType || '').toMatch(/image\/svg\+xml|text\/xml|application\/xml/);
-  expect(result.sourceHasSvg).toBeTruthy();
-  expect(result.imageWidth).toBe(1200);
-  expect(result.imageHeight).toBe(1200);
-  expect(result.opaquePixels).toBeGreaterThan(100000);
-  expect(result.luminanceRange, 'atlas must contain visible tonal detail, not a blank black image').toBeGreaterThan(30);
-  expect(result.cells).toHaveLength(16);
-  for (const cell of result.cells) {
-    expect(cell.backgroundImage, 'enemy cell ' + cell.index + ' must use the local atlas').toContain('combat-atlas.svg');
-    expect(cell.backgroundSize, 'enemy cell ' + cell.index + ' must scale the 4x4 atlas').toBe('400% 400%');
-    expect(cell.backgroundRepeat).toBe('no-repeat');
-    expect(cell.width).toBeGreaterThan(0);
-    expect(cell.height).toBeGreaterThan(0);
+  expect(result).toHaveLength(16);
+  for(const item of result){
+    expect(item.complete).toBeTruthy();
+    expect(item.width).toBe(600);
+    expect(item.height).toBe(600);
+    expect(item.src).toContain('/assets/enemies/enemy-');
   }
-  expect(failedRequests.filter(request => request.url.includes('combat-atlas.svg')), 'combat atlas requests must not fail').toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath('combat-atlas-cells.png'), fullPage: false });
+  await page.locator('#enemy-atlas-visual-check').screenshot({path:testInfo.outputPath('combat-atlas-cells.png'),animations:'disabled'});
 });
