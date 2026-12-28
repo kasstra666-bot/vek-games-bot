@@ -1190,7 +1190,7 @@ function makeObjectiveEnv(initialSnapshot,initialRevision=1){
   };}};
   return {env:{DB},get snapshot(){return snapshot;},get revision(){return revision;},get writes(){return writes;}};
 }
-\n
+
 test('world contract rewards require campaign completion, two runs and boss victory', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const fixture=makeObjectiveEnv({
