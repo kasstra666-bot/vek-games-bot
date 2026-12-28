@@ -430,10 +430,14 @@ test('Telegram non-combat expedition event is resolved by the server', async ({ 
     shelterStaff:{},shelterStaffProgress:{},shelterStaffStories:{},artifacts:[],runs:0,log:[]};
   await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
   await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
-  await page.route('**/api/expeditions/start', route => route.fulfill({json:{ok:true,runId:'event-run-0001',regionId:'station',taskIndex:0,enemy:null,
-    event:{rarity:'common',title:'Брошенный рюкзак',place:'Платформа станции «Эхо»',desc:'У колонны забыли потёртый рюкзак.',choices:[
-      ['careful','Проверить рюкзак','Осмотреть находку.'],['search','Вскрыть на месте','Забрать всё ценное.']
-    ]},serverAuthoritative:true}}));
+  let startCalls=0;
+  await page.route('**/api/expeditions/start', route => {
+    startCalls++;
+    return route.fulfill({json:{ok:true,runId:'event-run-000'+startCalls,regionId:'station',taskIndex:0,enemy:null,
+      event:{rarity:'common',title:'Брошенный рюкзак',place:'Платформа станции «Эхо»',desc:'У колонны забыли потёртый рюкзак.',choices:[
+        ['careful','Проверить рюкзак','Осмотреть находку.'],['search','Вскрыть на месте','Забрать всё ценное.']
+      ]},serverAuthoritative:true}});
+  });
   let payload=null,eventCalls=0;
   const updated={...starter,credits:112,health:99,xp:17,inventory:{...starter.inventory,cell:3},runs:1};
   await page.route('**/api/expeditions/event/resolve', async route => {
@@ -458,6 +462,11 @@ test('Telegram non-combat expedition event is resolved by the server', async ({ 
   expect(payload).toMatchObject({runId:'event-run-0001',expectedSeq:0,expectedRevision:1,choiceId:'careful'});
   const result=await page.evaluate(()=>({credits:window.VEK_ONLINE.snapshot.credits,revision:window.VEK_ONLINE.cloudSave.revision}));
   expect(result).toEqual({credits:112,revision:2});
+  await expect(page.locator('#missionArea .loot-item .item-art')).toBeVisible();
+  await expect(page.locator('#missionArea .loot-item .item-art img')).toHaveAttribute('src', /cell/);
+  await page.getByRole('button',{name:'Повторить исследование'}).click();
+  await expect.poll(()=>startCalls).toBe(2);
+  await expect(page.locator('#missionArea .event-box')).toContainText('Брошенный рюкзак');
 });
 
 
