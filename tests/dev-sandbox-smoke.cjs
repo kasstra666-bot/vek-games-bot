@@ -69,7 +69,7 @@ const DEV_TEST_ID = '00000000-0000-4000-8000-' + commitSeed;
     await page.locator('.mission-option').first().click();
     await page.waitForFunction(() =>
       !!document.querySelector('#missionDetail .combat-box') ||
-      !!document.querySelector('#missionDetail .event-choice'),
+      !!document.querySelector('#missionDetail .event-box .event-choice'),
       null,
       { timeout: 30000 }
     );
@@ -94,10 +94,15 @@ const DEV_TEST_ID = '00000000-0000-4000-8000-' + commitSeed;
       if (combat.actionSeq !== 1) throw new Error('Server did not persist the first combat action.');
       gameplay = { type: 'server-combat', ...combat };
     } else {
-      const choice = page.locator('#missionDetail .event-choice').first();
+      const choice = page.locator('#missionDetail .event-box .event-choice').first();
       if (!(await choice.count())) throw new Error('Expedition started without a combat encounter or event choice.');
       await choice.click();
-      await page.waitForSelector('#missionDetail .result-card', { timeout: 20000 });
+      await page.waitForFunction(revisionBefore => {
+        const online = window.VEK_ONLINE;
+        return Number(online?.cloudSave?.revision) > revisionBefore &&
+          online?.activeExpedition == null &&
+          !!document.querySelector('#missionDetail .result-card');
+      }, state.revision, { timeout: 20000 });
       const result = await page.evaluate(() => ({
         revision: Number(window.VEK_ONLINE?.cloudSave?.revision) || 0,
         resultText: document.querySelector('#missionDetail .result-card')?.innerText || ''
