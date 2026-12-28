@@ -1775,8 +1775,11 @@ async function handle(request, env) {
   if (url.pathname === "/api/expeditions/active" && request.method === "GET") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
-    const run = await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, event_json, combat_json, action_seq, last_action_id, created_at FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
-    return response({ ok: true, expedition: run ? { runId: run.id, regionId: run.region_id, taskIndex: run.task_index, enemy: run.encounter_json ? JSON.parse(run.encounter_json) : null, event: run.event_json ? JSON.parse(run.event_json) : null, combat: run.combat_json ? JSON.parse(run.combat_json) : null, actionSeq: Number(run.action_seq)||0, combatFeatures:["stealthAvoid"], createdAt: run.created_at } : null });
+    const requestedRunId = String(url.searchParams.get("runId") || "").trim();
+    const run = requestedRunId
+      ? await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, event_json, combat_json, action_seq, last_action_id, status, created_at FROM expedition_runs WHERE player_id = ? AND id = ? LIMIT 1").bind(playerId, requestedRunId).first()
+      : await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, event_json, combat_json, action_seq, last_action_id, status, created_at FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
+    return response({ ok: true, expedition: run ? { runId: run.id, regionId: run.region_id, taskIndex: run.task_index, enemy: run.encounter_json ? JSON.parse(run.encounter_json) : null, event: run.event_json ? JSON.parse(run.event_json) : null, combat: run.combat_json ? JSON.parse(run.combat_json) : null, actionSeq: Number(run.action_seq)||0, status: run.status, combatFeatures:["stealthAvoid"], createdAt: run.created_at } : null });
   }
 
   if (url.pathname === "/api/expeditions/action" && request.method === "POST") {
