@@ -3266,10 +3266,10 @@ function renderSquadAssault(assault){
  const actor=(assault.members||[]).find(member=>member.self);
  if(actor?.status==='active'){
   const controls=document.createElement('div');controls.className='squad-assault-controls';
-  const actions=[['attack','АТАКА · 1'],['heavy','СИЛЬНЫЙ · 3'],['power','МОЩНЫЙ · 3'],['quickstep','УКЛОН · 3'],['surge','РЫВОК · 2'],['defend','ЗАЩИТА · 3']];
+  const actions=[['attack','АТАКА · 1'],['heavy','СИЛЬНЫЙ · 3'],['power','МОЩНЫЙ · 3'],['quickstep','УКЛОН · 3'],['surge','РЫВОК · 2'],['defend','ЗАЩИТА · 0']];
   if((Number(state.inventory?.medkit)||0)>0||(Number(state.inventory?.bandage)||0)>0)actions.push(['heal','ЛЕЧЕНИЕ · 2']);
   if((state.artifacts||[]).some(item=>item?.uid===state.equippedArtifact&&['rare','epic','legendary'].includes(item.rarity)))actions.push(['artifact','АРТЕФАКТ · 3']);
-  for(const [action,label] of actions){const button=document.createElement('button');button.textContent=label;button.disabled=(Number(actor.energy)||0)<({attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,artifact:3}[action]);button.onclick=()=>performSquadAssaultAction(action);controls.append(button);}
+  for(const [action,label] of actions){const button=document.createElement('button');button.textContent=label;button.disabled=(Number(actor.energy)||0)<({attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:0,heal:2,artifact:3}[action]);button.onclick=()=>performSquadAssaultAction(action);controls.append(button);}
   root.append(controls);
  }else{const note=document.createElement('p');note.textContent='ТВОЙ ОПЕРАТИВНИК ВЫБЫЛ. Дождись действий союзников или обнови состояние боя.';root.append(note);}
 }
