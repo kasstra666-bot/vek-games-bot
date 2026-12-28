@@ -23,6 +23,6 @@ test('developer copy uses the dedicated no-Telegram session endpoint only on its
 });
 
 test('free expedition defense is not energy-gated in either the combat handler or HUD', () => {
-  assert.match(html, /const costs=\{attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:0,heal:2,artifact:3\}/);
-  assert.match(html, /\(f\.serverBusy\?'disabled':' '\)\+' onclick="combatAction\(\\'defend\\'\)">🛡️ Защищаться · 0 ⚡/);
+  assert.ok(html.includes('const costs={attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:0,heal:2,artifact:3}'));
+  assert.ok(html.includes("(f.serverBusy?'disabled':'')+' onclick=\"combatAction(\\'defend\\')\">🛡️ Защищаться · 0 ⚡"));
 });
