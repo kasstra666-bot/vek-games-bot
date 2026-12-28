@@ -1488,6 +1488,20 @@ test('shared market escrows items on listing and returns unsold stock on cancell
   assert.equal((await (await marketRequest(fixture,'/api/market/listings',null,'GET')).json()).listings.length,0);
 });
 
+test('shared market accepts generated regional equipment and escrows it safely', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const itemId='gear_factory_hands_rare_2';
+  const fixture=makeMarketEnv({players:{'424242':{revision:4,snapshot:{credits:80,inventory:{[itemId]:2},log:[]}}}});
+  const created=await marketRequest(fixture,'/api/market/listings/create',{itemId,quantity:1,unitPrice:120,expectedRevision:4});
+  assert.equal(created.status,200);
+  const payload=await created.json();
+  assert.equal(payload.listing.itemId,itemId);
+  assert.equal(payload.listing.quantity,1);
+  assert.equal(JSON.parse(fixture.players.get('424242').snapshot_json).inventory[itemId],1);
+  assert.equal(fixture.listings.get(payload.listing.id).item_id,itemId);
+  assert.equal(fixture.listings.get(payload.listing.id).remaining_quantity,1);
+});
+
 test('shared market transfers items and credits between players exactly once', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const fixture=makeMarketEnv({players:{
