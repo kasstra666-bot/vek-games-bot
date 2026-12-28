@@ -403,7 +403,8 @@ function serverMiniTaskMetric(snapshot,key){
  if(key==="artifacts")return Array.isArray(snapshot.artifacts)?snapshot.artifacts.length:0;
  if(key==="gear"){
   const owned=new Set();
-  for(const id of Object.keys(SERVER_GEAR_SLOTS))if((Number(inventory[id])||0)>0||Object.values(equipment).includes(id))owned.add(id);
+  for(const [id,amount] of Object.entries(inventory))if(serverGearSlot(id)&&(Number(amount)||0)>0)owned.add(id);
+  for(const id of Object.values(equipment))if(typeof id==="string"&&serverGearSlot(id))owned.add(id);
   return owned.size;
  }
  if(key==="story"){
