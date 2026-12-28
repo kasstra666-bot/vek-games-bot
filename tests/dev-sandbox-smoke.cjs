@@ -1,33 +1,103 @@
 const { chromium } = require('@playwright/test');
 
+const DEV_TEST_ID = '00000000-0000-4000-8000-000000000063';
+
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await context.addInitScript(id => {
+      localStorage.setItem('vek-dev-identity-v1', id);
+    }, DEV_TEST_ID);
+    const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
+
     await page.goto('https://vek-games-dev.kasstra666.workers.dev/', {
       waitUntil: 'domcontentloaded',
       timeout: 60000
     });
     await page.waitForFunction(() => window.VEK_ONLINE?.ready === true, null, { timeout: 60000 });
+
     const state = await page.evaluate(() => ({
       connected: window.VEK_ONLINE?.connected === true,
       playerId: String(window.VEK_ONLINE?.player?.id || ''),
       status: document.getElementById('onlineStatus')?.textContent || '',
       gateDisplay: document.getElementById('onlineGate')
         ? getComputedStyle(document.getElementById('onlineGate')).display
-        : 'missing'
+        : 'missing',
+      revision: Number(window.VEK_ONLINE?.cloudSave?.revision) || 0
     }));
     if (!state.connected) throw new Error('Developer browser session did not connect to the server.');
     if (!state.playerId.startsWith('dev-')) throw new Error('Developer copy did not receive an isolated dev character.');
     if (state.gateDisplay !== 'none') throw new Error('Telegram login gate is still visible in the developer copy.');
+
+    // Reconcile and release only this dedicated smoke-test account's previous run.
+    await page.evaluate(async () => {
+      const online = window.VEK_ONLINE;
+      try {
+        const active = await online.getActiveExpedition();
+        if (active?.runId) await online.abandonExpedition(active.runId);
+      } catch {}
+    });
+
+    await page.evaluate(() => window.openRegionFromMap('station'));
+    await page.waitForSelector('.mission-option', { timeout: 15000 });
+    await page.locator('.mission-option').first().click();
+    await page.waitForFunction(() =>
+      !!document.querySelector('#missionDetail .combat-box') ||
+      !!document.querySelector('#missionDetail .event-choice'),
+      null,
+      { timeout: 30000 }
+    );
+
+    let gameplay;
+    const engage = page.getByRole('button', { name: /Вступить в бой/ });
+    if (await engage.count()) {
+      await engage.click();
+      await page.waitForSelector('#missionDetail .combat-actions button[onclick*="defend"]', { timeout: 15000 });
+      const defend = page.locator('#missionDetail .combat-actions button[onclick*="defend"]');
+      if (await defend.isDisabled()) {
+        throw new Error('Free defense is disabled in a real server-authoritative expedition.');
+      }
+      await defend.click();
+      await page.waitForFunction(() => window.VEK_ONLINE?.activeExpedition?.actionSeq === 1, null, { timeout: 20000 });
+      const combat = await page.evaluate(() => ({
+        energy: window.VEK_ONLINE?.activeExpedition?.combat?.energy,
+        armorTurns: window.VEK_ONLINE?.activeExpedition?.combat?.playerArmor?.turns,
+        actionSeq: window.VEK_ONLINE?.activeExpedition?.actionSeq
+      }));
+      if (combat.energy !== 4) throw new Error('Free defense did not preserve energy before end-of-turn regeneration: ' + JSON.stringify(combat));
+      if (combat.actionSeq !== 1) throw new Error('Server did not persist the first combat action.');
+      gameplay = { type: 'server-combat', ...combat };
+    } else {
+      const choice = page.locator('#missionDetail .event-choice').first();
+      if (!(await choice.count())) throw new Error('Expedition started without a combat encounter or event choice.');
+      await choice.click();
+      await page.waitForSelector('#missionDetail .result-card', { timeout: 20000 });
+      const result = await page.evaluate(() => ({
+        revision: Number(window.VEK_ONLINE?.cloudSave?.revision) || 0,
+        resultText: document.querySelector('#missionDetail .result-card')?.innerText || ''
+      }));
+      if (result.revision <= state.revision) throw new Error('Event outcome did not update the authoritative cloud save.');
+      gameplay = { type: 'server-event', revisionBefore: state.revision, ...result };
+    }
+
+    // Leave the shared DEV database without an active lock after the smoke test.
+    await page.evaluate(async () => {
+      const online = window.VEK_ONLINE;
+      try {
+        const active = await online.getActiveExpedition();
+        if (active?.runId) await online.abandonExpedition(active.runId);
+      } catch {}
+    });
+
     if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
-    process.stdout.write(JSON.stringify({ ok: true, ...state }) + '\n');
+    process.stdout.write(JSON.stringify({ ok: true, ...state, gameplay }) + '\\n');
   } finally {
     await browser.close();
   }
 })().catch(error => {
-  process.stderr.write((error.stack || error.message || String(error)) + '\n');
+  process.stderr.write((error.stack || error.message || String(error)) + '\\n');
   process.exitCode = 1;
 });
