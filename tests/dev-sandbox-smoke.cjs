@@ -13,10 +13,10 @@ const DEV_TEST_ID = '00000000-0000-4000-8000-' + commitSeed;
     }, DEV_TEST_ID);
     const page = await context.newPage();
     const pageErrors = [];
-    let eventConflict = null;
-    page.on('response', async response => {
+    let eventConflictResponse = null;
+    page.on('response', response => {
       if (response.url().includes('/api/expeditions/event/resolve') && response.status() === 409) {
-        try { eventConflict = await response.json(); } catch {}
+        eventConflictResponse = response;
       }
     });
     page.on('pageerror', error => pageErrors.push(error.message));
@@ -116,6 +116,10 @@ const DEV_TEST_ID = '00000000-0000-4000-8000-' + commitSeed;
           detailText: document.getElementById('missionDetail')?.innerText || '',
           missionText: document.getElementById('missionArea')?.innerText || ''
         }));
+        let eventConflict = null;
+        if (eventConflictResponse) {
+          try { eventConflict = await eventConflictResponse.json(); } catch {}
+        }
         throw new Error('Server event did not finalize: ' + JSON.stringify({ ...diagnostics, eventConflict }) + '; pageErrors=' + pageErrors.join(' | ') + '; ' + error.message);
       }
       const result = await page.evaluate(() => ({
