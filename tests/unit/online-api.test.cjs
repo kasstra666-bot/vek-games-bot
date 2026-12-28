@@ -1427,7 +1427,7 @@ function makeMarketEnv({players,listings=[],locks={}}){
         if(sql.includes('UPDATE player_saves SET snapshot_json')){
           const id=v[2],row=playerMap.get(id);
           const crossSaveOk=sql.includes('market_transactions')
-            ? (sql.includes('AND EXISTS (SELECT 1 FROM player_market_listings')
+            ? (sql.indexOf('AND EXISTS (SELECT 1 FROM player_market_listings')<sql.indexOf('AND EXISTS (SELECT 1 FROM player_saves')
                 ? playerMap.get(v[7])?.revision===v[8]
                 : playerMap.get(v[4])?.revision===v[5])
             : true;
