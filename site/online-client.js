@@ -174,10 +174,12 @@
       if(result.status!=='active'){activeExpedition=null;this.activeExpedition=null;}
       return result;
     },
-    async getActiveExpedition() {
-      const result=await request('/api/expeditions/active',session.token);
-      activeExpedition=result.expedition||null;this.activeExpedition=activeExpedition;
-      return activeExpedition;
+    async getActiveExpedition(runId) {
+      const path=runId ? '/api/expeditions/active?runId='+encodeURIComponent(runId) : '/api/expeditions/active';
+      const result=await request(path,session.token);
+      activeExpedition=result.expedition?.status==='active' ? result.expedition : null;
+      this.activeExpedition=activeExpedition;
+      return result.expedition||null;
     },
     async abandonExpedition(runId) {
       const result=await request('/api/expeditions/abandon',session.token,{runId});
