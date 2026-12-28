@@ -28,6 +28,69 @@ const SERVER_SKILLS = {
 const SESSION_TTL = 60 * 60 * 24 * 30;
 const TELEGRAM_MAX_AGE = 60 * 60 * 24;
 function response(data, status = 200, headers = {}) { return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } }); }
+
+const POSTHOG_ACTION_EVENTS = Object.freeze({
+  "/api/expeditions/start": "vek_expedition_started",
+  "/api/expeditions/event/resolve": "vek_expedition_event_resolved",
+  "/api/expeditions/action": "vek_combat_action_submitted",
+  "/api/expeditions/abandon": "vek_expedition_abandoned",
+  "/api/pvp/queue/join": "vek_pvp_queue_joined",
+  "/api/pvp/action": "vek_pvp_action_submitted",
+  "/api/pvp/challenge": "vek_pvp_challenge_sent",
+  "/api/pvp/respond": "vek_pvp_challenge_responded",
+  "/api/player/gear": "vek_equipment_changed",
+  "/api/player/craft": "vek_item_crafted",
+  "/api/player/shop/buy": "vek_shop_purchase_completed",
+  "/api/player/shop/sell": "vek_shop_sale_completed",
+  "/api/player/skills/upgrade": "vek_skill_upgraded",
+  "/api/story/action": "vek_story_choice_submitted",
+  "/api/player/class/select": "vek_class_selected",
+  "/api/player/heal": "vek_character_healed",
+  "/api/player/artifact/equip": "vek_artifact_equipped",
+  "/api/market/listings/buy": "vek_market_listing_purchased",
+  "/api/social/squad/assault/start": "vek_squad_assault_started",
+  "/api/social/squad/assault/action": "vek_squad_assault_action_submitted",
+  "/api/social/squad/assault/event/resolve": "vek_squad_assault_event_resolved",
+  "/api/world/contracts/claim": "vek_world_contract_claimed",
+  "/api/player/objectives/claim": "vek_objective_claimed",
+  "/api/player/shelter/upgrade": "vek_shelter_upgraded",
+  "/api/player/staff/hire": "vek_shelter_staff_hired",
+  "/api/player/tutorial/complete": "vek_tutorial_completed"
+});
+export function posthogEventName(request, status) {
+  if (status === 409) return "vek_api_conflict";
+  if (status >= 500) return "vek_api_error";
+  if (status < 200 || status >= 300 || request.method !== "POST") return null;
+  return POSTHOG_ACTION_EVENTS[new URL(request.url).pathname] || null;
+}
+export async function capturePostHogEvent(env, request, eventName) {
+  const token = String(env?.POSTHOG_PROJECT_TOKEN || "").trim();
+  const host = String(env?.POSTHOG_API_HOST || "").trim();
+  const distinctId = String(request?.headers?.get("x-posthog-distinct-id") || "").trim();
+  const sessionId = String(request?.headers?.get("x-posthog-session-id") || "").trim();
+  const safeId = value => value.length >= 8 && value.length <= 200 && /^[A-Za-z0-9_.:-]+$/.test(value);
+  if (!token || token.length > 256 || !/^vek_[a-z0-9_]+$/.test(String(eventName || "")) || !safeId(distinctId)) return false;
+  let apiHost;
+  try {
+    const parsed = new URL(host);
+    if (parsed.protocol !== "https:" || parsed.pathname !== "/" || parsed.search || parsed.hash || parsed.username || parsed.password) return false;
+    apiHost = parsed.origin;
+  } catch { return false; }
+  const properties = {
+    distinct_id: distinctId,
+    $process_person_profile: false,
+    environment: env.DEV_MODE === "true" ? "development" : "production"
+  };
+  if (safeId(sessionId)) properties.$session_id = sessionId;
+  try {
+    const result = await fetch(apiHost + "/capture/", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ api_key: token, event: eventName, properties })
+    });
+    return result.ok;
+  } catch { return false; }
+}
 async function playerMutationLock(env,playerId){
   const activity=await env.DB.prepare("SELECT activity_type FROM player_activity_locks WHERE player_id=? LIMIT 1").bind(playerId).first();
   if(activity)return "player_in_expedition";
@@ -53,7 +116,7 @@ function isPvpLockConflict(error) { return /pvp_player_engaged|pvp_duel_player_l
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
-  const headers = { "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type,authorization", "vary": "Origin" };
+  const headers = { "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type,authorization,x-posthog-distinct-id,x-posthog-session-id", "vary": "Origin" };
   if (allowed.includes(origin)) headers["access-control-allow-origin"] = origin;
   return headers;
 }
@@ -2461,9 +2524,29 @@ export class SquadRoom {
 export { addServerXp, combatPlayerStats, resolveServerCombatAction, serverStoryRegionFactor, serverMarketFactor, serverGearSlot, serverGeneratedGearBonus, serverGearEffects, serverGearSetBonus };
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const cors = corsHeaders(request, env);
-    try { const result = await handle(request, env); if(result.status===101)return result; const headers = new Headers(result.headers); for (const [key, value] of Object.entries(cors)) headers.set(key, value); return new Response(result.body, { status: result.status, headers }); }
-    catch { return response({ error: "internal_error" }, 500, cors); }
+    try {
+      const result = await handle(request, env);
+      if (result.status === 101) return result;
+      const headers = new Headers(result.headers);
+      for (const [key, value] of Object.entries(cors)) headers.set(key, value);
+      const outgoing = new Response(result.body, { status: result.status, headers });
+      const eventName = posthogEventName(request, result.status);
+      if (eventName) {
+        const telemetry = capturePostHogEvent(env, request, eventName);
+        if (typeof ctx?.waitUntil === "function") ctx.waitUntil(telemetry);
+        else await telemetry;
+      }
+      return outgoing;
+    } catch {
+      const eventName = posthogEventName(request, 500);
+      if (eventName) {
+        const telemetry = capturePostHogEvent(env, request, eventName);
+        if (typeof ctx?.waitUntil === "function") ctx.waitUntil(telemetry);
+        else await telemetry;
+      }
+      return response({ error: "internal_error" }, 500, cors);
+    }
   }
 };
