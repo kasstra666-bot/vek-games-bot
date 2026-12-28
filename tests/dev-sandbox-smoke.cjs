@@ -13,6 +13,12 @@ const DEV_TEST_ID = '00000000-0000-4000-8000-' + commitSeed;
     }, DEV_TEST_ID);
     const page = await context.newPage();
     const pageErrors = [];
+    let eventConflict = null;
+    page.on('response', async response => {
+      if (response.url().includes('/api/expeditions/event/resolve') && response.status() === 409) {
+        try { eventConflict = await response.json(); } catch {}
+      }
+    });
     page.on('pageerror', error => pageErrors.push(error.message));
 
     await page.goto('https://vek-games-dev.kasstra666.workers.dev/', {
@@ -110,7 +116,7 @@ const DEV_TEST_ID = '00000000-0000-4000-8000-' + commitSeed;
           detailText: document.getElementById('missionDetail')?.innerText || '',
           missionText: document.getElementById('missionArea')?.innerText || ''
         }));
-        throw new Error('Server event did not finalize: ' + JSON.stringify(diagnostics) + '; pageErrors=' + pageErrors.join(' | ') + '; ' + error.message);
+        throw new Error('Server event did not finalize: ' + JSON.stringify({ ...diagnostics, eventConflict }) + '; pageErrors=' + pageErrors.join(' | ') + '; ' + error.message);
       }
       const result = await page.evaluate(() => ({
         revision: Number(window.VEK_ONLINE?.cloudSave?.revision) || 0,
