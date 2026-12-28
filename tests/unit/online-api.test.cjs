@@ -840,7 +840,7 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
       run={...run,event_json:runStmt.values[0],last_action_id:runStmt.values[1],status:'completed',action_seq:1};
       world={...world,stability:Math.max(0,Math.min(100,world.stability+worldStmt.values[13])),threat:Math.max(0,Math.min(100,world.threat+worldStmt.values[14])),salvage_pressure:Math.max(0,Math.min(100,world.salvage_pressure+worldStmt.values[15])),revision:world.revision+1};
       history.push(historyStmt.values);
-      return [{meta:{changes:1}},{meta:{changes:1}},{meta:{changes:1}},{meta:{changes:1}}];
+      return [{meta:{changes:1}},{meta:{changes:2}},{meta:{changes:1}},{meta:{changes:1}}];
     }
   };
   const token='test-session-token';
