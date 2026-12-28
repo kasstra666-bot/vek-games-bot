@@ -1190,6 +1190,57 @@ function makeObjectiveEnv(initialSnapshot,initialRevision=1){
   };}};
   return {env:{DB},get snapshot(){return snapshot;},get revision(){return revision;},get writes(){return writes;}};
 }
+\n
+test('world contract rewards require campaign completion, two runs and boss victory', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeObjectiveEnv({
+    credits:100,xp:0,level:1,skillPoints:0,inventory:{},story:{chapter:1,step:0,completed:false},
+    worldOps:{contracts:{station:{runs:2,bossDone:true,cycle:0}}},log:[]
+  });
+  const send=(expectedRevision=1)=>worker.fetch(new Request('https://api.example/api/world/contracts/claim',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',expectedRevision,coins:999999,xp:999999,itemId:'forged'})
+  }),fixture.env);
+  const incomplete=await send();
+  assert.equal(incomplete.status,409);
+  assert.equal((await incomplete.json()).error,'world_contract_campaign_incomplete');
+  assert.equal(fixture.writes,0);
+
+  fixture.snapshot.story.completed=true;
+  fixture.snapshot.worldOps.contracts.station.runs=1;
+  const unfinished=await send();
+  assert.equal(unfinished.status,409);
+  assert.equal((await unfinished.json()).error,'world_contract_not_complete');
+  assert.equal(fixture.writes,0);
+});
+
+test('world contract claim grants authoritative reward once and resets its cycle', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeObjectiveEnv({
+    credits:100,xp:0,level:1,skillPoints:0,inventory:{},story:{chapter:5,step:0,completed:true},
+    worldOps:{contracts:{station:{runs:2,bossDone:true,cycle:0}}},log:[]
+  });
+  const send=(expectedRevision)=>worker.fetch(new Request('https://api.example/api/world/contracts/claim',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',expectedRevision,coins:999999,xp:999999,itemId:'forged'})
+  }),fixture.env);
+  const claimed=await send(1);
+  assert.equal(claimed.status,200);
+  const payload=await claimed.json();
+  assert.deepEqual(payload.reward,{coins:150,xp:95,itemId:'signalCrystal',quantity:1});
+  assert.equal(payload.snapshot.credits,250);
+  assert.equal(payload.snapshot.xp,95);
+  assert.equal(payload.snapshot.inventory.signalCrystal,1);
+  assert.deepEqual(payload.contract,{runs:0,bossDone:false,cycle:1});
+  assert.equal(fixture.writes,1);
+
+  const replay=await send(2);
+  assert.equal(replay.status,409);
+  assert.equal((await replay.json()).error,'world_contract_not_complete');
+  assert.equal(fixture.snapshot.credits,250);
+  assert.equal(fixture.snapshot.inventory.signalCrystal,1);
+  assert.equal(fixture.writes,1);
+});
 
 test('server claims only the next completed survivor objective and ignores forged rewards', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
