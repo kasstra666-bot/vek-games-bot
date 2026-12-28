@@ -279,6 +279,9 @@ test('Telegram skill upgrades use the server snapshot and revision', async ({ pa
   });
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('ПЕРСОНАЖ ПОЛУЧЕН');
+  const assaultBranch = page.locator('details.talent-branch[data-branch="assault"]');
+  await assaultBranch.locator('summary').click();
+  await expect(assaultBranch).toHaveAttribute('open', '');
   await page.evaluate(() => upgradeSkill('power'));
   await expect.poll(() => upgradePayload).toEqual({ skillId: 'power', expectedRevision: 7 });
   const result = await page.evaluate(() => ({
@@ -287,6 +290,7 @@ test('Telegram skill upgrades use the server snapshot and revision', async ({ pa
     revision: window.VEK_ONLINE.cloudSave.revision
   }));
   expect(result).toEqual({ level: 1, points: 2, revision: 8 });
+  await expect(page.locator('details.talent-branch[data-branch="assault"]')).toHaveAttribute('open', '');
 });
 
 
