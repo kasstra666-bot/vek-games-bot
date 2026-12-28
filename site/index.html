@@ -2466,6 +2466,28 @@ button:focus-visible,[role="button"]:focus-visible{
 .combat-enemy-art:not(.boss-art):before,.combat-enemy-art:not(.boss-art):after{z-index:1!important}
 </style>
 
+<style id="vek-combat-standalone-creatures-v7">
+/* Standalone per-creature SVG files avoid atlas cropping and background compositing issues. */
+.combat-enemy-art:not(.boss-art){background-image:none!important;background-color:#0b120f!important;overflow:hidden!important;position:relative!important}
+.combat-enemy-art:not(.boss-art).enemy-art-0{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-1{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-2{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-3{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-4{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-5{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-6{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-7{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-8{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-9{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-10{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-11{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-12{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-13{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-14{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-15{background-image:none!important}
+.combat-enemy-sprite{display:block!important;position:relative!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important;transform:none!important;opacity:1!important;visibility:visible!important;filter:drop-shadow(0 8px 12px #000b)!important;z-index:2!important}
+</style>
+
 <style id="vek-creature-atlas-explicit-cells-v5">
 /* VEK GAMES — explicit creature atlas cell binding v5 */
 /* Override legacy per-enemy remote sprite rules: every enemy uses its own local 4x4 atlas cell. */
@@ -3737,7 +3759,7 @@ function renderActiveMission(){
  else{body='<div class="event-box event-rarity-'+e.rarity+' event-scene-'+chosen+' event-point-'+(selectedTaskIndex+1)+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+(activeRun.serverEventBusy?'<p class="combat-note">Сервер фиксирует результат…</p>':'')+e.choices.map(x=>'<button class="event-choice" '+(activeRun.serverEventBusy?'disabled':'')+' onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
  return '<div class="mission-card active-mission"><div class="mission-head"><span class="eyebrow">АКТИВНОЕ ИССЛЕДОВАНИЕ</span><span class="difficulty">'+r.label+'</span></div><h3>'+t[2]+' '+t[0]+'</h3><p>'+t[1]+'</p><div class="reward">Награда: '+r.coins[0]+'–'+r.coins[1]+' ₡ · '+r.xp[0]+'–'+r.xp[1]+' XP · риск до '+r.risk+' HP</div>'+body+'<div id="expeditionStats" class="stats-strip compact-expedition-stats">'+compactStatsMarkup()+'</div></div>';
 }
-function combatArtMarkup(f){const index=Number.isInteger(f.artIndex)?Math.max(0,Math.min(15,f.artIndex)):0,row=Math.floor(index/4),col=index%4,x=col*100/3,y=row*100/3,regionClass=f.boss?'':index<4?' enemy-station':index<8?' enemy-market':index<12?' enemy-park':' enemy-factory',bossClass=f.boss?' boss-art boss-'+(f.bossRegion||'station')+' boss-phase-'+(f.phase||1):'',sprite=f.boss?'':'<img class="combat-enemy-sprite" src="./assets/combat-atlas.svg" alt="" aria-hidden="true" draggable="false" style="transform:translate(-'+(col*25)+'%,-'+(row*25)+'%)">';return '<div class="combat-enemy-art'+(f.boss?'':' enemy-art-'+index)+regionClass+bossClass+'" data-art-index="'+index+'" data-art-kind="'+(f.boss?'boss':'enemy')+'" data-boss-phase="'+(f.boss?(f.phase||1):0)+'" role="img" aria-label="Иллюстрация: '+f.name+(f.boss?' — фаза '+(f.phase||1):'')+'" style="background-position:'+x+'% '+y+'%">'+sprite+'</div>'}
+function combatArtMarkup(f){const index=Number.isInteger(f.artIndex)?Math.max(0,Math.min(15,f.artIndex)):0,regionClass=f.boss?'':index<4?' enemy-station':index<8?' enemy-market':index<12?' enemy-park':' enemy-factory',bossClass=f.boss?' boss-art boss-'+(f.bossRegion||'station')+' boss-phase-'+(f.phase||1):'',sprite=f.boss?'':'<img class="combat-enemy-sprite" src="./assets/enemies/enemy-'+String(index+1).padStart(2,'0')+'.svg" alt="" aria-hidden="true" draggable="false">';return '<div class="combat-enemy-art'+(f.boss?'':' enemy-art-'+index)+regionClass+bossClass+'" data-art-index="'+index+'" data-art-kind="'+(f.boss?'boss':'enemy')+'" data-boss-phase="'+(f.boss?(f.phase||1):0)+'" role="img" aria-label="Иллюстрация: '+f.name+(f.boss?' — фаза '+(f.phase||1):'')+'">'+sprite+'</div>'}
 function enemyLevelScale(){const level=Math.max(1,Number(state.level)||1);return Math.min(2,1+Math.min(30,level-1)*.02+Math.max(0,level-31)*.005)}
 function combatHitChance(f,action){const base=action==='heavy'?.78:action==='power'?.86:.94,evasion=Math.max(0,(Number(f.agility)||5)-5)*.008;return Math.max(.6,base-evasion)}
 function combatTacticsMarkup(f,st){const crit=Math.round(Math.min(.6,talentBonus('crit')/100)*100),double=Math.round(Math.min(.5,talentBonus('double')/100)*100),dodge=Math.round(Math.min(.65,st.agility*.012+talentBonus('dodge')/100)*100);const accuracy=[Math.round(combatHitChance(f,'attack')*100),Math.round(combatHitChance(f,'heavy')*100),Math.round(combatHitChance(f,'power')*100)],nextTurn=(f.turns||0)+1,specialDue=!!f.enemySkill&&nextTurn%3===0&&!(f.enemyStatuses?.stun?.turns>0),turnHint=specialDue?'⚠️ враг готовит особый приём': 'после действия враг отвечает';return '<div class="combat-tactics"><div><small>КРИТИЧЕСКИЙ УДАР</small><b>'+crit+'%</b></div><div><small>ДВОЙНОЙ УДАР</small><b>'+double+'%</b></div><div><small>УКЛОНЕНИЕ</small><b>'+dodge+'%</b></div><div><small>ТОЧНОСТЬ АТАК</small><b>'+accuracy[0]+'% / '+accuracy[1]+'% / '+accuracy[2]+'%</b><em>обычная / сильная / разрывная</em></div></div><div class="combat-round '+(specialDue?'warning':'')+'">ХОД '+nextTurn+' · '+turnHint+'</div>'}
