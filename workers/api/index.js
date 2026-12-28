@@ -2054,7 +2054,7 @@ async function handle(request, env) {
     const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
     let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
     const itemId=typeof body.itemId==="string"?body.itemId:"",quantity=body.quantity,unitPrice=body.unitPrice,expectedRevision=body.expectedRevision;
-    if(!SERVER_TRADEABLE_ITEMS.has(itemId)||!Number.isSafeInteger(quantity)||quantity<1||quantity>99||!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>100000||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_market_listing"},400);
+    if((!SERVER_TRADEABLE_ITEMS.has(itemId)&&!serverGearSlot(itemId))||!Number.isSafeInteger(quantity)||quantity<1||quantity>99||!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>100000||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_market_listing"},400);
     const saved=await env.DB.prepare("SELECT schema_version,revision,snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
     if(!saved)return response({error:"save_not_migrated"},409);
     if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
