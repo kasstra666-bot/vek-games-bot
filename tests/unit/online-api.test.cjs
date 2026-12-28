@@ -2668,8 +2668,8 @@ test('developer site serves PostHog bootstrap only for the configured HTTPS proj
   );
   const script = await response.text();
   assert.equal(response.status, 200);
-  assert.match(script, /posthog\\.init\\(/);
-  assert.match(script, /https:\\/\\/us\\.i\\.posthog\\.com/);
-  assert.match(script, /capture_exceptions:\\s*true/);
-  assert.match(script, /web_vitals:\\s*true/);
+  assert.ok(script.includes('posthog.init('));
+  assert.ok(script.includes('https://us.i.posthog.com'));
+  assert.ok(script.includes('capture_exceptions: true'));
+  assert.ok(script.includes('web_vitals: true'));
 });
