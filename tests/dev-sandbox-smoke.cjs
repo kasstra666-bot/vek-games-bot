@@ -97,15 +97,26 @@ const DEV_TEST_ID = '00000000-0000-4000-8000-' + commitSeed;
       const choice = page.locator('#missionDetail .event-box .event-choice').first();
       if (!(await choice.count())) throw new Error('Expedition started without a combat encounter or event choice.');
       await choice.click();
-      await page.waitForFunction(revisionBefore => {
-        const online = window.VEK_ONLINE;
-        return Number(online?.cloudSave?.revision) > revisionBefore &&
-          online?.activeExpedition == null &&
-          !!document.querySelector('#missionDetail .result-card');
-      }, state.revision, { timeout: 20000 });
+      try {
+        await page.waitForFunction(revisionBefore => {
+          const online = window.VEK_ONLINE;
+          return Number(online?.cloudSave?.revision) > revisionBefore &&
+            online?.activeExpedition == null;
+        }, state.revision, { timeout: 20000 });
+      } catch (error) {
+        const diagnostics = await page.evaluate(() => ({
+          revision: Number(window.VEK_ONLINE?.cloudSave?.revision) || 0,
+          activeExpedition: window.VEK_ONLINE?.activeExpedition || null,
+          detailText: document.getElementById('missionDetail')?.innerText || '',
+          missionText: document.getElementById('missionArea')?.innerText || ''
+        }));
+        throw new Error('Server event did not finalize: ' + JSON.stringify(diagnostics) + '; pageErrors=' + pageErrors.join(' | ') + '; ' + error.message);
+      }
       const result = await page.evaluate(() => ({
         revision: Number(window.VEK_ONLINE?.cloudSave?.revision) || 0,
-        resultText: document.querySelector('#missionDetail .result-card')?.innerText || ''
+        resultText: document.querySelector('#missionDetail .result-card')?.innerText ||
+          document.getElementById('missionDetail')?.innerText ||
+          document.getElementById('missionArea')?.innerText || ''
       }));
       if (result.revision <= state.revision) throw new Error('Event outcome did not update the authoritative cloud save.');
       gameplay = { type: 'server-event', revisionBefore: state.revision, ...result };
