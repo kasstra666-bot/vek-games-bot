@@ -93,11 +93,11 @@ const DEV_TEST_ID = '00000000-0000-4000-8000-000000000063';
     });
 
     if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
-    process.stdout.write(JSON.stringify({ ok: true, ...state, gameplay }) + '\\n');
+    process.stdout.write(JSON.stringify({ ok: true, ...state, gameplay }) + '\n');
   } finally {
     await browser.close();
   }
 })().catch(error => {
-  process.stderr.write((error.stack || error.message || String(error)) + '\\n');
+  process.stderr.write((error.stack || error.message || String(error)) + '\n');
   process.exitCode = 1;
 });
