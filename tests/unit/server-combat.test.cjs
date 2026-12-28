@@ -217,6 +217,42 @@ test('defend action costs no energy and still applies its defensive stance',asyn
   assert.equal(f.batchCalls,1);
 });
 
+test('retreat ends the server expedition without granting combat rewards',async()=>{
+  const f=combatFixture();
+  const response=await action(f,{runId:f.run.id,actionId:'action-retreat-0001',expectedSeq:0,action:'flee'});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.status,'abandoned');
+  assert.equal(result.combat.lost,true);
+  assert.equal(result.reward,null);
+  assert.ok(f.state.health<100&&f.state.health>=1);
+  assert.equal(f.state.credits,20);
+  assert.equal(f.state.xp,0);
+  assert.equal(f.run.status,'abandoned');
+  assert.equal(f.run.action_seq,1);
+});
+
+test('defeat ends the server expedition without a victory reward',async()=>{
+  const f=combatFixture();
+  f.state.health=1;
+  f.run.encounter_json=JSON.stringify({name:'Тяжёлый мутант',hp:80,maxHp:80,attack:50,agility:1,skill:'ambush',rarity:'common'});
+  const originalRandom=Math.random;
+  Math.random=()=>0.99;
+  try{
+    const response=await action(f,{runId:f.run.id,actionId:'action-defeat-0001',expectedSeq:0,action:'attack'});
+    assert.equal(response.status,200);
+    const result=await response.json();
+    assert.equal(result.status,'abandoned');
+    assert.equal(result.combat.lost,true);
+    assert.equal(result.reward,null);
+    assert.equal(f.state.health,1);
+    assert.equal(f.state.credits,20);
+    assert.equal(f.state.xp,0);
+    assert.equal(f.run.status,'abandoned');
+    assert.equal(f.run.action_seq,1);
+  }finally{Math.random=originalRandom;}
+});
+
 test('simultaneous requests cannot apply the same combat sequence twice',async()=>{
   const f=combatFixture();
   const body={runId:f.run.id,actionId:'action-race-01',expectedSeq:0,action:'surge'};
