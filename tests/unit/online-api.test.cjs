@@ -1124,6 +1124,38 @@ test('server boss crosses the first phase threshold using authoritative HP state
   assert.match(payload.notice,/ФАЗА 2/);
 });
 
+test('authenticated expedition lookup restores a completed combat after its response is lost', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const completedCombat={
+    name:'Смотритель Нулевой платформы',boss:true,defeated:true,lost:false,hp:0,maxHp:100,
+    reward:{xp:120,coins:240,artifact:{name:'Сердце последнего сигнала',rarity:'rare',region:'station'}},
+    lastResult:{ok:true,status:'completed',notice:'Противник повержен.',reward:{xp:120,coins:240,artifact:{name:'Сердце последнего сигнала',rarity:'rare',region:'station'}}}
+  };
+  const run={
+    id:'completed-run-0001',region_id:'station',task_index:2,
+    encounter_json:JSON.stringify({name:'Смотритель Нулевой платформы',boss:true,hp:0,maxHp:100}),
+    event_json:null,combat_json:JSON.stringify(completedCombat),action_seq:7,last_action_id:'act-final-blow',
+    status:'completed',created_at:1766900000
+  };
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('FROM expedition_runs WHERE player_id = ? AND id = ?'))return run;
+      return null;
+    }
+  };}};
+  const response=await worker.fetch(new Request('https://api.example/api/expeditions/active?runId=completed-run-0001',{
+    headers:{authorization:'Bearer test-session-token'}
+  }),{DB});
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.expedition.runId,run.id);
+  assert.equal(payload.expedition.status,'completed');
+  assert.equal(payload.expedition.actionSeq,7);
+  assert.equal(payload.expedition.combat.defeated,true);
+  assert.equal(payload.expedition.combat.lastResult.reward.artifact.name,'Сердце последнего сигнала');
+});
+
 test('server boss victory awards artifact and advances campaign exactly once', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   let snapshot={credits:100,xp:0,level:1,health:80,playerClass:'soldier',skills:{},inventory:{},artifacts:[],bossesDefeated:0,runs:0,
