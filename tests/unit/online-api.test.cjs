@@ -1395,10 +1395,11 @@ test('server resolves staff pair conflicts once and grants only the catalog rewa
 });
 
 
-function makeMarketEnv({players,listings=[]}){
+function makeMarketEnv({players,listings=[],locks={}}){
   const playerMap=new Map(Object.entries(players).map(([id,value])=>[id,{schema_version:1,revision:value.revision,snapshot_json:JSON.stringify(value.snapshot)}]));
   const listingMap=new Map(listings.map(row=>[row.id,{...row}]));
   const transactions=new Map();let batches=0;
+  const activeLocks=new Set(Object.entries(locks).filter(([,active])=>active).map(([id])=>id));
   const DB={
     prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
       async first(){
@@ -1422,7 +1423,11 @@ function makeMarketEnv({players,listings=[]}){
         const sql=statement.sql,v=statement.values;
         if(sql.includes('UPDATE player_saves SET snapshot_json')){
           const id=v[2],row=playerMap.get(id);
-          if(row&&row.revision===v[3]){row.snapshot_json=v[0];row.revision++;row.updated_at=v[1];results.push({meta:{changes:1}});}
+          const crossSaveOk=sql.includes('market_transactions')
+            ? (sql.includes('AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)')
+                ? (v[2]===v[7] ? playerMap.get(v[7])?.revision===v[8] : playerMap.get(v[4])?.revision===v[5]) : true)
+            : true;
+          if(row&&row.revision===v[3]&&!activeLocks.has(id)&&crossSaveOk){row.snapshot_json=v[0];row.revision++;row.updated_at=v[1];results.push({meta:{changes:1}});}
           else results.push({meta:{changes:0}});
         }else if(sql.includes('INSERT INTO player_market_listings')){
           const [id,seller,item,quantity,remaining,price,created,updated]=v;
@@ -1439,7 +1444,8 @@ function makeMarketEnv({players,listings=[]}){
           else results.push({meta:{changes:0}});
         }else if(sql.includes('INSERT INTO market_transactions')){
           const [actionId,listingId,buyerId,sellerId,itemId,quantity,unitPrice,totalPrice,resultJson,createdAt]=v;
-          if(!transactions.has(actionId)){transactions.set(actionId,{buyer_id:buyerId,result_json:resultJson,listing_id:listingId,created_at:createdAt});results.push({meta:{changes:1}});}
+          const buyer=playerMap.get(v[10]),seller=playerMap.get(v[12]),listing=listingMap.get(v[14]);
+          if(!transactions.has(actionId)&&buyer?.revision===v[11]&&seller?.revision===v[13]&&listing?.revision===v[15]){transactions.set(actionId,{buyer_id:buyerId,result_json:resultJson,listing_id:listingId,created_at:createdAt});results.push({meta:{changes:1}});}
           else results.push({meta:{changes:0}});
         }else results.push({meta:{changes:1}});
       }
@@ -1515,6 +1521,34 @@ test('shared market rejects forged items, own purchases and unaffordable trades'
   assert.equal(denied.status,409);
   assert.equal((await denied.json()).error,'insufficient_credits');
   assert.equal(poor.batches,0);
+});
+
+test('shared market rejects listing changes for players locked in expeditions or PvP', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const create=makeMarketEnv({players:{'424242':{revision:1,snapshot:{credits:100,inventory:{scrap:3},log:[]}}},locks:{'424242':true}});
+  const created=await marketRequest(create,'/api/market/listings/create',{itemId:'scrap',quantity:1,unitPrice:10,expectedRevision:1});
+  assert.equal(created.status,409);
+  assert.equal(create.players.get('424242').revision,1);
+  assert.equal(create.players.get('424242').snapshot_json.includes('"scrap":3'),true);
+  assert.equal(create.listings.size,0);
+
+  const cancel=makeMarketEnv({players:{'424242':{revision:2,snapshot:{credits:100,inventory:{},log:[]}}},locks:{'424242':true},
+    listings:[{id:'market-listing-lock1',seller_id:'424242',item_id:'scrap',quantity:2,remaining_quantity:2,unit_price:10,status:'active',revision:1,created_at:1,updated_at:1}]});
+  const cancelled=await marketRequest(cancel,'/api/market/listings/cancel',{listingId:'market-listing-lock1',expectedRevision:2});
+  assert.equal(cancelled.status,409);
+  assert.equal(cancel.players.get('424242').revision,2);
+  assert.equal(cancel.listings.get('market-listing-lock1').status,'active');
+
+  const buy=makeMarketEnv({players:{
+    '424242':{revision:1,snapshot:{credits:100,inventory:{},log:[]}},
+    '515151':{revision:1,snapshot:{credits:0,inventory:{},log:[]}}
+  },locks:{'515151':true},listings:[{id:'market-listing-lock2',seller_id:'515151',item_id:'scrap',quantity:2,remaining_quantity:2,unit_price:10,status:'active',revision:1,created_at:1,updated_at:1}]});
+  const bought=await marketRequest(buy,'/api/market/listings/buy',{listingId:'market-listing-lock2',quantity:1,actionId:'market-lock-action',expectedRevision:1});
+  assert.equal(bought.status,409);
+  assert.equal(buy.players.get('424242').revision,1);
+  assert.equal(buy.players.get('515151').revision,1);
+  assert.equal(buy.listings.get('market-listing-lock2').remaining_quantity,2);
+  assert.equal(buy.transactions.size,0);
 });
 
 test('campaign briefing and chapter choices are validated and saved by the server', async () => {
