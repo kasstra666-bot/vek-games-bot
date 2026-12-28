@@ -1,6 +1,8 @@
 const { chromium } = require('@playwright/test');
 
-const DEV_TEST_ID = '00000000-0000-4000-8000-000000000063';
+// Derive a disposable account from this commit so repeated smoke runs do not drain one test character.
+const commitSeed = String(process.env.GITHUB_SHA || '000000000000').replace(/[^a-f0-9]/gi, '').toLowerCase().padEnd(12, '0').slice(0, 12);
+const DEV_TEST_ID = '00000000-0000-4000-8000-' + commitSeed;
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
