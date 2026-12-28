@@ -131,7 +131,14 @@ test('all sixteen individual combat creature illustrations load and render', asy
       image.style.cssText='width:100%;height:100%;object-fit:contain';
       frame.appendChild(image);host.appendChild(frame);
       await image.decode();
-      records.push({index,src:image.getAttribute('src'),width:image.naturalWidth,height:image.naturalHeight,complete:image.complete});
+      const canvas=document.createElement('canvas');
+      canvas.width=300;canvas.height=300;
+      const context=canvas.getContext('2d',{willReadFrequently:true});
+      context.drawImage(image,0,0,300,300);
+      const pixels=context.getImageData(0,0,300,300).data;
+      let paintedPixels=0;
+      for(let offset=3;offset<pixels.length;offset+=4){if(pixels[offset]>0)paintedPixels+=1;}
+      records.push({index,src:image.getAttribute('src'),width:image.naturalWidth,height:image.naturalHeight,complete:image.complete,paintedPixels});
     }
     return records;
   });
@@ -140,6 +147,7 @@ test('all sixteen individual combat creature illustrations load and render', asy
     expect(item.complete).toBeTruthy();
     expect(item.width).toBe(600);
     expect(item.height).toBe(600);
+    expect(item.paintedPixels, 'enemy illustration '+(item.index+1)+' must paint visible pixels').toBeGreaterThan(1000);
     expect(item.src).toContain('/assets/enemies/enemy-');
   }
   await page.locator('#enemy-atlas-visual-check').screenshot({path:testInfo.outputPath('combat-atlas-cells.png'),animations:'disabled'});
