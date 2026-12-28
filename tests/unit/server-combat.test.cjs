@@ -236,8 +236,8 @@ test('defeat ends the server expedition without a victory reward',async()=>{
   const f=combatFixture();
   f.state.health=1;
   f.run.encounter_json=JSON.stringify({name:'Тяжёлый мутант',hp:80,maxHp:80,attack:50,agility:1,skill:'ambush',rarity:'common'});
-  const originalRandom=Math.random;
-  Math.random=()=>0.99;
+  const originalGetRandomValues=crypto.getRandomValues;
+  crypto.getRandomValues=bytes=>{bytes.fill(0xffffffff);return bytes;};
   try{
     const response=await action(f,{runId:f.run.id,actionId:'action-defeat-0001',expectedSeq:0,action:'attack'});
     assert.equal(response.status,200);
@@ -250,7 +250,7 @@ test('defeat ends the server expedition without a victory reward',async()=>{
     assert.equal(f.state.xp,0);
     assert.equal(f.run.status,'abandoned');
     assert.equal(f.run.action_seq,1);
-  }finally{Math.random=originalRandom;}
+  }finally{crypto.getRandomValues=originalGetRandomValues;}
 });
 
 test('simultaneous requests cannot apply the same combat sequence twice',async()=>{
