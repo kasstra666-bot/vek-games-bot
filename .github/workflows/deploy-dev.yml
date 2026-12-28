@@ -45,6 +45,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Check online API syntax
         run: npm run check:online
+      - name: Check developer gameplay smoke test syntax
+        run: node --check tests/dev-sandbox-smoke.cjs
       - name: Validate isolated API Worker configuration
         run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/vek-dev-api --config wrangler.dev.toml
       - name: Validate isolated site Worker configuration
