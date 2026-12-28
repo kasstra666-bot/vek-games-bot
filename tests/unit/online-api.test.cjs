@@ -1052,6 +1052,7 @@ async function executeServerArtifactAbility(rarity,{health=100,enemyHp=100,guara
 test('server validates and executes rare artifact impulse strike', async () => {
   const result=await executeServerArtifactAbility('rare',{guaranteedDodge:true});
   assert.equal(result.response.status,200);
+  assert.deepEqual(result.payload.snapshot,result.snapshot,'combat response includes the authoritative committed snapshot');
   assert.equal(result.payload.action,'artifact');
   assert.match(result.payload.notice,/Импульсный удар/);
   assert.ok(result.payload.combat.hp<100&&result.payload.combat.hp>=78);
