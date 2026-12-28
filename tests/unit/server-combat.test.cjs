@@ -209,7 +209,8 @@ test('defend action costs no energy and still applies its defensive stance',asyn
   assert.equal(result.ok,true);
   assert.equal(result.combat.defending,false);
   assert.equal(result.combat.playerArmor.turns,1);
-  assert.equal(result.combat.energy,2);
+  // The action itself is free; the server then restores 2 energy after the enemy turn.
+  assert.equal(result.combat.energy,4);
   assert.match(result.notice,/Защитная стойка/);
   assert.equal(result.actionSeq,1);
   assert.equal(f.run.action_seq,1);
