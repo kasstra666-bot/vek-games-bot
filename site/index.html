@@ -5947,6 +5947,12 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
  max-width:none!important;max-height:none!important;object-fit:fill!important;
  object-position:left top!important;transform-origin:top left!important;
  transform:translate(var(--boss-x,0%),var(--boss-y,0%))!important;
+}
+#adventure .combat-enemy-art.boss-art.boss-phase-1 .combat-boss-sprite,
+#adventure .combat-enemy-art.boss-art.boss-phase-2 .combat-boss-sprite,
+#adventure .combat-enemy-art.boss-art.boss-phase-3 .combat-boss-sprite{
+ transform:translate(var(--boss-x,0%),var(--boss-y,0%)) scale(1)!important;
+
  padding:0!important;border:0!important;border-radius:0!important;
  pointer-events:none!important;user-select:none!important;z-index:0!important;
  filter:drop-shadow(0 10px 12px #000d) saturate(1.12) contrast(1.14)!important;
