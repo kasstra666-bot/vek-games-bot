@@ -5754,5 +5754,25 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 #adventure .mission-option-art{filter:brightness(1.13) saturate(.94) contrast(1.04)!important;box-shadow:inset 0 0 12px #d4d0a022,0 4px 12px #0009!important}
 </style>
 
+<style id="vek-story-viewport-clamp-2027-01">
+/* Story dossier stays inside the handset viewport; its atlas-like text rows may wrap but never widen the page. */
+@media(max-width:600px){
+ #story.panel{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;overflow-x:hidden!important}
+ #story.panel:before{width:auto!important;max-width:100%!important;box-sizing:border-box!important}
+ #story .story-classified,#story #storyContent,#story #storyContent>*,
+ #story #storyContent .story-chapter-list,#story #storyContent .story-chapter-row,
+ #story #storyContent .story-chapter-art,#story #storyContent .story-mission-card,
+ #story #storyContent .story-clues,#story #storyContent .story-unlock{
+  max-width:100%!important;min-width:0!important;box-sizing:border-box!important
+ }
+ #story #storyContent .story-chapter-art{width:100%!important;overflow:hidden!important}
+ #story #storyContent .story-chapter-art-overlay{min-width:0!important;overflow-wrap:anywhere!important}
+ #story #storyContent .story-chapter-row{width:100%!important}
+ #story #storyContent .story-chapter-row>div{min-width:0!important;overflow-wrap:anywhere}
+ #story #storyContent .story-chapter-row em{flex:0 0 auto;white-space:nowrap}
+ #story .story-classified blockquote,#story .page-intro{overflow-wrap:anywhere}
+}
+</style>
+
 </body>
 </html>
