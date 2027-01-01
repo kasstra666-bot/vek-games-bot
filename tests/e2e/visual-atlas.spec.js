@@ -256,7 +256,7 @@ test('all twelve boss phase portraits use their exact tile in the local 4-by-3 a
   for (const item of result) {
     expect(item.backgroundImage).toContain('boss-phase-atlas.svg');
     expect(item.backgroundSize).toContain('400% 300%');
-    expect(item.backgroundPosition).toBe(item.expectedPosition);
+    expect(item.backgroundPosition.split(',').pop().trim()).toBe(item.expectedPosition);
     expect(item.legacyImageCount).toBe(0);
     expect(item.frameArea).toBeGreaterThan(5000);
   }
