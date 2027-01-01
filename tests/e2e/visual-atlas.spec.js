@@ -235,9 +235,13 @@ test('all twelve boss phase portraits use one exact tile from the local 4-by-3 a
         const markup = document.createElement('div');
         markup.innerHTML = window.combatArtMarkup({name:bossName,boss:true,bossRegion:region,phase,artIndex:0});
         const art = markup.firstElementChild;
-        art.style.cssText += ';width:100%;height:auto;min-height:0;aspect-ratio:1/1';
         card.appendChild(art);
         host.appendChild(card);
+        const size=Math.max(100,card.getBoundingClientRect().width-12);
+        art.style.setProperty('width',size+'px','important');
+        art.style.setProperty('height',size+'px','important');
+        art.style.setProperty('min-height','0','important');
+        art.style.setProperty('aspect-ratio','1/1','important');
         const rect=art.getBoundingClientRect(),style=getComputedStyle(art);
         records.push({
           region,phase,
