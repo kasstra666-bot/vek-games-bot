@@ -216,6 +216,7 @@ test('live combat markup maps each enemy to its unique authored local portrait',
 
 test('all twelve boss phase portraits render from the local 4-by-3 atlas', async ({ page }, testInfo) => {
   await page.goto('/');
+  await page.evaluate(() => show('adventure'));
   const result = await page.evaluate(async () => {
     const host = document.createElement('section');
     host.id = 'boss-phase-visual-check';
