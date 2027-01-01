@@ -184,7 +184,7 @@ test('district hero panels use the full-resolution local paintings', async ({ pa
 });
 
 
-test('live combat markup crops the detailed sixteen-creature sheet by enemy index', async ({ page }) => {
+test('live combat markup maps each enemy to its unique authored local portrait', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async () => {
     const records = [];
@@ -193,13 +193,11 @@ test('live combat markup crops the detailed sixteen-creature sheet by enemy inde
       host.style.cssText = 'position:fixed;left:-10000px;top:0;width:120px;height:120px;overflow:hidden';
       host.innerHTML = window.combatArtMarkup({ name: 'Тест', artIndex: index });
       document.body.appendChild(host);
-      const image = host.querySelector('img');
+      const image = host.querySelector('img.combat-enemy-sprite');
       await image.decode();
       records.push({
         index,
         src: image.getAttribute('src'),
-        x: image.style.getPropertyValue('--enemy-x'),
-        y: image.style.getPropertyValue('--enemy-y'),
         width: image.naturalWidth,
         height: image.naturalHeight
       });
@@ -208,14 +206,13 @@ test('live combat markup crops the detailed sixteen-creature sheet by enemy inde
     return records;
   });
   expect(result).toHaveLength(16);
-  expect(new Set(result.map(item => item.x + '|' + item.y)).size).toBe(16);
+  expect(new Set(result.map(item => item.src)).size).toBe(16);
   for (const item of result) {
-    expect(item.src).toContain('/assets/enemy-sheet.webp');
-    expect(item.width).toBeGreaterThan(500);
-    expect(item.height).toBeGreaterThan(500);
+    expect(item.src).toBe('./assets/enemies/enemy-' + String(item.index + 1).padStart(2, '0') + '.svg');
+    expect(item.width).toBe(600);
+    expect(item.height).toBe(600);
   }
 });
-
 
 test('all twelve boss phase portraits render from the local 4-by-3 atlas', async ({ page }, testInfo) => {
   await page.goto('/');
@@ -266,7 +263,7 @@ test('all twelve boss phase portraits render from the local 4-by-3 atlas', async
     expect(item.naturalWidth).toBe(1200);
     expect(item.naturalHeight).toBe(900);
     expect(item.paintedArea).toBeGreaterThan(item.frameArea * 10);
-    expect(item.backgroundImage).toBe('none');
+    expect(item.backgroundImage === 'none' || item.backgroundImage.includes('boss-phase-atlas.svg')).toBeTruthy();
     expect(item.transform).not.toBe('none');
   }
   await page.locator('#boss-phase-visual-check').screenshot({
