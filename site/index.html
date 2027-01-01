@@ -5810,5 +5810,26 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 .story-chapter-art-overlay{text-shadow:0 2px 8px #000,0 1px 3px #000!important}
 </style>
 
+<style id="vek-boss-sprite-layering-2027-01">
+/* The boss sprite must sit above the atmospheric district wash, never behind it. */
+#adventure .combat-enemy-art.boss-art:before{
+ z-index:1!important;opacity:.24!important;mix-blend-mode:normal!important;
+ background-image:linear-gradient(180deg,rgba(8,13,12,.06),rgba(8,13,12,.18))!important;
+}
+#adventure .combat-enemy-art.boss-art .combat-boss-sprite{
+ z-index:2!important;filter:drop-shadow(0 10px 12px #000e) saturate(1.12) contrast(1.14)!important;
+}
+#adventure .combat-enemy-art.boss-art:after{z-index:3!important}
+</style>
+<style id="vek-story-district-backgrounds-2027-01">
+/* Retain a visible full-resolution district image even when a browser delays compositing the child image layer. */
+.story-chapter-art.story-art-station{background-image:linear-gradient(90deg,rgba(5,10,9,.20),rgba(5,10,9,.03) 65%),url("./assets/location-station.webp")!important}
+.story-chapter-art.story-art-market{background-image:linear-gradient(90deg,rgba(5,10,9,.20),rgba(5,10,9,.03) 65%),url("./assets/location-market.webp")!important}
+.story-chapter-art.story-art-park{background-image:linear-gradient(90deg,rgba(5,10,9,.20),rgba(5,10,9,.03) 65%),url("./assets/location-park.webp")!important}
+.story-chapter-art.story-art-factory{background-image:linear-gradient(90deg,rgba(5,10,9,.20),rgba(5,10,9,.03) 65%),url("./assets/location-factory.webp")!important}
+.story-chapter-art{background-size:cover!important;background-position:center 48%!important}
+.story-chapter-art:after{background:linear-gradient(90deg,rgba(5,10,9,.24),rgba(5,10,9,.06) 58%,rgba(5,10,9,.01)),linear-gradient(0deg,rgba(5,10,9,.18),transparent 65%)!important}
+</style>
+
 </body>
 </html>
