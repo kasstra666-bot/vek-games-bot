@@ -274,3 +274,29 @@ test('all twelve boss phase portraits render from the local 4-by-3 atlas', async
     animations: 'disabled'
   });
 });
+
+
+test('the 360-piece equipment catalog renders illustrated gear and a visible equipped rig', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(() => {
+    window.renderCharacter?.();
+    const art = gearCatalog.map(item => gearIllustration(itemInfo[item.id], item.id));
+    const avatar = document.querySelector('#profileArt .character-silhouette');
+    const avatarStyle = avatar ? getComputedStyle(avatar) : null;
+    return {
+      catalogCount: gearCatalog.length,
+      uniqueIds: new Set(gearCatalog.map(item => item.id)).size,
+      svgCount: art.filter(markup => markup.includes('<svg')).length,
+      distinctArtwork: new Set(art).size,
+      avatarOpacity: Number(avatarStyle?.opacity || 0),
+      avatarWidth: avatar?.getBoundingClientRect().width || 0,
+      portraitWidth: document.getElementById('profileArt')?.getBoundingClientRect().width || 0
+    };
+  });
+  expect(result.catalogCount).toBe(360);
+  expect(result.uniqueIds).toBe(360);
+  expect(result.svgCount).toBe(360);
+  expect(result.distinctArtwork).toBe(360);
+  expect(result.avatarOpacity).toBeGreaterThanOrEqual(0.7);
+  expect(result.avatarWidth).toBeGreaterThan(result.portraitWidth * 0.4);
+});
