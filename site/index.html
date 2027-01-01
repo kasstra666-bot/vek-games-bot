@@ -5667,13 +5667,13 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
   pointer-events:none!important;user-select:none!important;
 }
 @media(max-width:600px){
- .combat-enemy-art:not(.boss-art){width:112px!important;height:112px!important}
+ #adventure .combat-enemy-art:not(.boss-art),#missionArea .combat-enemy-art:not(.boss-art){width:112px!important;height:112px!important;min-height:0!important;aspect-ratio:1/1!important}
 }
 @media(max-width:380px){
- .combat-enemy-art:not(.boss-art){width:98px!important;height:98px!important}
+ #adventure .combat-enemy-art:not(.boss-art),#missionArea .combat-enemy-art:not(.boss-art){width:98px!important;height:98px!important;min-height:0!important}
 }
 @media(min-width:700px){
- .combat-enemy-art:not(.boss-art){height:220px!important;min-height:220px!important}
+ #adventure .combat-enemy-art:not(.boss-art),#missionArea .combat-enemy-art:not(.boss-art){height:220px!important;min-height:220px!important}
 }
 </style>
 
