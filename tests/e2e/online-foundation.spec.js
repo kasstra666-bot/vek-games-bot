@@ -438,16 +438,13 @@ test('Telegram campaign final mission starts a server-authored story boss', asyn
   const bossArt=page.locator('#missionArea .combat-enemy-art.boss-art');
   await expect(bossArt).toBeVisible();
   const renderedBoss=await bossArt.evaluate(el=>{
-    const frame=el.getBoundingClientRect(),sprite=el.querySelector('img.combat-boss-sprite');
-    const spriteRect=sprite?.getBoundingClientRect();
-    return {spriteSource:sprite?.getAttribute('src')||'',spriteDisplay:sprite?getComputedStyle(sprite).display:'missing',spriteWidthRatio:spriteRect? spriteRect.width/frame.width:0,spriteHeightRatio:spriteRect? spriteRect.height/frame.height:0,width:frame.width,height:frame.height,phase:el.dataset.bossPhase,region:el.dataset.bossRegion};
+    const style=getComputedStyle(el),frame=el.getBoundingClientRect();
+    return {backgroundImage:style.backgroundImage,backgroundSize:style.backgroundSize,backgroundPosition:style.backgroundPosition,spriteCount:el.querySelectorAll('img.combat-boss-sprite').length,width:frame.width,height:frame.height,phase:el.dataset.bossPhase,region:el.dataset.bossRegion};
   });
-  expect(renderedBoss.spriteSource,'boss must render the dedicated local 12-frame atlas image').toBe('./assets/boss-phase-atlas.svg');
-  expect(renderedBoss.spriteDisplay).toBe('block');
-  expect(renderedBoss.spriteWidthRatio).toBeGreaterThan(3.7);
-  expect(renderedBoss.spriteWidthRatio).toBeLessThan(4.2);
-  expect(renderedBoss.spriteHeightRatio).toBeGreaterThan(2.7);
-  expect(renderedBoss.spriteHeightRatio).toBeLessThan(3.2);
+  expect(renderedBoss.backgroundImage,'boss must render the dedicated 12-frame local atlas: '+JSON.stringify(renderedBoss)).toContain('boss-phase-atlas.svg');
+  expect(renderedBoss.backgroundSize).toContain('400% 300%');
+  expect(renderedBoss.backgroundPosition).toBe('0% 0%');
+  expect(renderedBoss.spriteCount).toBe(0);
   expect(renderedBoss.width).toBeGreaterThan(80);
   expect(Number(renderedBoss.phase)).toBeGreaterThanOrEqual(1);
   expect(Number(renderedBoss.phase)).toBeLessThanOrEqual(3);
