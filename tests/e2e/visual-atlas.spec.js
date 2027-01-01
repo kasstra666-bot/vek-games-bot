@@ -278,6 +278,8 @@ test('all twelve boss phase portraits render from the local 4-by-3 atlas', async
 
 test('the 360-piece equipment catalog renders illustrated gear and a visible equipped rig', async ({ page }) => {
   await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="profile"]').click();
   const result = await page.evaluate(() => {
     window.renderCharacter?.();
     const art = gearCatalog.map(item => gearIllustration(itemInfo[item.id], item.id));
