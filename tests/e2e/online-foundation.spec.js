@@ -425,20 +425,13 @@ test('Telegram campaign final mission starts a server-authored story boss', asyn
   expect(combat).toEqual({boss:true,name:'Смотритель Нулевой платформы',artIndex:3});
   const bossArt=page.locator('#missionArea .combat-enemy-art.boss-art');
   await expect(bossArt).toBeVisible();
-  const renderedBoss=await bossArt.evaluate(async el=>{
-    const image=el.querySelector('img.combat-boss-sprite');
-    if(image&&!image.complete)await new Promise((resolve,reject)=>{image.addEventListener('load',resolve,{once:true});image.addEventListener('error',reject,{once:true})});
-    const imageRect=image?.getBoundingClientRect(),frame=el.getBoundingClientRect(),beforeStyle=getComputedStyle(el,'::before'),imageStyle=image?getComputedStyle(image):null;
-    return {backgroundImage:getComputedStyle(el).backgroundImage,backgroundSize:getComputedStyle(image||el).backgroundSize,src:image?.getAttribute('src'),complete:image?.complete,naturalWidth:image?.naturalWidth,naturalHeight:image?.naturalHeight,imageWidth:imageRect?.width||0,imageHeight:imageRect?.height||0,imageZ:Number(imageStyle?.zIndex||0),beforeZ:Number(beforeStyle.zIndex||0),width:frame.width,height:frame.height,phase:el.dataset.bossPhase,region:el.dataset.bossRegion};
+  const renderedBoss=await bossArt.evaluate(el=>{
+    const style=getComputedStyle(el),frame=el.getBoundingClientRect();
+    return {backgroundImage:style.backgroundImage,backgroundSize:style.backgroundSize,backgroundPosition:style.backgroundPosition,legacyImageCount:el.querySelectorAll('img.combat-boss-sprite').length,width:frame.width,height:frame.height,phase:el.dataset.bossPhase,region:el.dataset.bossRegion};
   });
-  expect(renderedBoss.src,'boss must use the dedicated 12-frame local atlas: '+JSON.stringify(renderedBoss)).toBe('./assets/boss-phase-atlas.svg');
-  expect(renderedBoss.complete).toBeTruthy();
-  expect(renderedBoss.naturalWidth).toBe(1200);
-  expect(renderedBoss.naturalHeight).toBe(900);
-  expect(renderedBoss.backgroundImage).toBe('none');
-  expect(renderedBoss.imageZ).toBeGreaterThan(renderedBoss.beforeZ);
-  expect(renderedBoss.imageWidth).toBeGreaterThan(renderedBoss.width*3.5);
-  expect(renderedBoss.imageHeight).toBeGreaterThan(renderedBoss.height*2.5);
+  expect(renderedBoss.backgroundImage,'boss must render the dedicated 12-frame local atlas: '+JSON.stringify(renderedBoss)).toContain('boss-phase-atlas.svg');
+  expect(renderedBoss.backgroundSize).toContain('400% 300%');
+  expect(renderedBoss.legacyImageCount).toBe(0);
   expect(renderedBoss.width).toBeGreaterThan(80);
   expect(Number(renderedBoss.phase)).toBeGreaterThanOrEqual(1);
   expect(Number(renderedBoss.phase)).toBeLessThanOrEqual(3);
