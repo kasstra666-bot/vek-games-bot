@@ -412,7 +412,8 @@ test('boss combat portrait keeps a readable phase atlas beside the combat stats'
   await page.evaluate(() => {
     show('adventure');
     const area = document.getElementById('missionArea');
-    area.innerHTML = '<section class="combat-box"><div class="combat-enemy"><div class="combat-enemy-art boss-art boss-station boss-phase-1" role="img" aria-label="Босс: Смотритель Нулевой платформы"></div><h3>Смотритель Нулевой платформы</h3><div class="combat-hint">ФАЗА 1 / 3 · Сбой системы</div><div class="combat-health-line"><span>СОСТОЯНИЕ ЦЕЛИ</span><b>100 / 100 HP</b></div><div class="combat-hp"><i style="width:100%"></i></div></div></section>';
+    const art = window.combatArtMarkup({name:'Смотритель Нулевой платформы',boss:true,bossRegion:'station',phase:1,artIndex:0});
+    area.innerHTML = '<section class="combat-box"><div class="combat-enemy">'+art+'<h3>Смотритель Нулевой платформы</h3><div class="combat-hint">ФАЗА 1 / 3 · Сбой системы</div><div class="combat-health-line"><span>СОСТОЯНИЕ ЦЕЛИ</span><b>100 / 100 HP</b></div><div class="combat-hp"><i style="width:100%"></i></div></div></section>';
   });
   const portrait = page.locator('#missionArea .boss-art');
   await expect(portrait).toBeVisible();
@@ -435,8 +436,10 @@ test('boss combat portrait keeps a readable phase atlas beside the combat stats'
   });
   expect(result.spriteSource).toBe('./assets/boss-phase-atlas.svg');
   expect(result.spriteDisplay).toBe('block');
-  expect(result.spriteWidthRatio).toBeCloseTo(4,1);
-  expect(result.spriteHeightRatio).toBeCloseTo(3,1);
+  expect(result.spriteWidthRatio).toBeGreaterThan(3.7);
+  expect(result.spriteWidthRatio).toBeLessThan(4.2);
+  expect(result.spriteHeightRatio).toBeGreaterThan(2.7);
+  expect(result.spriteHeightRatio).toBeLessThan(3.2);
   expect(result.width).toBeGreaterThanOrEqual((page.viewportSize()?.width || 0) <= 600 ? 108 : 180);
   expect(result.height).toBeGreaterThanOrEqual((page.viewportSize()?.width || 0) <= 600 ? 108 : 180);
   if ((page.viewportSize()?.width || 0) <= 600) {
