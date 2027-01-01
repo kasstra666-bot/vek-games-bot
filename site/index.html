@@ -3759,7 +3759,7 @@ function renderActiveMission(){
  else{body='<div class="event-box event-rarity-'+e.rarity+' event-scene-'+chosen+' event-point-'+(selectedTaskIndex+1)+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+(activeRun.serverEventBusy?'<p class="combat-note">Сервер фиксирует результат…</p>':'')+e.choices.map(x=>'<button class="event-choice" '+(activeRun.serverEventBusy?'disabled':'')+' onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
  return '<div class="mission-card active-mission"><div class="mission-head"><span class="eyebrow">АКТИВНОЕ ИССЛЕДОВАНИЕ</span><span class="difficulty">'+r.label+'</span></div><h3>'+t[2]+' '+t[0]+'</h3><p>'+t[1]+'</p><div class="reward">Награда: '+r.coins[0]+'–'+r.coins[1]+' ₡ · '+r.xp[0]+'–'+r.xp[1]+' XP · риск до '+r.risk+' HP</div>'+body+'<div id="expeditionStats" class="stats-strip compact-expedition-stats">'+compactStatsMarkup()+'</div></div>';
 }
-function combatArtMarkup(f){const index=Number.isInteger(f.artIndex)?Math.max(0,Math.min(15,f.artIndex)):0,bossRegion=f.boss?({station:'station',market:'market',park:'park',factory:'factory'}[f.bossRegion]||'station'):'',bossColumn={station:0,market:1,park:2,factory:3}[bossRegion]||0,bossPhase=f.boss?Math.max(1,Math.min(3,Number(f.phase)||1)):0,regionClass=f.boss?'':index<4?' enemy-station':index<8?' enemy-market':index<12?' enemy-park':' enemy-factory',bossClass=f.boss?' boss-art boss-'+bossRegion+' boss-phase-'+bossPhase:'',sprite=f.boss?'<img class="combat-boss-sprite" src="./assets/boss-phase-atlas.svg" style="--boss-x:-'+(bossColumn*25)+'%;--boss-y:-'+((bossPhase-1)*33.333333)+'%" alt="" aria-hidden="true" draggable="false">':'<img class="combat-enemy-sprite" src="./assets/enemies/enemy-'+String(index+1).padStart(2,'0')+'.svg" alt="" aria-hidden="true" draggable="false">';return '<div class="combat-enemy-art'+(f.boss?'':' enemy-art-'+index)+regionClass+bossClass+'" data-art-index="'+index+'" data-art-kind="'+(f.boss?'boss':'enemy')+'" data-boss-phase="'+bossPhase+'" data-boss-region="'+bossRegion+'" role="img" aria-label="Иллюстрация: '+f.name+(f.boss?' — фаза '+bossPhase:'')+'">'+sprite+'</div>'}
+function combatArtMarkup(f){const index=Number.isInteger(f.artIndex)?Math.max(0,Math.min(15,f.artIndex)):0,bossRegion=f.boss?({station:'station',market:'market',park:'park',factory:'factory'}[f.bossRegion]||'station'):'',bossColumn={station:0,market:1,park:2,factory:3}[bossRegion]||0,bossPhase=f.boss?Math.max(1,Math.min(3,Number(f.phase)||1)):0,regionClass=f.boss?'':index<4?' enemy-station':index<8?' enemy-market':index<12?' enemy-park':' enemy-factory',bossClass=f.boss?' boss-art boss-'+bossRegion+' boss-phase-'+bossPhase:'',sprite=f.boss?'':'<img class="combat-enemy-sprite" src="./assets/enemies/enemy-'+String(index+1).padStart(2,'0')+'.svg" alt="" aria-hidden="true" draggable="false">';return '<div class="combat-enemy-art'+(f.boss?'':' enemy-art-'+index)+regionClass+bossClass+'" data-art-index="'+index+'" data-art-kind="'+(f.boss?'boss':'enemy')+'" data-boss-phase="'+bossPhase+'" data-boss-region="'+bossRegion+'" role="img" aria-label="Иллюстрация: '+f.name+(f.boss?' — фаза '+bossPhase:'')+'">'+sprite+'</div>'}
 function enemyLevelScale(){const level=Math.max(1,Number(state.level)||1);return Math.min(2,1+Math.min(30,level-1)*.02+Math.max(0,level-31)*.005)}
 function combatHitChance(f,action){const base=action==='heavy'?.78:action==='power'?.86:.94,evasion=Math.max(0,(Number(f.agility)||5)-5)*.008;return Math.max(.6,base-evasion)}
 function combatTacticsMarkup(f,st){const crit=Math.round(Math.min(.6,talentBonus('crit')/100)*100),double=Math.round(Math.min(.5,talentBonus('double')/100)*100),dodge=Math.round(Math.min(.65,st.agility*.012+talentBonus('dodge')/100)*100);const accuracy=[Math.round(combatHitChance(f,'attack')*100),Math.round(combatHitChance(f,'heavy')*100),Math.round(combatHitChance(f,'power')*100)],nextTurn=(f.turns||0)+1,specialDue=!!f.enemySkill&&nextTurn%3===0&&!(f.enemyStatuses?.stun?.turns>0),turnHint=specialDue?'⚠️ враг готовит особый приём': 'после действия враг отвечает';return '<div class="combat-tactics"><div><small>КРИТИЧЕСКИЙ УДАР</small><b>'+crit+'%</b></div><div><small>ДВОЙНОЙ УДАР</small><b>'+double+'%</b></div><div><small>УКЛОНЕНИЕ</small><b>'+dodge+'%</b></div><div><small>ТОЧНОСТЬ АТАК</small><b>'+accuracy[0]+'% / '+accuracy[1]+'% / '+accuracy[2]+'%</b><em>обычная / сильная / разрывная</em></div></div><div class="combat-round '+(specialDue?'warning':'')+'">ХОД '+nextTurn+' · '+turnHint+'</div>'}
@@ -5829,6 +5829,22 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 .story-chapter-art.story-art-factory{background-image:linear-gradient(90deg,rgba(5,10,9,.20),rgba(5,10,9,.03) 65%),url("./assets/location-factory.webp")!important}
 .story-chapter-art{background-size:cover!important;background-position:center 48%!important}
 .story-chapter-art:after{background:linear-gradient(90deg,rgba(5,10,9,.24),rgba(5,10,9,.06) 58%,rgba(5,10,9,.01)),linear-gradient(0deg,rgba(5,10,9,.18),transparent 65%)!important}
+</style>
+
+<style id="vek-boss-css-atlas-crop-2027-01">
+/* Crop the native 4 × 3 atlas as CSS backgrounds: one 300 × 300 tile per combat frame. */
+#adventure .combat-enemy-art.boss-art{
+ background-color:#101e25!important;
+ background-image:linear-gradient(180deg,rgba(5,10,9,.06),rgba(5,10,9,.15)),url("./assets/boss-phase-atlas.svg")!important;
+ background-size:100% 100%,400% 300%!important;
+ background-repeat:no-repeat!important;
+}
+#adventure .combat-enemy-art.boss-art .combat-boss-sprite{display:none!important}
+#adventure .combat-enemy-art.boss-art:before{
+ z-index:1!important;opacity:.16!important;mix-blend-mode:normal!important;
+ background-image:linear-gradient(180deg,rgba(8,13,12,.01),rgba(8,13,12,.10))!important;
+}
+#adventure .combat-enemy-art.boss-art:after{z-index:2!important}
 </style>
 
 </body>
