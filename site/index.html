@@ -5863,5 +5863,12 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 #adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-3{background-position:0% 0%,100% 100%!important}
 </style>
 
+<style id="vek-combat-scroll-clearance-2027-01">
+/* Keep the last combat command clear of the fixed navigation on short phone screens. */
+@media(max-width:600px){
+ .app:has(#missionArea .combat-box){padding-bottom:calc(116px + env(safe-area-inset-bottom))!important}
+}
+</style>
+
 </body>
 </html>
