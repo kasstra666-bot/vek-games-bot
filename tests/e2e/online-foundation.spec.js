@@ -416,6 +416,9 @@ test('Telegram campaign final mission starts a server-authored story boss', asyn
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
   await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>state.tutorialCompleted)).toBe(true);
+  await page.evaluate(()=>show('adventure'));
+  await expect(page.locator('#adventure')).toHaveClass(/active/);
   await page.evaluate(async()=>{chosen='station';await startMission(2)});
   await expect.poll(()=>startPayload).toEqual({regionId:'station',taskIndex:2});
   const combat=await page.evaluate(()=>({boss:activeRun?.combat?.boss,name:activeRun?.combat?.name,artIndex:activeRun?.combat?.artIndex}));
