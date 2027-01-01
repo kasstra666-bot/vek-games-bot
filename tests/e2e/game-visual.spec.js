@@ -425,11 +425,18 @@ test('boss combat portrait keeps a readable phase atlas beside the combat stats'
     return {
       width: rect.width, height: rect.height,
       titleLeft: title.left, titleTop: title.top,
-      artRight: rect.right, background: style.backgroundImage,
+      artRight: rect.right,
+      spriteSource: art.querySelector('img.combat-boss-sprite')?.getAttribute('src') || '',
+      spriteDisplay: getComputedStyle(art.querySelector('img.combat-boss-sprite')).display,
+      spriteWidthRatio: art.querySelector('img.combat-boss-sprite').getBoundingClientRect().width / rect.width,
+      spriteHeightRatio: art.querySelector('img.combat-boss-sprite').getBoundingClientRect().height / rect.height,
       columns: getComputedStyle(enemy).gridTemplateColumns
     };
   });
-  expect(result.background).toContain('boss-phase-atlas.svg');
+  expect(result.spriteSource).toBe('./assets/boss-phase-atlas.svg');
+  expect(result.spriteDisplay).toBe('block');
+  expect(result.spriteWidthRatio).toBeCloseTo(4,1);
+  expect(result.spriteHeightRatio).toBeCloseTo(3,1);
   expect(result.width).toBeGreaterThanOrEqual((page.viewportSize()?.width || 0) <= 600 ? 108 : 180);
   expect(result.height).toBeGreaterThanOrEqual((page.viewportSize()?.width || 0) <= 600 ? 108 : 180);
   if ((page.viewportSize()?.width || 0) <= 600) {
