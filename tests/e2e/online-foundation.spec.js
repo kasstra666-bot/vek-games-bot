@@ -393,7 +393,7 @@ test('clean-start Telegram player gets server combat without importing any local
 });
 
 
-test('Telegram campaign final mission starts a server-authored story boss', async ({ page }) => {
+test('Telegram campaign final mission starts a server-authored story boss', async ({ page }, testInfo) => {
   await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
     contentType:'application/javascript',
     body:'window.Telegram = { WebApp: { initData: "signed-boss-data", ready() {}, expand() {} } };'
