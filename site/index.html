@@ -5600,5 +5600,59 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 .item.gear-item-v0 .item-art{background:radial-gradient(circle,#3b879044,#142432 70%)}.item.gear-item-v1 .item-art{background:radial-gradient(circle,#a8753c44,#2c2118 70%)}.item.gear-item-v2 .item-art{background:radial-gradient(circle,#718ba644,#1c2837 70%)}
 </style>
 
+
+<style id="vek-district-scenes-restored-v8">
+/* Prefer the full-resolution district paintings over the small multi-scene atlas for district hero panels. */
+#adventure .atlas-mission.station,
+#missionArea .atlas-mission.station{
+  background-image:linear-gradient(180deg,#07100b12 0%,#07100b24 48%,#07100bd9 100%),url("./assets/location-station.webp")!important;
+  background-size:cover!important;background-position:center 44%!important;
+}
+#adventure .atlas-mission.market,
+#missionArea .atlas-mission.market{
+  background-image:linear-gradient(180deg,#07100b12 0%,#07100b24 48%,#07100bd9 100%),url("./assets/location-market.webp")!important;
+  background-size:cover!important;background-position:center 44%!important;
+}
+#adventure .atlas-mission.park,
+#missionArea .atlas-mission.park{
+  background-image:linear-gradient(180deg,#07100b12 0%,#07100b24 48%,#07100bd9 100%),url("./assets/location-park.webp")!important;
+  background-size:cover!important;background-position:center 44%!important;
+}
+#adventure .atlas-mission.factory,
+#missionArea .atlas-mission.factory{
+  background-image:linear-gradient(180deg,#07100b12 0%,#07100b24 48%,#07100bd9 100%),url("./assets/location-factory.webp")!important;
+  background-size:cover!important;background-position:center 44%!important;
+}
+#missionArea .location-card .atlas-mission{height:clamp(210px,58vw,300px)!important;filter:saturate(.92) contrast(1.1)!important}
+@media(max-width:430px){#missionArea .location-card .atlas-mission{height:224px!important}}
+</style>
+<style id="vek-combat-creature-stage-v8">
+/* Give each individual creature portrait enough screen presence in the compact combat HUD. */
+.combat-enemy-art:not(.boss-art){
+  min-height:0!important;aspect-ratio:1/1.12!important;
+  border:1px solid #9a956b!important;border-radius:12px!important;
+  background:radial-gradient(ellipse at 50% 42%,#9a956b25 0%,#263329 48%,#0a100d 100%)!important;
+  box-shadow:inset 0 0 24px #d2c49a18,0 8px 18px #0009!important;
+}
+.combat-enemy-art:not(.boss-art) .combat-enemy-sprite{
+  position:absolute!important;left:-14%!important;top:-14%!important;
+  width:128%!important;height:128%!important;max-width:none!important;max-height:none!important;
+  object-fit:contain!important;object-position:center!important;
+  filter:drop-shadow(0 10px 12px #000c) saturate(1.08) contrast(1.06)!important;
+}
+@media(max-width:600px){
+  .combat-enemy{grid-template-columns:112px minmax(0,1fr)!important;column-gap:11px!important}
+  .combat-enemy-art:not(.boss-art){grid-column:1!important;grid-row:1/5!important;width:112px!important;height:136px!important}
+}
+@media(max-width:380px){
+  .combat-enemy{grid-template-columns:98px minmax(0,1fr)!important;column-gap:8px!important}
+  .combat-enemy-art:not(.boss-art){width:98px!important;height:122px!important}
+}
+@media(min-width:700px){
+  .combat-enemy-art:not(.boss-art){min-height:220px!important;height:230px!important}
+}
+@media(prefers-reduced-motion:reduce){.combat-enemy-art:not(.boss-art) .combat-enemy-sprite{transition:none!important}}
+</style>
+
 </body>
 </html>
