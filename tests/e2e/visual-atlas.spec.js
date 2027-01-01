@@ -152,3 +152,24 @@ test('all sixteen individual combat creature illustrations load and render', asy
   }
   await page.locator('#enemy-atlas-visual-check').screenshot({path:testInfo.outputPath('combat-atlas-cells.png'),animations:'disabled'});
 });
+
+
+test('district hero panels use the full-resolution local paintings', async ({ page }) => {
+  await page.goto('/');
+  const regions = ['station', 'market', 'park', 'factory'];
+  const styles = await page.evaluate(regions => regions.map(region => {
+    const node = document.createElement('div');
+    node.className = 'atlas-mission ' + region;
+    document.querySelector('#adventure')?.appendChild(node);
+    const style = getComputedStyle(node);
+    const result = { region, image: style.backgroundImage, size: style.backgroundSize };
+    node.remove();
+    return result;
+  }), regions);
+  for (const item of styles) {
+    expect(item.image).toContain('location-' + item.region + '.webp');
+    expect(item.size).toBe('cover');
+    const response = await page.request.get('/assets/location-' + item.region + '.webp');
+    expect(response.ok(), item.region + ' district painting').toBeTruthy();
+  }
+});
