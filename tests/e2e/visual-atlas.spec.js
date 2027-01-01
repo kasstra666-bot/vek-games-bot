@@ -49,7 +49,10 @@ test('combat art selects the correct enemy region and boss phase atlas', async (
     const normal = [0, 4, 8, 12].map(index => {
       const host = document.createElement('div');
       host.innerHTML = window.combatArtMarkup({ name: 'Проверка', artIndex: index });
-      return [...host.firstElementChild.classList];
+      return {
+        classes: [...host.firstElementChild.classList],
+        src: host.firstElementChild.querySelector('img')?.getAttribute('src') || ''
+      };
     });
     const boss = document.createElement('div');
     boss.innerHTML = window.combatArtMarkup({
@@ -58,8 +61,14 @@ test('combat art selects the correct enemy region and boss phase atlas', async (
     return { normal, boss: [...boss.firstElementChild.classList], phase: boss.firstElementChild.dataset.bossPhase };
   });
   for (const [i, region] of ['enemy-station', 'enemy-market', 'enemy-park', 'enemy-factory'].entries()) {
-    expect(mapping.normal[i]).toContain(region);
+    expect(mapping.normal[i].classes).toContain(region);
   }
+  expect(mapping.normal.map(item => item.src)).toEqual([
+    './assets/enemies/enemy-01.svg',
+    './assets/enemies/enemy-05.svg',
+    './assets/enemies/enemy-09.svg',
+    './assets/enemies/enemy-13.svg'
+  ]);
   expect(mapping.boss).toContain('boss-art');
   expect(mapping.boss).toContain('boss-factory');
   expect(mapping.boss).toContain('boss-phase-3');
