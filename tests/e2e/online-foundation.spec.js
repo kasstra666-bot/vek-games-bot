@@ -403,7 +403,7 @@ test('Telegram campaign final mission starts a server-authored story boss', asyn
   }));
   const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
     inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
-    artifacts:[],story:{chapter:1,step:3,clues:['a','b','c'],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
+    tutorialCompleted:true,tutorialStep:0,artifacts:[],story:{chapter:1,step:3,clues:['a','b','c'],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
   await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:3,updatedAt:1},snapshot:starter}}));
   await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
   let startPayload=null;
