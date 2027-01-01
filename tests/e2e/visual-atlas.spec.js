@@ -206,3 +206,62 @@ test('live combat markup crops the detailed sixteen-creature sheet by enemy inde
     expect(item.height).toBeGreaterThan(500);
   }
 });
+
+
+test('all twelve boss phase portraits render from the local 4-by-3 atlas', async ({ page }, testInfo) => {
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    const host = document.createElement('section');
+    host.id = 'boss-phase-visual-check';
+    host.style.cssText = 'position:fixed;inset:0;z-index:999999;overflow:auto;background:#080d0b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px;box-sizing:border-box;align-content:start';
+    document.body.appendChild(host);
+    const records = [];
+    for (const [region, bossName] of [['station','Нулевой сигнал'],['market','Стеклянная вдова'],['park','Корневой святой'],['factory','Колосс печи']]) {
+      for (let phase = 1; phase <= 3; phase += 1) {
+        const card = document.createElement('article');
+        card.style.cssText = 'min-width:0;padding:6px;border:1px solid #6b765d;border-radius:8px;background:#172019;color:#eee8d4;font:10px system-ui';
+        const title = document.createElement('b');
+        title.textContent = region.toUpperCase() + ' · ФАЗА ' + phase;
+        title.style.cssText = 'display:block;margin-bottom:5px';
+        card.appendChild(title);
+        const markup = document.createElement('div');
+        markup.innerHTML = window.combatArtMarkup({
+          name: bossName, boss: true, bossRegion: region, phase, artIndex: 0
+        });
+        const art = markup.firstElementChild;
+        art.style.cssText += ';width:100%;height:auto;min-height:0;aspect-ratio:1/1';
+        card.appendChild(art);
+        host.appendChild(card);
+        const image = art.querySelector('img.combat-boss-sprite');
+        if (image) await image.decode();
+        const artRect = art.getBoundingClientRect();
+        const imageRect = image?.getBoundingClientRect();
+        const style = image ? getComputedStyle(image) : null;
+        records.push({
+          region, phase,
+          src: image?.getAttribute('src') || '',
+          naturalWidth: image?.naturalWidth || 0,
+          naturalHeight: image?.naturalHeight || 0,
+          paintedArea: imageRect ? Math.round(imageRect.width * imageRect.height) : 0,
+          frameArea: Math.round(artRect.width * artRect.height),
+          transform: style?.transform || '',
+          backgroundImage: getComputedStyle(art).backgroundImage
+        });
+      }
+    }
+    return records;
+  });
+  expect(result).toHaveLength(12);
+  for (const item of result) {
+    expect(item.src).toContain('/assets/boss-phase-atlas.svg');
+    expect(item.naturalWidth).toBe(1200);
+    expect(item.naturalHeight).toBe(900);
+    expect(item.paintedArea).toBeGreaterThan(item.frameArea * 10);
+    expect(item.backgroundImage).toBe('none');
+    expect(item.transform).not.toBe('none');
+  }
+  await page.locator('#boss-phase-visual-check').screenshot({
+    path: testInfo.outputPath('boss-phase-atlas-12-portraits.png'),
+    animations: 'disabled'
+  });
+});
