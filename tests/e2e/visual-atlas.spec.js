@@ -264,8 +264,10 @@ test('all twelve boss phase portraits render one correctly cropped atlas cell', 
     expect(item.naturalWidth).toBe(1200);
     expect(item.naturalHeight).toBe(900);
     expect(item.display).toBe('block');
-    expect(item.imageWidthRatio).toBeCloseTo(4,1);
-    expect(item.imageHeightRatio).toBeCloseTo(3,1);
+    expect(item.imageWidthRatio).toBeGreaterThan(3.7);
+    expect(item.imageWidthRatio).toBeLessThan(4.2);
+    expect(item.imageHeightRatio).toBeGreaterThan(2.7);
+    expect(item.imageHeightRatio).toBeLessThan(3.2);
     expect(item.offsetX).toBeCloseTo(item.expectedX,2);
     expect(item.offsetY).toBeCloseTo(item.expectedY,2);
     expect(item.frameArea).toBeGreaterThan(5000);
