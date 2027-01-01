@@ -173,3 +173,36 @@ test('district hero panels use the full-resolution local paintings', async ({ pa
     expect(response.ok(), item.region + ' district painting').toBeTruthy();
   }
 });
+
+
+test('live combat markup crops the detailed sixteen-creature sheet by enemy index', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    const records = [];
+    for (let index = 0; index < 16; index += 1) {
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:120px;height:120px;overflow:hidden';
+      host.innerHTML = window.combatArtMarkup({ name: 'Тест', artIndex: index });
+      document.body.appendChild(host);
+      const image = host.querySelector('img');
+      await image.decode();
+      records.push({
+        index,
+        src: image.getAttribute('src'),
+        x: image.style.getPropertyValue('--enemy-x'),
+        y: image.style.getPropertyValue('--enemy-y'),
+        width: image.naturalWidth,
+        height: image.naturalHeight
+      });
+      host.remove();
+    }
+    return records;
+  });
+  expect(result).toHaveLength(16);
+  expect(new Set(result.map(item => item.x + '|' + item.y)).size).toBe(16);
+  for (const item of result) {
+    expect(item.src).toContain('/assets/enemy-sheet.webp');
+    expect(item.width).toBeGreaterThan(500);
+    expect(item.height).toBeGreaterThan(500);
+  }
+});
