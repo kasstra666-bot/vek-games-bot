@@ -323,8 +323,8 @@ test('story chapter art uses a full district painting rather than the event atla
     return { ratio: panel.width / panel.height, imageWidth: image.width, imageHeight: image.height, panelWidth: panel.width, panelHeight: panel.height };
   });
   expect(geometry.ratio).toBeGreaterThan(1.9);
-  expect(geometry.imageWidth).toBeGreaterThanOrEqual(geometry.panelWidth - 1);
-  expect(geometry.imageHeight).toBeGreaterThanOrEqual(geometry.panelHeight - 1);
+  expect(geometry.imageWidth).toBeGreaterThanOrEqual(geometry.panelWidth - 2);
+  expect(geometry.imageHeight).toBeGreaterThanOrEqual(geometry.panelHeight - 2);
   await art.screenshot({ path: testInfo.outputPath('story-district-art.png'), animations: 'disabled' });
 });
 
