@@ -5679,5 +5679,29 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 }
 </style>
 
+
+<style id="vek-boss-atlas-priority-fix-v10">
+/* The phase atlas must win over legacy remote boss sprite layers. */
+.combat-enemy-art.boss-art.boss-station,
+.combat-enemy-art.boss-art.boss-market,
+.combat-enemy-art.boss-art.boss-park,
+.combat-enemy-art.boss-art.boss-factory{
+ background-image:url("./assets/boss-phase-atlas.svg")!important;
+ background-size:400% 300%!important;
+ background-repeat:no-repeat!important;
+}
+.combat-enemy-art.boss-art.boss-station.boss-phase-1{background-position:0% 0%!important}
+.combat-enemy-art.boss-art.boss-station.boss-phase-2{background-position:0% 50%!important}
+.combat-enemy-art.boss-art.boss-station.boss-phase-3{background-position:0% 100%!important}
+.combat-enemy-art.boss-art.boss-market.boss-phase-1{background-position:33.333% 0%!important}
+.combat-enemy-art.boss-art.boss-market.boss-phase-2{background-position:33.333% 50%!important}
+.combat-enemy-art.boss-art.boss-market.boss-phase-3{background-position:33.333% 100%!important}
+.combat-enemy-art.boss-art.boss-park.boss-phase-1{background-position:66.667% 0%!important}
+.combat-enemy-art.boss-art.boss-park.boss-phase-2{background-position:66.667% 50%!important}
+.combat-enemy-art.boss-art.boss-park.boss-phase-3{background-position:66.667% 100%!important}
+.combat-enemy-art.boss-art.boss-factory.boss-phase-1{background-position:100% 0%!important}
+.combat-enemy-art.boss-art.boss-factory.boss-phase-2{background-position:100% 50%!important}
+.combat-enemy-art.boss-art.boss-factory.boss-phase-3{background-position:100% 100%!important}
+</style>
 </body>
 </html>
