@@ -347,6 +347,18 @@ test('clean-start Telegram player gets server combat without importing any local
   await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
   await page.locator('#missionArea .mission-option').first().click();
   await page.getByRole('button',{name:/Вступить в бой/}).click();
+  if(testInfo.project.name.includes('mobile')) {
+    const finalCommand=page.locator('#missionArea .combat-actions button').last();
+    await finalCommand.scrollIntoViewIfNeeded();
+    const clearance=await page.evaluate(()=>{
+      const button=document.querySelector('#missionArea .combat-actions button:last-child');
+      const nav=document.querySelector('.nav');
+      const b=button?.getBoundingClientRect(),n=nav?.getBoundingClientRect();
+      return {buttonBottom:b?.bottom||0,navTop:n?.top||0,paddingBottom:parseFloat(getComputedStyle(document.querySelector('.app')).paddingBottom)};
+    });
+    expect(clearance.paddingBottom).toBeGreaterThanOrEqual(116);
+    expect(clearance.buttonBottom).toBeLessThanOrEqual(clearance.navTop+1);
+  }
   await page.locator('#missionArea').screenshot({path:testInfo.outputPath('combat-before-turn.png'),animations:'disabled'});
   const enemyArtDiagnostics = await page.locator('#missionArea .combat-enemy-art').evaluate(async element => {
     const image = element.querySelector('.combat-enemy-sprite');
