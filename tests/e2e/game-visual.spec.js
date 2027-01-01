@@ -290,3 +290,74 @@ test('personal character page is isolated from social systems',async({page})=>{
   await expect(page.locator('#network #socialPanel')).toHaveCount(1);
   await expect(page.locator('#playerprofile #publicProfileContent')).toHaveCount(1);
 });
+
+
+test('mobile home seal never overlaps the shelter title', async ({ page }) => {
+  await page.goto('/');
+  if ((page.viewportSize()?.width || 0) > 650) test.skip();
+  const geometry = await page.evaluate(() => {
+    const title = document.querySelector('.command-home-copy h1').getBoundingClientRect();
+    const seal = document.querySelector('.command-home-seal').getBoundingClientRect();
+    return {
+      overlap: title.left < seal.right && title.right > seal.left &&
+        title.top < seal.bottom && title.bottom > seal.top,
+      titleRight: title.right, sealLeft: seal.left,
+      titleWidth: title.width, sealWidth: seal.width
+    };
+  });
+  expect(geometry.overlap, JSON.stringify(geometry)).toBeFalsy();
+});
+
+test('story chapter art uses a full district painting rather than the event atlas', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="story"]').click();
+  const art = page.locator('#storyContent .story-chapter-art');
+  await expect(art).toBeVisible();
+  const image = art.locator('img');
+  await expect(image).toHaveAttribute('src', /assets\/location-station\.webp/);
+  await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+  const geometry = await art.evaluate(node => {
+    const panel = node.getBoundingClientRect();
+    const image = node.querySelector('img').getBoundingClientRect();
+    return { ratio: panel.width / panel.height, imageWidth: image.width, imageHeight: image.height, panelWidth: panel.width, panelHeight: panel.height };
+  });
+  expect(geometry.ratio).toBeGreaterThan(1.9);
+  expect(geometry.imageWidth).toBeGreaterThanOrEqual(geometry.panelWidth - 1);
+  expect(geometry.imageHeight).toBeGreaterThanOrEqual(geometry.panelHeight - 1);
+  await art.screenshot({ path: testInfo.outputPath('story-district-art.png'), animations: 'disabled' });
+});
+
+test('active mobile combat compresses the district header without hiding navigation', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    show('adventure');
+    window.openRegionFromMap('station');
+    const area = document.getElementById('missionArea');
+    const combat = document.createElement('div');
+    combat.className = 'combat-box';
+    combat.setAttribute('aria-hidden', 'true');
+    area.appendChild(combat);
+  });
+  const card = page.locator('#missionArea .location-card');
+  await expect(card).toBeVisible();
+  const result = await card.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    const art = node.querySelector('.atlas-mission').getBoundingClientRect();
+    const mapButton = node.querySelector('.location-overlay .back');
+    return {
+      height: rect.height,
+      columns: style.gridTemplateColumns,
+      artHeight: art.height,
+      mapButtonVisible: !!mapButton && getComputedStyle(mapButton).display !== 'none',
+      mapButtonText: mapButton?.textContent || ''
+    };
+  });
+  if ((page.viewportSize()?.width || 0) <= 600) {
+    expect(result.height).toBeLessThan(150);
+    expect(result.artHeight).toBeGreaterThan(0);
+    expect(result.mapButtonVisible).toBeTruthy();
+    expect(result.mapButtonText).toContain('карту');
+  }
+});
