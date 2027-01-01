@@ -361,3 +361,47 @@ test('active mobile combat compresses the district header without hiding navigat
     expect(result.mapButtonText).toContain('карту');
   }
 });
+
+
+test('class portraits preserve their square atlas cells on phone and desktop', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="profile"]').click();
+  const ratios = await page.locator('#profile .class-card .class-art').evaluateAll(nodes =>
+    nodes.map(node => {
+      const rect = node.getBoundingClientRect();
+      return { width: rect.width, height: rect.height, ratio: rect.width / rect.height };
+    })
+  );
+  expect(ratios).toHaveLength(4);
+  for (const item of ratios) {
+    expect(item.width).toBeGreaterThan(40);
+    expect(item.height).toBeGreaterThan(40);
+    expect(item.ratio).toBeGreaterThan(0.9);
+    expect(item.ratio).toBeLessThan(1.1);
+  }
+});
+
+test('shelter staff portraits render as four distinct local character dossiers', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.nav button[data-page="shelter"]').click();
+  const portraits = await page.locator('#shelterStaff .shelter-staff-person > span.staff-portrait').evaluateAll(nodes =>
+    nodes.map(node => {
+      const rect = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return {
+        width: rect.width,
+        height: rect.height,
+        position: style.backgroundPosition,
+        image: style.backgroundImage
+      };
+    })
+  );
+  expect(portraits).toHaveLength(4);
+  expect(new Set(portraits.map(item => item.position)).size).toBe(4);
+  for (const portrait of portraits) {
+    expect(portrait.width).toBeGreaterThanOrEqual(60);
+    expect(portrait.height).toBeGreaterThanOrEqual(80);
+    expect(portrait.image).toContain('shelter-personnel-atlas.svg');
+  }
+});
