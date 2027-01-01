@@ -2543,6 +2543,25 @@ button:focus-visible,[role="button"]:focus-visible{
 @media(prefers-reduced-motion:reduce){
   .talent-node,.skill-card,.class-card .class-art{transition:none!important}
 }
+/* Compact inventory rows; keep full stats available on demand. */
+#inventory #inventoryList>.item{align-items:center;gap:8px;padding:8px 0;margin:5px 0}
+#inventory #inventoryList>.item .item-art{width:50px;height:50px;flex:0 0 50px}
+#inventory #inventoryList>.item .item-info{min-width:0}
+#inventory #inventoryList>.item .item-info>b{display:block;line-height:1.25}
+#inventory #inventoryList>.item .item-info>small{margin-top:2px;line-height:1.25}
+#inventory #inventoryList .item-details{margin-top:5px;border-top:1px solid #334333;padding-top:4px}
+#inventory #inventoryList .item-details>summary{cursor:pointer;list-style:none;color:#b9c68d;font-size:8px;font-weight:900;letter-spacing:.55px}
+#inventory #inventoryList .item-details>summary::-webkit-details-marker{display:none}
+#inventory #inventoryList .item-details>summary:after{content:'＋';float:right;color:#d4bd7d}
+#inventory #inventoryList .item-details[open]>summary:after{content:'−'}
+#inventory #inventoryList .item-details>small{display:block;margin-top:5px;font-size:9px;line-height:1.35;color:#aeb9a5}
+#inventory #inventoryList .item-details .gear-comparison{margin-top:6px}
+@media(max-width:430px){
+ #inventory #inventoryList>.item{gap:7px;padding:7px 0}
+ #inventory #inventoryList>.item .item-art{width:46px;height:46px;flex-basis:46px}
+ #inventory #inventoryList .gear-actions{min-width:58px}
+ #inventory #inventoryList .gear-actions .equip-btn{min-height:30px;padding:5px 6px;font-size:9px}
+}
 </style>
 </head>
 <body><main class="app">
@@ -4484,7 +4503,7 @@ function renderInventory(){
  const rarityOrder={common:1,uncommon:2,rare:3,epic:4,legendary:5};
  const gearScore=it=>['strength','defense','agility','health'].reduce((n,key)=>n+(it.bonus?.[key]||0),0);
  filteredEntries.sort((a,b)=>{const ia=itemInfo[a[0]]||{},ib=itemInfo[b[0]]||{};if(inventorySortMode==='rarity')return (rarityOrder[ib.rarity]||0)-(rarityOrder[ia.rarity]||0)||ia.name?.localeCompare(ib.name||'')||0;if(inventorySortMode==='power')return (gearScore(ib)-gearScore(ia))||((rarityOrder[ib.rarity]||0)-(rarityOrder[ia.rarity]||0));if(inventorySortMode==='slot')return (ia.slot||'zzz').localeCompare(ib.slot||'zzz')||(ia.name||a[0]).localeCompare(ib.name||b[0]);return (ia.name||a[0]).localeCompare(ib.name||b[0])});
- const inventoryHtml=filteredEntries.map(([k,v])=>{const it=itemInfo[k]||{name:k,icon:'📦',rarity:'common',type:'Предмет'},rr=rarityInfo[it.rarity]||rarityInfo.common;const compare=it.slot?gearComparisonMarkup(k):'';return '<div class="item'+(it.gearArt?' gear-item gear-item-v'+it.gearVariant:'')+'"><div class="item-art">'+itemArt(it,k)+'</div><div class="item-info"><b>'+it.name+'</b><small>'+it.type+' · <span class="rarity '+rr.cls+'">'+rr.name+'</span></small>'+(it.gearArt?'<span class="gear-archetype-tag v'+it.gearVariant+'">'+['⚡ РАЗВЕДЧИК','⚒ СБОРЩИК','⬟ СТРАЖ'][it.gearVariant]+'</span>':'')+'<small>'+(it.desc||'')+'</small><small>'+bonusText(it.bonus)+'</small><small>'+gearEffectsText(it.gearEffects)+'</small><small>Комплект: '+(it.gearSetName||'—')+'</small>'+compare+'</div>'+(it.slot?'<div class="gear-actions"><button class="equip-btn" onclick="equip(&quot;'+k+'&quot;)">Надеть</button></div>':(['medkit','bandage','herb','water'].includes(k)?'<div class="gear-actions"><b>×'+v+'</b><button class="equip-btn" onclick="useItem(&quot;'+k+'&quot;)">Использовать</button></div>':'<div class="gear-actions"><b>×'+v+'</b></div>'))+'</div>'}).join('');
+ const inventoryHtml=filteredEntries.map(([k,v])=>{const it=itemInfo[k]||{name:k,icon:'📦',rarity:'common',type:'Предмет'},rr=rarityInfo[it.rarity]||rarityInfo.common;const compare=it.slot?gearComparisonMarkup(k):'';return '<div class="item'+(it.gearArt?' gear-item gear-item-v'+it.gearVariant:'')+'"><div class="item-art">'+itemArt(it,k)+'</div><div class="item-info"><b>'+it.name+'</b><small>'+it.type+' · <span class="rarity '+rr.cls+'">'+rr.name+'</span></small>'+(it.gearArt?'<span class="gear-archetype-tag v'+it.gearVariant+'">'+['⚡ РАЗВЕДЧИК','⚒ СБОРЩИК','⬟ СТРАЖ'][it.gearVariant]+'</span>':'')+'<details class="item-details"><summary>ХАРАКТЕРИСТИКИ И СРАВНЕНИЕ</summary><small>'+(it.desc||'')+'</small><small>'+bonusText(it.bonus)+'</small><small>'+gearEffectsText(it.gearEffects)+'</small><small>Комплект: '+(it.gearSetName||'—')+'</small>'+compare+'</details></div>'+(it.slot?'<div class="gear-actions"><button class="equip-btn" onclick="equip(&quot;'+k+'&quot;)">Надеть</button></div>':(['medkit','bandage','herb','water'].includes(k)?'<div class="gear-actions"><b>×'+v+'</b><button class="equip-btn" onclick="useItem(&quot;'+k+'&quot;)">Использовать</button></div>':'<div class="gear-actions"><b>×'+v+'</b></div>'))+'</div>'}).join('');
  const sortBar='<div class="inventory-sort"><label for="inventorySort">СОРТИРОВКА</label><select id="inventorySort" onchange="setInventorySort(this.value)"><option value="slot" '+(inventorySortMode==='slot'?'selected':'')+'>По типу снаряжения</option><option value="rarity" '+(inventorySortMode==='rarity'?'selected':'')+'>По редкости</option><option value="power" '+(inventorySortMode==='power'?'selected':'')+'>По сумме характеристик</option><option value="name" '+(inventorySortMode==='name'?'selected':'')+'>По названию</option></select><small>Стрелки показывают разницу с надетым предметом того же слота.</small></div>';
  document.getElementById('inventoryList').innerHTML=artifactPanel+sortBar+(inventoryHtml||'<p class="muted">По выбранной категории предметов нет.</p>');
 }
