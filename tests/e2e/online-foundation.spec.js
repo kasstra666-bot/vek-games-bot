@@ -358,10 +358,10 @@ test('clean-start Telegram player gets server combat without importing any local
     const style=image?getComputedStyle(image):null;
     return {className:element.className,artIndex:element.dataset.artIndex,imageSrc:image?.getAttribute('src'),imageComplete:image?.complete,naturalWidth:image?.naturalWidth,naturalHeight:image?.naturalHeight,imageWidth:image?Math.round(image.getBoundingClientRect().width):0,imageHeight:image?Math.round(image.getBoundingClientRect().height):0,opacity:style?.opacity,visibility:style?.visibility,display:style?.display,width:Math.round(rect.width),height:Math.round(rect.height)};
   });
-  expect(enemyArtDiagnostics.imageSrc, 'live enemy must use the detailed local creature sheet: ' + JSON.stringify(enemyArtDiagnostics)).toBe('./assets/enemy-sheet.webp');
+  expect(enemyArtDiagnostics.imageSrc, 'live enemy must use its unique authored local portrait: ' + JSON.stringify(enemyArtDiagnostics)).toBe('./assets/enemies/enemy-01.svg');
   expect(enemyArtDiagnostics.imageComplete).toBeTruthy();
-  expect(enemyArtDiagnostics.naturalWidth).toBe(768);
-  expect(enemyArtDiagnostics.naturalHeight).toBe(768);
+  expect(enemyArtDiagnostics.naturalWidth).toBe(600);
+  expect(enemyArtDiagnostics.naturalHeight).toBe(600);
   expect(enemyArtDiagnostics.imageWidth).toBeGreaterThan(40);
   expect(enemyArtDiagnostics.imageHeight).toBeGreaterThan(40);
   if(testInfo.project.name.includes('mobile')) {
