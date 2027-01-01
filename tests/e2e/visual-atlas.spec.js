@@ -220,7 +220,7 @@ test('all twelve boss phase portraits render from the local 4-by-3 atlas', async
     const host = document.createElement('section');
     host.id = 'boss-phase-visual-check';
     host.style.cssText = 'position:fixed;inset:0;z-index:999999;overflow:auto;background:#080d0b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px;box-sizing:border-box;align-content:start';
-    document.body.appendChild(host);
+    document.querySelector('#adventure').appendChild(host);
     const records = [];
     for (const [region, bossName] of [['station','Нулевой сигнал'],['market','Стеклянная вдова'],['park','Корневой святой'],['factory','Колосс печи']]) {
       for (let phase = 1; phase <= 3; phase += 1) {
@@ -263,7 +263,7 @@ test('all twelve boss phase portraits render from the local 4-by-3 atlas', async
     expect(item.naturalWidth).toBe(1200);
     expect(item.naturalHeight).toBe(900);
     expect(item.paintedArea).toBeGreaterThan(item.frameArea * 10);
-    expect(item.backgroundImage === 'none' || item.backgroundImage.includes('boss-phase-atlas.svg')).toBeTruthy();
+    expect(item.backgroundImage).toBe('none');
     expect(item.transform).not.toBe('none');
   }
   await page.locator('#boss-phase-visual-check').screenshot({
