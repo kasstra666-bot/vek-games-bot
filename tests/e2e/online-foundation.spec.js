@@ -366,9 +366,9 @@ test('clean-start Telegram player gets server combat without importing any local
   expect(enemyArtDiagnostics.imageHeight).toBeGreaterThan(40);
   if(testInfo.project.name.includes('mobile')) {
     expect(enemyArtDiagnostics.width).toBeLessThanOrEqual(120);
-    expect(enemyArtDiagnostics.height).toBeGreaterThanOrEqual(180);
-    expect(enemyArtDiagnostics.height).toBeLessThanOrEqual(250);
-    expect(enemyArtDiagnostics.height / enemyArtDiagnostics.width).toBeGreaterThanOrEqual(1.5);
+    expect(enemyArtDiagnostics.height).toBeGreaterThanOrEqual(98);
+    expect(enemyArtDiagnostics.height).toBeLessThanOrEqual(120);
+    expect(Math.abs(enemyArtDiagnostics.height / enemyArtDiagnostics.width - 1)).toBeLessThanOrEqual(.1);
   } else {
     expect(Math.abs(enemyArtDiagnostics.width-enemyArtDiagnostics.height)).toBeLessThanOrEqual(1);
   }
