@@ -5934,5 +5934,24 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 #storyContent .story-mission-card:first-of-type:before{display:none!important;content:none!important}
 </style>
 
+
+<style id="vek-boss-image-cell-crop-2027-01">
+/* Crop the 4 × 3 boss atlas with one real image element. Percentage translation is
+   relative to the 400% × 300% sprite itself, so every boss/phase shows exactly one tile. */
+#adventure .combat-enemy-art.boss-art{
+ background-image:none!important;background-size:auto!important;background-position:initial!important;
+}
+#adventure .combat-enemy-art.boss-art .combat-boss-sprite{
+ position:absolute!important;left:0!important;top:0!important;display:block!important;
+ width:400%!important;height:300%!important;min-width:0!important;min-height:0!important;
+ max-width:none!important;max-height:none!important;object-fit:fill!important;
+ object-position:left top!important;transform-origin:top left!important;
+ transform:translate(var(--boss-x,0%),var(--boss-y,0%))!important;
+ padding:0!important;border:0!important;border-radius:0!important;
+ pointer-events:none!important;user-select:none!important;z-index:0!important;
+ filter:drop-shadow(0 10px 12px #000d) saturate(1.12) contrast(1.14)!important;
+}
+</style>
+
 </body>
 </html>
