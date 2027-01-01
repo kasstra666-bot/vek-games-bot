@@ -425,11 +425,23 @@ test('Telegram campaign final mission starts a server-authored story boss', asyn
   expect(combat).toEqual({boss:true,name:'Смотритель Нулевой платформы',artIndex:3});
   const bossArt=page.locator('#missionArea .combat-enemy-art.boss-art');
   await expect(bossArt).toBeVisible();
-  const renderedBoss=await bossArt.evaluate(el=>({backgroundImage:getComputedStyle(el).backgroundImage,backgroundSize:getComputedStyle(el).backgroundSize,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height}));
-  expect(renderedBoss.backgroundImage).toContain('boss-phase-atlas.svg');
-  expect(renderedBoss.backgroundImage).not.toContain('enemy-sheet.webp');
-  expect(renderedBoss.backgroundSize).toContain('400% 300%');
+  const renderedBoss=await bossArt.evaluate(async el=>{
+    const image=el.querySelector('img.combat-boss-sprite');
+    if(image&&!image.complete)await new Promise((resolve,reject)=>{image.addEventListener('load',resolve,{once:true});image.addEventListener('error',reject,{once:true})});
+    const imageRect=image?.getBoundingClientRect(),frame=el.getBoundingClientRect();
+    return {backgroundImage:getComputedStyle(el).backgroundImage,backgroundSize:getComputedStyle(image||el).backgroundSize,src:image?.getAttribute('src'),complete:image?.complete,naturalWidth:image?.naturalWidth,naturalHeight:image?.naturalHeight,imageWidth:imageRect?.width||0,imageHeight:imageRect?.height||0,width:frame.width,height:frame.height,phase:el.dataset.bossPhase,region:el.dataset.bossRegion};
+  });
+  expect(renderedBoss.src,'boss must use the dedicated 12-frame local atlas: '+JSON.stringify(renderedBoss)).toBe('./assets/boss-phase-atlas.svg');
+  expect(renderedBoss.complete).toBeTruthy();
+  expect(renderedBoss.naturalWidth).toBe(1200);
+  expect(renderedBoss.naturalHeight).toBe(900);
+  expect(renderedBoss.backgroundImage).toBe('none');
+  expect(renderedBoss.imageWidth).toBeGreaterThan(renderedBoss.width*3.5);
+  expect(renderedBoss.imageHeight).toBeGreaterThan(renderedBoss.height*2.5);
   expect(renderedBoss.width).toBeGreaterThan(80);
+  expect(Number(renderedBoss.phase)).toBeGreaterThanOrEqual(1);
+  expect(Number(renderedBoss.phase)).toBeLessThanOrEqual(3);
+  expect(['station','market','park','factory']).toContain(renderedBoss.region);
   expect(renderedBoss.height).toBeGreaterThan(80);
   await page.locator('#missionArea').screenshot({path:testInfo.outputPath('boss-combat-before-turn.png'),animations:'disabled'});
 });
