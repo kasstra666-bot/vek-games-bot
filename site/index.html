@@ -5870,5 +5870,37 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 }
 </style>
 
+
+<style id="vek-boss-mobile-presence-2027-01">
+/* Bosses are the encounter's focal point: give their full illustrated silhouette more area
+   while keeping the name, health and combat controls in the adjacent column. */
+@media(max-width:600px){
+ #adventure .combat-enemy:has(.boss-art){
+  grid-template-columns:clamp(112px,34vw,136px) minmax(0,1fr)!important;
+  column-gap:10px!important;align-items:start!important;
+ }
+ #adventure .combat-enemy-art.boss-art{
+  grid-column:1!important;grid-row:1/6!important;
+  width:clamp(112px,34vw,136px)!important;
+  height:clamp(112px,34vw,136px)!important;
+  min-height:0!important;aspect-ratio:1/1!important;
+  border-width:2px!important;
+  box-shadow:0 0 0 3px #d5bd7130,inset 0 0 25px #e6d6a01c,0 10px 24px #000b!important;
+ }
+ #adventure .combat-enemy:has(.boss-art) .combat-enemy-name,
+ #adventure .combat-enemy:has(.boss-art) .combat-enemy-health,
+ #adventure .combat-enemy:has(.boss-art) .combat-enemy-description,
+ #adventure .combat-enemy:has(.boss-art) .combat-enemy-intent{grid-column:2!important;min-width:0!important}
+}
+@media(max-width:380px){
+ #adventure .combat-enemy:has(.boss-art){grid-template-columns:112px minmax(0,1fr)!important}
+ #adventure .combat-enemy-art.boss-art{width:112px!important;height:112px!important}
+}
+@media(min-width:700px){
+ #adventure .combat-enemy:has(.boss-art){grid-template-columns:minmax(230px,290px) minmax(0,1fr)!important;column-gap:18px!important}
+ #adventure .combat-enemy-art.boss-art{width:100%!important;height:auto!important;min-height:0!important;aspect-ratio:1/1!important}
+}
+</style>
+
 </body>
 </html>
