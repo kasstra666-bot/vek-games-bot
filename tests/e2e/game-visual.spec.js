@@ -436,3 +436,22 @@ test('boss combat portrait keeps a readable phase atlas beside the combat stats'
     expect(result.titleLeft).toBeGreaterThanOrEqual(result.artRight - 1);
   }
 });
+
+
+test('story briefing has no empty duplicate district banner above its text', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="story"]').click();
+  const result = await page.locator('#storyContent .story-mission-card').evaluate(card => {
+    const first = card.querySelector(':scope > small');
+    const cardRect = card.getBoundingClientRect();
+    const firstRect = first.getBoundingClientRect();
+    return {
+      topInset: firstRect.top - cardRect.top,
+      pseudoDisplay: getComputedStyle(card, '::before').display,
+      paddingTop: parseFloat(getComputedStyle(card).paddingTop)
+    };
+  });
+  expect(result.topInset).toBeLessThanOrEqual(32);
+  expect(result.pseudoDisplay).toBe('none');
+});
