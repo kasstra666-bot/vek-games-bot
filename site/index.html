@@ -5988,6 +5988,31 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 #adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-2{background-position:100% 50%!important}
 #adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-3{background-position:100% 100%!important}
 #adventure .combat-enemy-art.boss-art .combat-boss-sprite{display:none!important}
+
+/* Mobile density pass: keep inventory and workshop readable without long oversized cards. */
+@media(max-width:560px){
+ #inventoryList .item{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:start;gap:8px;padding:9px 0;margin:5px 0}
+ #inventoryList .item-art{width:42px;height:42px;min-width:42px;flex-basis:42px;border-radius:10px}
+ #inventoryList .item-info{min-width:0}
+ #inventoryList .item-info>b{display:block;font-size:12px;line-height:1.25}
+ #inventoryList .item-info small{font-size:9px;line-height:1.35;margin-top:3px}
+ #inventoryList .gear-actions{grid-column:2;display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}
+ #inventoryList .gear-actions button{flex:1 1 92px;min-height:34px;padding:6px;font-size:10px}
+ .craft-resources{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .craft-resource{gap:7px;padding:8px;min-width:0}
+ .craft-resource .resource-icon{font-size:21px;flex:0 0 28px}
+ .craft-resource b{font-size:10px;line-height:1.25}
+ .craft-resource small{font-size:9px;line-height:1.25}
+ .craft-resource strong{font-size:15px}
+ .recipe-card{padding:10px;border-radius:12px}
+ .recipe-head{gap:8px;align-items:flex-start}
+ .recipe-icon{width:40px;height:40px;flex-basis:40px;font-size:23px;border-radius:10px}
+ .recipe-head b{font-size:12px;line-height:1.25}
+ .recipe-head small{font-size:9px;line-height:1.35}
+ .recipe-costs{gap:5px;margin:8px 0}
+ .recipe-cost{font-size:9px;padding:4px 6px}
+ .craft-btn{min-height:38px;font-size:11px}
+}
 </style>
 
 </body>
