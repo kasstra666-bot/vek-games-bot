@@ -2509,6 +2509,41 @@ button:focus-visible,[role="button"]:focus-visible{
 .combat-enemy-art:not(.boss-art).enemy-art-14{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:66.667% 100.000%!important;background-repeat:no-repeat!important}
 .combat-enemy-art:not(.boss-art).enemy-art-15{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:100.000% 100.000%!important;background-repeat:no-repeat!important}
 </style>
+<style id="vek-visual-finish-mobile-pass">
+/* Readable class portraits and connected talent nodes on narrow screens. */
+.class-card .class-art{
+  height:auto!important;min-height:96px;aspect-ratio:1.55/1;
+  background-size:100% 100%,400% 300%!important;
+  background-repeat:no-repeat!important;background-position:center,center 50%;
+  overflow:hidden;isolation:isolate;
+}
+.class-card{min-width:0;overflow:hidden}
+.talent-tree-map{align-items:stretch}
+.talent-branch{scroll-margin:12px}
+.talent-node{position:relative}
+.talent-node.unlocked .skill-card{background:linear-gradient(115deg,#202c22,#151d18)}
+.talent-node.locked .skill-card{background:linear-gradient(115deg,#1a211d,#121916)}
+.talent-connector{height:22px}
+.talent-connector:before{width:3px;box-shadow:0 0 8px #8fb89a55}
+.skill-card{min-height:112px}
+.skill-card button{min-height:30px;white-space:nowrap}
+@media(max-width:430px){
+  .class-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .class-card{padding:9px}
+  .class-card .class-art{min-height:88px;aspect-ratio:1.28/1}
+  .talent-branch{padding:10px 8px}
+  .talent-tier-nodes{gap:8px}
+  .talent-node .skill-card{min-height:126px;padding:8px 6px}
+  .talent-node .skill-card button{width:100%;font-size:9px}
+  .recipe-card{padding:10px;overflow:hidden}
+  .recipe-head{align-items:flex-start;gap:8px}
+  .recipe-icon{width:42px;height:42px;flex-basis:42px}
+  .recipe-costs{gap:5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .talent-node,.skill-card,.class-card .class-art{transition:none!important}
+}
+</style>
 </head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
