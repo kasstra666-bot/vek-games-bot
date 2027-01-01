@@ -5907,5 +5907,17 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 }
 </style>
 
+
+<style id="vek-combat-fixed-nav-clearance-2027-01">
+/* The fixed bottom dock overlays the document scrollport. Keep the final combat command
+   inside the safe visual area when Playwright or a player scrolls it into view. */
+@media(max-width:600px){
+ html{scroll-padding-bottom:calc(154px + env(safe-area-inset-bottom))!important}
+ body{scroll-padding-bottom:calc(154px + env(safe-area-inset-bottom))!important}
+ .app:has(#missionArea .combat-box){padding-bottom:calc(166px + env(safe-area-inset-bottom))!important}
+ #missionArea .combat-actions{scroll-margin-bottom:calc(154px + env(safe-area-inset-bottom))!important}
+}
+</style>
+
 </body>
 </html>
