@@ -5667,13 +5667,15 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
   pointer-events:none!important;user-select:none!important;
 }
 @media(max-width:600px){
- #adventure .combat-enemy-art:not(.boss-art),#missionArea .combat-enemy-art:not(.boss-art){width:112px!important;height:clamp(180px,58vw,250px)!important;min-height:0!important;aspect-ratio:auto!important}
+ .combat-enemy-art:not(.boss-art){width:112px!important;height:112px!important;min-height:0!important;aspect-ratio:1/1!important}
+ #adventure .combat-enemy-art[class*="enemy-art-"]{width:112px!important;height:clamp(180px,58vw,250px)!important;min-height:0!important;aspect-ratio:auto!important}
 }
 @media(max-width:380px){
- #adventure .combat-enemy-art:not(.boss-art),#missionArea .combat-enemy-art:not(.boss-art){width:98px!important;height:clamp(180px,58vw,250px)!important;min-height:0!important}
+ .combat-enemy-art:not(.boss-art){width:98px!important;height:98px!important;min-height:0!important}
+ #adventure .combat-enemy-art[class*="enemy-art-"]{width:98px!important;height:clamp(180px,58vw,250px)!important}
 }
 @media(min-width:700px){
- #adventure .combat-enemy-art:not(.boss-art),#missionArea .combat-enemy-art:not(.boss-art){height:220px!important;min-height:220px!important}
+ #adventure .combat-enemy-art[class*="enemy-art-"]{height:220px!important;min-height:220px!important}
 }
 </style>
 
