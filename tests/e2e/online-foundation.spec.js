@@ -365,7 +365,11 @@ test('clean-start Telegram player gets server combat without importing any local
   expect(enemyArtDiagnostics.imageWidth).toBeGreaterThan(40);
   expect(enemyArtDiagnostics.imageHeight).toBeGreaterThan(40);
   expect(Math.abs(enemyArtDiagnostics.width-enemyArtDiagnostics.height)).toBeLessThanOrEqual(1);
-  if(testInfo.project.name.includes('mobile')) expect(enemyArtDiagnostics.height).toBeLessThanOrEqual(120);
+  if(testInfo.project.name.includes('mobile')) {
+    expect(enemyArtDiagnostics.width).toBeLessThanOrEqual(120);
+    expect(enemyArtDiagnostics.height).toBeGreaterThanOrEqual(180);
+    expect(enemyArtDiagnostics.height).toBeLessThanOrEqual(250);
+  }
   expect(enemyArtDiagnostics.opacity).toBe('1');
   expect(enemyArtDiagnostics.visibility).toBe('visible');
   await page.locator('#missionArea .combat-enemy-art').screenshot({path:testInfo.outputPath('combat-enemy-art-only.png'),animations:'disabled'});
