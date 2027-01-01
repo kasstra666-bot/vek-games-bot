@@ -214,16 +214,16 @@ test('live combat markup maps each enemy to its unique authored local portrait',
   }
 });
 
-test('all twelve boss phase portraits use their exact tile in the local 4-by-3 atlas', async ({ page }, testInfo) => {
+test('all twelve boss phase portraits render one correctly cropped atlas cell', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.evaluate(() => show('adventure'));
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(async () => {
     const host = document.createElement('section');
     host.id = 'boss-phase-visual-check';
     host.style.cssText = 'position:fixed;inset:0;z-index:999999;overflow:auto;background:#080d0b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px;box-sizing:border-box;align-content:start';
     document.querySelector('#adventure').appendChild(host);
     const records = [];
-    const expectedX = {station:'0%',market:'33.333%',park:'66.667%',factory:'100%'};
+    const expectedColumn = {station:0,market:1,park:2,factory:3};
     for (const [region, bossName] of [['station','Нулевой сигнал'],['market','Стеклянная вдова'],['park','Корневой святой'],['factory','Колосс печи']]) {
       for (let phase = 1; phase <= 3; phase += 1) {
         const card = document.createElement('article');
@@ -238,15 +238,21 @@ test('all twelve boss phase portraits use their exact tile in the local 4-by-3 a
         art.style.cssText += ';width:100%;height:auto;min-height:0;aspect-ratio:1/1';
         card.appendChild(art);
         host.appendChild(card);
-        const rect=art.getBoundingClientRect(),style=getComputedStyle(art);
+        const sprite=art.querySelector('img.combat-boss-sprite');
+        await sprite.decode();
+        const rect=art.getBoundingClientRect(),imageRect=sprite.getBoundingClientRect(),style=getComputedStyle(sprite);
         records.push({
           region,phase,
-          backgroundImage:style.backgroundImage,
-          backgroundSize:style.backgroundSize,
-          backgroundPosition:style.backgroundPosition,
-          frameArea:Math.round(rect.width*rect.height),
-          legacyImageCount:art.querySelectorAll('img.combat-boss-sprite').length,
-          expectedPosition:expectedX[region]+' '+({1:'0%',2:'50%',3:'100%'}[phase])
+          src:sprite.getAttribute('src'),
+          naturalWidth:sprite.naturalWidth,naturalHeight:sprite.naturalHeight,
+          display:style.display,
+          imageWidthRatio:imageRect.width/rect.width,
+          imageHeightRatio:imageRect.height/rect.height,
+          offsetX:parseFloat(sprite.style.getPropertyValue('--boss-x')),
+          offsetY:parseFloat(sprite.style.getPropertyValue('--boss-y')),
+          expectedX:-expectedColumn[region]*25,
+          expectedY:-(phase-1)*100/3,
+          frameArea:Math.round(rect.width*rect.height)
         });
       }
     }
@@ -254,10 +260,14 @@ test('all twelve boss phase portraits use their exact tile in the local 4-by-3 a
   });
   expect(result).toHaveLength(12);
   for (const item of result) {
-    expect(item.backgroundImage).toContain('boss-phase-atlas.svg');
-    expect(item.backgroundSize).toContain('400% 300%');
-    expect(item.backgroundPosition.split(',').pop().trim()).toBe(item.expectedPosition);
-    expect(item.legacyImageCount).toBe(0);
+    expect(item.src).toBe('./assets/boss-phase-atlas.svg');
+    expect(item.naturalWidth).toBe(1200);
+    expect(item.naturalHeight).toBe(900);
+    expect(item.display).toBe('block');
+    expect(item.imageWidthRatio).toBeCloseTo(4,1);
+    expect(item.imageHeightRatio).toBeCloseTo(3,1);
+    expect(item.offsetX).toBeCloseTo(item.expectedX,2);
+    expect(item.offsetY).toBeCloseTo(item.expectedY,2);
     expect(item.frameArea).toBeGreaterThan(5000);
   }
   await page.locator('#boss-phase-visual-check').screenshot({
