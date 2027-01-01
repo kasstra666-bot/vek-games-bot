@@ -427,7 +427,8 @@ test('Telegram campaign final mission starts a server-authored story boss', asyn
   await expect(bossArt).toBeVisible();
   const renderedBoss=await bossArt.evaluate(el=>({backgroundImage:getComputedStyle(el).backgroundImage,backgroundSize:getComputedStyle(el).backgroundSize,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height}));
   expect(renderedBoss.backgroundImage).toContain('boss-phase-atlas.svg');
-  expect(renderedBoss.backgroundSize).toContain('400%');
+  expect(renderedBoss.backgroundImage).not.toContain('enemy-sheet.webp');
+  expect(renderedBoss.backgroundSize).toContain('400% 300%');
   expect(renderedBoss.width).toBeGreaterThan(80);
   expect(renderedBoss.height).toBeGreaterThan(80);
   await page.locator('#missionArea').screenshot({path:testInfo.outputPath('boss-combat-before-turn.png'),animations:'disabled'});
