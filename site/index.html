@@ -5774,5 +5774,19 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 }
 </style>
 
+<style id="vek-combat-art-legibility-2027-01">
+/* The authored SVG is square: do not letterbox it into the legacy portrait-shaped enemy frame. */
+@media(max-width:600px){
+ #adventure .combat-enemy-art[class*="enemy-art-"]{width:112px!important;height:112px!important;min-height:0!important;aspect-ratio:1/1!important}
+}
+@media(max-width:380px){
+ #adventure .combat-enemy-art[class*="enemy-art-"]{width:98px!important;height:98px!important;min-height:0!important}
+}
+/* Boss atlases are rendered once, by the cropped image element; remove the duplicate CSS background layer. */
+#adventure .combat-enemy-art.boss-art{background-image:none!important;background-size:auto!important;background-position:initial!important}
+#adventure .combat-enemy-art.boss-art .combat-boss-sprite{transform-origin:top left!important}
+#adventure .combat-enemy-art.boss-art.boss-phase-1 .combat-boss-sprite{transform:translate(var(--boss-x,0%),var(--boss-y,0%)) scale(1.18)!important}
+</style>
+
 </body>
 </html>
