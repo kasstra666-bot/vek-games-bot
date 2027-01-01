@@ -1,15 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="900" viewBox="0 0 1200 900">
-<!-- Dedicated 4x3 boss atlas: twelve distinct creature portraits sampled from the same illustrated combat creature atlas used by regular opponents. -->
-<svg x="0" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="0" y="0" width="1200" height="1200"/></svg>
-<svg x="300" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-300" y="0" width="1200" height="1200"/></svg>
-<svg x="600" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-600" y="0" width="1200" height="1200"/></svg>
-<svg x="900" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-900" y="0" width="1200" height="1200"/></svg>
-<svg x="0" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="0" y="-300" width="1200" height="1200"/></svg>
-<svg x="300" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-300" y="-300" width="1200" height="1200"/></svg>
-<svg x="600" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-600" y="-300" width="1200" height="1200"/></svg>
-<svg x="900" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-900" y="-300" width="1200" height="1200"/></svg>
-<svg x="0" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="0" y="-600" width="1200" height="1200"/></svg>
-<svg x="300" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-300" y="-600" width="1200" height="1200"/></svg>
-<svg x="600" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-600" y="-600" width="1200" height="1200"/></svg>
-<svg x="900" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-900" y="-600" width="1200" height="1200"/></svg>
+<title>VEK GAMES — boss portraits, 4 districts × 3 phases</title>
+<desc>Each boss phase reuses a distinct creature illustration from the local combat atlas, enlarged and cropped consistently with normal enemies.</desc>
+<defs><filter id="boss-tone"><feColorMatrix type="saturate" values="1.08"/><feComponentTransfer><feFuncR type="gamma" amplitude="1.04" exponent="0.94" offset="-0.01"/><feFuncG type="gamma" amplitude="1.04" exponent="0.94" offset="-0.01"/><feFuncB type="gamma" amplitude="1.04" exponent="0.94" offset="-0.01"/></feComponentTransfer></filter></defs>
+<rect width="1200" height="900" fill="#080d0b"/>
+<g filter="url(#boss-tone)"><svg x="0" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="0" y="0" width="1296" height="1296" preserveAspectRatio="none"/></svg>
+<svg x="300" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-324" y="0" width="1296" height="1296" preserveAspectRatio="none"/></svg>
+<svg x="600" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-648" y="0" width="1296" height="1296" preserveAspectRatio="none"/></svg>
+<svg x="900" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-972" y="0" width="1296" height="1296" preserveAspectRatio="none"/></svg>
+<svg x="0" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="0" y="-324" width="1296" height="1296" preserveAspectRatio="none"/></svg>
+<svg x="300" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-324" y="-324" width="1296" height="1296" preserveAspectRatio="none"/></svg>
+<svg x="600" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-648" y="-324" width="1296" height="1296" preserveAspectRatio="none"/></svg>
+<svg x="900" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-972" y="-324" width="1296" height="1296" preserveAspectRatio="none"/></svg>
+<svg x="0" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="0" y="-648" width="1296" height="1296" preserveAspectRatio="none"/></svg>
+<svg x="300" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-324" y="-648" width="1296" height="1296" preserveAspectRatio="none"/></svg>
+<svg x="600" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-648" y="-648" width="1296" height="1296" preserveAspectRatio="none"/></svg>
+<svg x="900" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-972" y="-648" width="1296" height="1296" preserveAspectRatio="none"/></svg></g>
 </svg>
