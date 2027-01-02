@@ -1,18 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="900" viewBox="0 0 1200 900">
-<title>VEK GAMES — boss portraits, 4 districts × 3 phases</title>
-<desc>Each boss phase reuses a distinct creature illustration from the local combat atlas, enlarged and cropped consistently with normal enemies.</desc>
-<defs><filter id="boss-tone"><feColorMatrix type="saturate" values="1.08"/><feComponentTransfer><feFuncR type="gamma" amplitude="1.04" exponent="0.94" offset="-0.01"/><feFuncG type="gamma" amplitude="1.04" exponent="0.94" offset="-0.01"/><feFuncB type="gamma" amplitude="1.04" exponent="0.94" offset="-0.01"/></feComponentTransfer></filter></defs>
+<title>VEK GAMES — четыре босса, три фазы каждого</title>
+<desc>Двенадцать отдельных фаз используют локальные иллюстрации противников, увеличенные до размера портрета босса. Каждая фаза имеет собственную иллюстрацию.</desc>
 <rect width="1200" height="900" fill="#080d0b"/>
-<g filter="url(#boss-tone)"><svg x="0" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="0" y="0" width="1296" height="1296" preserveAspectRatio="none"/></svg>
-<svg x="300" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-324" y="0" width="1296" height="1296" preserveAspectRatio="none"/></svg>
-<svg x="600" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-648" y="0" width="1296" height="1296" preserveAspectRatio="none"/></svg>
-<svg x="900" y="0" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-972" y="0" width="1296" height="1296" preserveAspectRatio="none"/></svg>
-<svg x="0" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="0" y="-324" width="1296" height="1296" preserveAspectRatio="none"/></svg>
-<svg x="300" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-324" y="-324" width="1296" height="1296" preserveAspectRatio="none"/></svg>
-<svg x="600" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-648" y="-324" width="1296" height="1296" preserveAspectRatio="none"/></svg>
-<svg x="900" y="300" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-972" y="-324" width="1296" height="1296" preserveAspectRatio="none"/></svg>
-<svg x="0" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="0" y="-648" width="1296" height="1296" preserveAspectRatio="none"/></svg>
-<svg x="300" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-324" y="-648" width="1296" height="1296" preserveAspectRatio="none"/></svg>
-<svg x="600" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-648" y="-648" width="1296" height="1296" preserveAspectRatio="none"/></svg>
-<svg x="900" y="600" width="300" height="300" viewBox="0 0 300 300" overflow="hidden"><image href="./combat-atlas.svg" x="-972" y="-648" width="1296" height="1296" preserveAspectRatio="none"/></svg></g>
+<g data-boss="station" data-phase="1" transform="translate(0 0)"><g><image href="./enemies/enemy-01.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="station" data-phase="2" transform="translate(0 300)"><g><image href="./enemies/enemy-02.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="station" data-phase="3" transform="translate(0 600)"><g><image href="./enemies/enemy-03.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="market" data-phase="1" transform="translate(300 0)"><g><image href="./enemies/enemy-05.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="market" data-phase="2" transform="translate(300 300)"><g><image href="./enemies/enemy-06.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="market" data-phase="3" transform="translate(300 600)"><g><image href="./enemies/enemy-07.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="park" data-phase="1" transform="translate(600 0)"><g><image href="./enemies/enemy-09.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="park" data-phase="2" transform="translate(600 300)"><g><image href="./enemies/enemy-10.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="park" data-phase="3" transform="translate(600 600)"><g><image href="./enemies/enemy-11.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="factory" data-phase="1" transform="translate(900 0)"><g><image href="./enemies/enemy-13.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="factory" data-phase="2" transform="translate(900 300)"><g><image href="./enemies/enemy-14.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="factory" data-phase="3" transform="translate(900 600)"><g><image href="./enemies/enemy-15.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
 </svg>
