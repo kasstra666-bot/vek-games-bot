@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 300 300">
+<defs>
+ <linearGradient id="night" x2="0" y2="1"><stop stop-color="#26352b"/><stop offset=".55" stop-color="#101a17"/><stop offset="1" stop-color="#050908"/></linearGradient>
+ <radialGradient id="mist"><stop stop-color="#8da879" stop-opacity=".48"/><stop offset="1" stop-color="#8da879" stop-opacity="0"/></radialGradient>
+ <linearGradient id="rust" x2="1" y2="1"><stop stop-color="#c18a5a"/><stop offset=".5" stop-color="#4b5140"/><stop offset="1" stop-color="#171c18"/></linearGradient>
+ <linearGradient id="bone" x2="0" y2="1"><stop stop-color="#c8c3a4"/><stop offset=".5" stop-color="#727968"/><stop offset="1" stop-color="#242c25"/></linearGradient>
+ <linearGradient id="toxic" x2="0" y2="1"><stop stop-color="#c3e17a"/><stop offset=".5" stop-color="#547c42"/><stop offset="1" stop-color="#15251a"/></linearGradient>
+ <linearGradient id="neon" x2="1" y2="1"><stop stop-color="#f58cd9"/><stop offset=".5" stop-color="#5c80a5"/><stop offset="1" stop-color="#17202a"/></linearGradient>
+ <linearGradient id="steel" x2="1" y2="1"><stop stop-color="#b8c6bb"/><stop offset=".45" stop-color="#53665e"/><stop offset="1" stop-color="#141d1a"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="shadow"><feGaussianBlur stdDeviation="10"/></filter>
+ <g id="ground"><path d="M0 245L45 221 90 238 130 215 175 239 220 218 260 240 300 225V300H0Z" fill="#080d0b"/><path d="M0 253H300" stroke="#a6a27b" stroke-opacity=".18" stroke-width="2"/></g>
+ <g id="eyes"><ellipse cx="-22" cy="-25" rx="8" ry="5" fill="#f2d98a" filter="url(#glow)"/><ellipse cx="22" cy="-25" rx="8" ry="5" fill="#f2d98a" filter="url(#glow)"/></g>
+</defs>
+<g transform="translate(0 0)"><rect width="300" height="300" fill="#261b17"/><circle cx="150" cy="135" r="150" fill="#d27a42" opacity=".2"/><path d="M32 300L49 118 90 65 210 65 251 118 268 300Z" fill="url(#rust)" stroke="#d58d53" stroke-width="7"/><path d="M74 128L82 49 150 17 218 49 226 128 190 172H110Z" fill="#34352e" stroke="#d4a46d" stroke-width="6"/><rect x="111" y="93" width="78" height="61" rx="18" fill="#101512" stroke="#e6a15c" stroke-width="7"/><circle cx="150" cy="123" r="18" fill="#ffb15d" filter="url(#glow)"/><path d="M150 174V251M89 178L47 259M211 178L253 259" stroke="#b3a18a" stroke-width="19"/><use href="#ground"/></g>
+</svg>

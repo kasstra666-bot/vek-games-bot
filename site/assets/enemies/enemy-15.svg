@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 300 300">
+<defs>
+ <linearGradient id="night" x2="0" y2="1"><stop stop-color="#26352b"/><stop offset=".55" stop-color="#101a17"/><stop offset="1" stop-color="#050908"/></linearGradient>
+ <radialGradient id="mist"><stop stop-color="#8da879" stop-opacity=".48"/><stop offset="1" stop-color="#8da879" stop-opacity="0"/></radialGradient>
+ <linearGradient id="rust" x2="1" y2="1"><stop stop-color="#c18a5a"/><stop offset=".5" stop-color="#4b5140"/><stop offset="1" stop-color="#171c18"/></linearGradient>
+ <linearGradient id="bone" x2="0" y2="1"><stop stop-color="#c8c3a4"/><stop offset=".5" stop-color="#727968"/><stop offset="1" stop-color="#242c25"/></linearGradient>
+ <linearGradient id="toxic" x2="0" y2="1"><stop stop-color="#c3e17a"/><stop offset=".5" stop-color="#547c42"/><stop offset="1" stop-color="#15251a"/></linearGradient>
+ <linearGradient id="neon" x2="1" y2="1"><stop stop-color="#f58cd9"/><stop offset=".5" stop-color="#5c80a5"/><stop offset="1" stop-color="#17202a"/></linearGradient>
+ <linearGradient id="steel" x2="1" y2="1"><stop stop-color="#b8c6bb"/><stop offset=".45" stop-color="#53665e"/><stop offset="1" stop-color="#141d1a"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="shadow"><feGaussianBlur stdDeviation="10"/></filter>
+ <g id="ground"><path d="M0 245L45 221 90 238 130 215 175 239 220 218 260 240 300 225V300H0Z" fill="#080d0b"/><path d="M0 253H300" stroke="#a6a27b" stroke-opacity=".18" stroke-width="2"/></g>
+ <g id="eyes"><ellipse cx="-22" cy="-25" rx="8" ry="5" fill="#f2d98a" filter="url(#glow)"/><ellipse cx="22" cy="-25" rx="8" ry="5" fill="#f2d98a" filter="url(#glow)"/></g>
+</defs>
+<g transform="translate(0 0)"><rect width="300" height="300" fill="#12281b"/><circle cx="150" cy="130" r="150" fill="#a5ec65" opacity=".28"/><path d="M20 300L36 126 77 56 223 56 264 126 280 300Z" fill="url(#toxic)" stroke="#b8ed78" stroke-width="9"/><path d="M52 130L40 40 105 79 150 0 195 79 260 40 248 130 198 188H102Z" fill="#29432c" stroke="#d0f68d" stroke-width="8"/><path d="M89 137L134 116 150 137 166 116 211 137" stroke="#e9ffb1" stroke-width="13" filter="url(#glow)"/><path d="M150 183V282M79 188L26 274M221 188L274 274" stroke="#b4df72" stroke-width="19"/><use href="#ground"/></g>
+</svg>

@@ -50,6 +50,19 @@
       }
       const headers = { 'content-type': 'application/json' };
       if (token) headers.authorization = 'Bearer ' + token;
+      const analytics = window.posthog;
+      if (analytics) {
+        try {
+          const distinctId = analytics.get_distinct_id?.();
+          if (typeof distinctId === 'string' && /^[A-Za-z0-9_.:-]{8,200}$/.test(distinctId)) {
+            headers['x-posthog-distinct-id'] = distinctId;
+          }
+          const sessionId = analytics.get_session_id?.();
+          if (typeof sessionId === 'string' && /^[A-Za-z0-9_.:-]{8,200}$/.test(sessionId)) {
+            headers['x-posthog-session-id'] = sessionId;
+          }
+        } catch {}
+      }
       const result = await fetch(apiBase + path, { method: bodyPayload ? 'POST' : 'GET', headers, body: bodyPayload ? JSON.stringify(bodyPayload) : undefined, cache: 'no-store' });
       const data = await result.json().catch(() => ({}));
       if (!result.ok) {
@@ -80,6 +93,9 @@
       return data;
     };
     if (!payload) return perform();
+    // Combat and expedition-event writes have their own server-side sequence/revision guards.
+    // Let them bypass the global profile-mutation queue so unrelated requests cannot add latency.
+    if (path === '/api/expeditions/action' || path === '/api/expeditions/event/resolve') return perform();
     const operation = mutationQueue.then(perform, perform);
     mutationQueue = operation.then(() => undefined, () => undefined);
     return operation;
@@ -148,9 +164,10 @@
       if(!session?.token)throw new Error('session_missing');
       const result=await request('/api/expeditions/event/resolve',session.token,{runId,actionId,expectedSeq,choiceId,expectedRevision:this.cloudSave.revision});
       if(result.snapshot){this.snapshot=result.snapshot;this.cloudSave=result.cloudSave;}
-      else {await this.refreshCloudSnapshot();}
+      else {const snapshot=await this.refreshCloudSnapshot();result.snapshot=snapshot;result.cloudSave=this.cloudSave;}
       if(activeExpedition?.runId===runId){activeExpedition=null;this.activeExpedition=null;}
-      try{await this.refreshWorldState();}catch{}
+      // World-board refresh is secondary to the expedition result; never hold the action UI open for it.
+      void this.refreshWorldState().catch(()=>{});
       return result;
     },
     async submitCombatAction(runId,actionId,expectedSeq,action) {
@@ -161,10 +178,12 @@
       if(result.status!=='active'){activeExpedition=null;this.activeExpedition=null;}
       return result;
     },
-    async getActiveExpedition() {
-      const result=await request('/api/expeditions/active',session.token);
-      activeExpedition=result.expedition||null;this.activeExpedition=activeExpedition;
-      return activeExpedition;
+    async getActiveExpedition(runId) {
+      const path=runId ? '/api/expeditions/active?runId='+encodeURIComponent(runId) : '/api/expeditions/active';
+      const result=await request(path,session.token);
+      activeExpedition=result.expedition?.status==='active' ? result.expedition : null;
+      this.activeExpedition=activeExpedition;
+      return result.expedition||null;
     },
     async abandonExpedition(runId) {
       const result=await request('/api/expeditions/abandon',session.token,{runId});
@@ -255,6 +274,34 @@
     } finally { connecting=false; }
   };
   async function connect() {
+    if (location.hostname === 'vek-games-dev.kasstra666.workers.dev') {
+      if (connecting) return;
+      connecting = true;
+      setStatus('СЕТЬ: ИЗОЛИРОВАННЫЙ РЕЖИМ РАЗРАБОТКИ', 'pending');
+      try {
+        try { session = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch {}
+        if (!session?.token || Number(session.expiresAt) <= Math.floor(Date.now() / 1000)) {
+          let developerId = '';
+          try {
+            developerId = localStorage.getItem('vek-dev-identity-v1') || '';
+            if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(developerId)) {
+              developerId = crypto.randomUUID();
+              localStorage.setItem('vek-dev-identity-v1', developerId);
+            }
+          } catch { developerId = crypto.randomUUID(); }
+          session = await request('/api/auth/dev', null, { developerId });
+        }
+        await finishConnect(session, false);
+      } catch (error) {
+        window.VEK_ONLINE = { connected:false, ready:false, combatReady:false, error:error.message };
+        showOnlineGate('Разработческая копия не смогла подключиться к своей тестовой базе. Опубликованный игровой мир не затронут.');
+        setStatus('DEV: НЕТ СВЯЗИ С ТЕСТОВЫМ СЕРВЕРОМ', 'error');
+        window.dispatchEvent(new CustomEvent('vek-online-error', { detail:{ error:error.message } }));
+      } finally {
+        connecting = false;
+      }
+      return;
+    }
     if(!tg?.initData) {
       try { session=JSON.parse(sessionStorage.getItem(storageKey)||'null'); } catch {}
       if(session?.token&&Number(session.expiresAt)>Math.floor(Date.now()/1000)){

@@ -840,7 +840,7 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
       run={...run,event_json:runStmt.values[0],last_action_id:runStmt.values[1],status:'completed',action_seq:1};
       world={...world,stability:Math.max(0,Math.min(100,world.stability+worldStmt.values[13])),threat:Math.max(0,Math.min(100,world.threat+worldStmt.values[14])),salvage_pressure:Math.max(0,Math.min(100,world.salvage_pressure+worldStmt.values[15])),revision:world.revision+1};
       history.push(historyStmt.values);
-      return [{meta:{changes:1}},{meta:{changes:1}},{meta:{changes:1}},{meta:{changes:1}}];
+      return [{meta:{changes:1}},{meta:{changes:2}},{meta:{changes:1}},{meta:{changes:1}}];
     }
   };
   const token='test-session-token';
@@ -870,7 +870,10 @@ test('server resolves expedition events, ignores forged rewards and rejects inva
   assert.equal(batches,1);
   const replay=await worker.fetch(request('careful'),env);
   assert.equal(replay.status,200);
-  assert.equal((await replay.json()).replayed,true);
+  const replayPayload=await replay.json();
+  assert.equal(replayPayload.replayed,true);
+  assert.deepEqual(replayPayload.snapshot,JSON.parse(save.snapshot_json));
+  assert.equal(replayPayload.cloudSave.revision,2);
   assert.equal(batches,1);
   assert.equal(history.length,1);
 });
@@ -1049,6 +1052,7 @@ async function executeServerArtifactAbility(rarity,{health=100,enemyHp=100,guara
 test('server validates and executes rare artifact impulse strike', async () => {
   const result=await executeServerArtifactAbility('rare',{guaranteedDodge:true});
   assert.equal(result.response.status,200);
+  assert.deepEqual(result.payload.snapshot,result.snapshot,'combat response includes the authoritative committed snapshot');
   assert.equal(result.payload.action,'artifact');
   assert.match(result.payload.notice,/Импульсный удар/);
   assert.ok(result.payload.combat.hp<100&&result.payload.combat.hp>=78);
@@ -1121,6 +1125,38 @@ test('server boss crosses the first phase threshold using authoritative HP state
   assert.match(payload.notice,/ФАЗА 2/);
 });
 
+test('authenticated expedition lookup restores a completed combat after its response is lost', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const completedCombat={
+    name:'Смотритель Нулевой платформы',boss:true,defeated:true,lost:false,hp:0,maxHp:100,
+    reward:{xp:120,coins:240,artifact:{name:'Сердце последнего сигнала',rarity:'rare',region:'station'}},
+    lastResult:{ok:true,status:'completed',notice:'Противник повержен.',reward:{xp:120,coins:240,artifact:{name:'Сердце последнего сигнала',rarity:'rare',region:'station'}}}
+  };
+  const run={
+    id:'completed-run-0001',region_id:'station',task_index:2,
+    encounter_json:JSON.stringify({name:'Смотритель Нулевой платформы',boss:true,hp:0,maxHp:100}),
+    event_json:null,combat_json:JSON.stringify(completedCombat),action_seq:7,last_action_id:'act-final-blow',
+    status:'completed',created_at:1766900000
+  };
+  const DB={prepare(sql){return {values:[],bind(...values){this.values=values;return this;},
+    async first(){
+      if(sql.includes('SELECT player_id FROM sessions'))return {player_id:'424242'};
+      if(sql.includes('FROM expedition_runs WHERE player_id = ? AND id = ?'))return run;
+      return null;
+    }
+  };}};
+  const response=await worker.fetch(new Request('https://api.example/api/expeditions/active?runId=completed-run-0001',{
+    headers:{authorization:'Bearer test-session-token'}
+  }),{DB});
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.expedition.runId,run.id);
+  assert.equal(payload.expedition.status,'completed');
+  assert.equal(payload.expedition.actionSeq,7);
+  assert.equal(payload.expedition.combat.defeated,true);
+  assert.equal(payload.expedition.combat.lastResult.reward.artifact.name,'Сердце последнего сигнала');
+});
+
 test('server boss victory awards artifact and advances campaign exactly once', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   let snapshot={credits:100,xp:0,level:1,health:80,playerClass:'soldier',skills:{},inventory:{},artifacts:[],bossesDefeated:0,runs:0,
@@ -1164,7 +1200,10 @@ test('server boss victory awards artifact and advances campaign exactly once', a
   assert.equal(batches,1);
   const replay=await send();
   assert.equal(replay.status,200);
-  assert.equal((await replay.json()).replayed,true);
+  const replayPayload=await replay.json();
+  assert.equal(replayPayload.replayed,true);
+  assert.ok(replayPayload.combat&&Number.isFinite(replayPayload.combat.hp),'combat replay restores the complete combat state');
+  assert.equal(replayPayload.combat.lastResult,undefined);
   assert.equal(batches,1);
 });
 
@@ -1184,6 +1223,57 @@ function makeObjectiveEnv(initialSnapshot,initialRevision=1){
   };}};
   return {env:{DB},get snapshot(){return snapshot;},get revision(){return revision;},get writes(){return writes;}};
 }
+
+test('world contract rewards require campaign completion, two runs and boss victory', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeObjectiveEnv({
+    credits:100,xp:0,level:1,skillPoints:0,inventory:{},story:{chapter:1,step:0,completed:false},
+    worldOps:{contracts:{station:{runs:2,bossDone:true,cycle:0}}},log:[]
+  });
+  const send=(expectedRevision=1)=>worker.fetch(new Request('https://api.example/api/world/contracts/claim',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',expectedRevision,coins:999999,xp:999999,itemId:'forged'})
+  }),fixture.env);
+  const incomplete=await send();
+  assert.equal(incomplete.status,409);
+  assert.equal((await incomplete.json()).error,'world_contract_campaign_incomplete');
+  assert.equal(fixture.writes,0);
+
+  fixture.snapshot.story.completed=true;
+  fixture.snapshot.worldOps.contracts.station.runs=1;
+  const unfinished=await send();
+  assert.equal(unfinished.status,409);
+  assert.equal((await unfinished.json()).error,'world_contract_not_complete');
+  assert.equal(fixture.writes,0);
+});
+
+test('world contract claim grants authoritative reward once and resets its cycle', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture=makeObjectiveEnv({
+    credits:100,xp:0,level:1,skillPoints:0,inventory:{},story:{chapter:5,step:0,completed:true},
+    worldOps:{contracts:{station:{runs:2,bossDone:true,cycle:0}}},log:[]
+  });
+  const send=(expectedRevision)=>worker.fetch(new Request('https://api.example/api/world/contracts/claim',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({regionId:'station',expectedRevision,coins:999999,xp:999999,itemId:'forged'})
+  }),fixture.env);
+  const claimed=await send(1);
+  assert.equal(claimed.status,200);
+  const payload=await claimed.json();
+  assert.deepEqual(payload.reward,{coins:150,xp:95,itemId:'signalCrystal',quantity:1});
+  assert.equal(payload.snapshot.credits,250);
+  assert.equal(payload.snapshot.xp,95);
+  assert.equal(payload.snapshot.inventory.signalCrystal,1);
+  assert.deepEqual(payload.contract,{runs:0,bossDone:false,cycle:1});
+  assert.equal(fixture.writes,1);
+
+  const replay=await send(2);
+  assert.equal(replay.status,409);
+  assert.equal((await replay.json()).error,'world_contract_not_complete');
+  assert.equal(fixture.snapshot.credits,250);
+  assert.equal(fixture.snapshot.inventory.signalCrystal,1);
+  assert.equal(fixture.writes,1);
+});
 
 test('server claims only the next completed survivor objective and ignores forged rewards', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
@@ -1291,6 +1381,24 @@ function shelterRequest(fixture,path,body){
   return worker.fetch(new Request('https://api.example'+path,{method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},body:JSON.stringify(body)}),fixture.env);
 }
 
+test('server counts generated regional equipment toward survivor gear objectives', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const generated='gear_factory_hands_rare_2';
+  const fixture=makeObjectiveEnv({credits:0,xp:0,level:1,skillPoints:0,runs:0,bossesDefeated:0,
+    inventory:{[generated]:1},artifacts:[],equipment:{},skills:{},story:{chapter:1,step:0,completed:false},
+    claimedMiniTasks:Array.from({length:70},(_,i)=>['runs','bosses','levels','scrap','fabric','cells','artifacts'][Math.floor(i/10)]+'_'+(i%10+1)),
+    miniTaskBaselines:{gear_1:0},log:[]});
+  const response=await worker.fetch(new Request('https://api.example/api/player/objectives/claim',{
+    method:'POST',headers:{authorization:'Bearer test-session-token','content-type':'application/json'},
+    body:JSON.stringify({taskId:'gear_1',expectedRevision:1})
+  }),fixture.env);
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.objective.id,'gear_1');
+  assert.equal(payload.snapshot.claimedMiniTasks.includes('gear_1'),true);
+  assert.equal(fixture.writes,1);
+});
+
 test('server equips only owned artifacts and clamps health when their bonus is removed', async () => {
   worker ||= (await import('../../workers/api/index.js')).default;
   const fixture=makeShelterActionEnv({health:130,level:1,playerClass:'soldier',skills:{},equipment:{},shelter:{medbay:0},
@@ -1371,10 +1479,11 @@ test('server resolves staff pair conflicts once and grants only the catalog rewa
 });
 
 
-function makeMarketEnv({players,listings=[]}){
+function makeMarketEnv({players,listings=[],locks={}}){
   const playerMap=new Map(Object.entries(players).map(([id,value])=>[id,{schema_version:1,revision:value.revision,snapshot_json:JSON.stringify(value.snapshot)}]));
   const listingMap=new Map(listings.map(row=>[row.id,{...row}]));
   const transactions=new Map();let batches=0;
+  const activeLocks=new Set(Object.entries(locks).filter(([,active])=>active).map(([id])=>id));
   const DB={
     prepare(sql){return {sql,values:[],bind(...values){this.values=values;return this;},
       async first(){
@@ -1394,11 +1503,19 @@ function makeMarketEnv({players,listings=[]}){
     };},
     async batch(statements){
       batches++;const results=[];
+      const beforePlayers=new Map([...playerMap].map(([id,row])=>[id,{...row}]));
+      const beforeListings=new Map([...listingMap].map(([id,row])=>[id,{...row}]));
+      const beforeTransactions=new Map(transactions);
       for(const statement of statements){
         const sql=statement.sql,v=statement.values;
         if(sql.includes('UPDATE player_saves SET snapshot_json')){
           const id=v[2],row=playerMap.get(id);
-          if(row&&row.revision===v[3]){row.snapshot_json=v[0];row.revision++;row.updated_at=v[1];results.push({meta:{changes:1}});}
+          const crossSaveOk=sql.includes('market_transactions')
+            ? (sql.indexOf('AND EXISTS (SELECT 1 FROM player_market_listings')<sql.indexOf('AND EXISTS (SELECT 1 FROM player_saves')
+                ? playerMap.get(v[7])?.revision===v[8]
+                : playerMap.get(v[4])?.revision===v[5])
+            : true;
+          if(row&&row.revision===v[3]&&!activeLocks.has(id)&&crossSaveOk){row.snapshot_json=v[0];row.revision++;row.updated_at=v[1];results.push({meta:{changes:1}});}
           else results.push({meta:{changes:0}});
         }else if(sql.includes('INSERT INTO player_market_listings')){
           const [id,seller,item,quantity,remaining,price,created,updated]=v;
@@ -1415,9 +1532,15 @@ function makeMarketEnv({players,listings=[]}){
           else results.push({meta:{changes:0}});
         }else if(sql.includes('INSERT INTO market_transactions')){
           const [actionId,listingId,buyerId,sellerId,itemId,quantity,unitPrice,totalPrice,resultJson,createdAt]=v;
-          if(!transactions.has(actionId)){transactions.set(actionId,{buyer_id:buyerId,result_json:resultJson,listing_id:listingId,created_at:createdAt});results.push({meta:{changes:1}});}
+          const buyer=playerMap.get(v[10]),seller=playerMap.get(v[12]),listing=listingMap.get(v[14]);
+          if(!transactions.has(actionId)&&buyer?.revision===v[11]&&seller?.revision===v[13]&&listing?.revision===v[15]){transactions.set(actionId,{buyer_id:buyerId,result_json:resultJson,listing_id:listingId,created_at:createdAt});results.push({meta:{changes:1}});}
           else results.push({meta:{changes:0}});
         }else results.push({meta:{changes:1}});
+      }
+      if(results.some(result=>Number(result?.meta?.changes||0)!==1)){
+        playerMap.clear();for(const [id,row] of beforePlayers)playerMap.set(id,row);
+        listingMap.clear();for(const [id,row] of beforeListings)listingMap.set(id,row);
+        transactions.clear();for(const [id,row] of beforeTransactions)transactions.set(id,row);
       }
       return results;
     }
@@ -1447,6 +1570,20 @@ test('shared market escrows items on listing and returns unsold stock on cancell
   assert.equal(JSON.parse(fixture.players.get('424242').snapshot_json).inventory.scrap,5);
   assert.equal(fixture.listings.get(payload.listing.id).status,'cancelled');
   assert.equal((await (await marketRequest(fixture,'/api/market/listings',null,'GET')).json()).listings.length,0);
+});
+
+test('shared market accepts generated regional equipment and escrows it safely', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const itemId='gear_factory_hands_rare_2';
+  const fixture=makeMarketEnv({players:{'424242':{revision:4,snapshot:{credits:80,inventory:{[itemId]:2},log:[]}}}});
+  const created=await marketRequest(fixture,'/api/market/listings/create',{itemId,quantity:1,unitPrice:120,expectedRevision:4});
+  assert.equal(created.status,200);
+  const payload=await created.json();
+  assert.equal(payload.listing.itemId,itemId);
+  assert.equal(payload.listing.quantity,1);
+  assert.equal(JSON.parse(fixture.players.get('424242').snapshot_json).inventory[itemId],1);
+  assert.equal(fixture.listings.get(payload.listing.id).item_id,itemId);
+  assert.equal(fixture.listings.get(payload.listing.id).remaining_quantity,1);
 });
 
 test('shared market transfers items and credits between players exactly once', async () => {
@@ -1491,6 +1628,34 @@ test('shared market rejects forged items, own purchases and unaffordable trades'
   assert.equal(denied.status,409);
   assert.equal((await denied.json()).error,'insufficient_credits');
   assert.equal(poor.batches,0);
+});
+
+test('shared market rejects listing changes for players locked in expeditions or PvP', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const create=makeMarketEnv({players:{'424242':{revision:1,snapshot:{credits:100,inventory:{scrap:3},log:[]}}},locks:{'424242':true}});
+  const created=await marketRequest(create,'/api/market/listings/create',{itemId:'scrap',quantity:1,unitPrice:10,expectedRevision:1});
+  assert.equal(created.status,409);
+  assert.equal(create.players.get('424242').revision,1);
+  assert.equal(create.players.get('424242').snapshot_json.includes('"scrap":3'),true);
+  assert.equal(create.listings.size,0);
+
+  const cancel=makeMarketEnv({players:{'424242':{revision:2,snapshot:{credits:100,inventory:{},log:[]}}},locks:{'424242':true},
+    listings:[{id:'market-listing-lock1',seller_id:'424242',item_id:'scrap',quantity:2,remaining_quantity:2,unit_price:10,status:'active',revision:1,created_at:1,updated_at:1}]});
+  const cancelled=await marketRequest(cancel,'/api/market/listings/cancel',{listingId:'market-listing-lock1',expectedRevision:2});
+  assert.equal(cancelled.status,409);
+  assert.equal(cancel.players.get('424242').revision,2);
+  assert.equal(cancel.listings.get('market-listing-lock1').status,'active');
+
+  const buy=makeMarketEnv({players:{
+    '424242':{revision:1,snapshot:{credits:100,inventory:{},log:[]}},
+    '515151':{revision:1,snapshot:{credits:0,inventory:{},log:[]}}
+  },locks:{'515151':true},listings:[{id:'market-listing-lock2',seller_id:'515151',item_id:'scrap',quantity:2,remaining_quantity:2,unit_price:10,status:'active',revision:1,created_at:1,updated_at:1}]});
+  const bought=await marketRequest(buy,'/api/market/listings/buy',{listingId:'market-listing-lock2',quantity:1,actionId:'market-lock-action',expectedRevision:1});
+  assert.equal(bought.status,409);
+  assert.equal(buy.players.get('424242').revision,1);
+  assert.equal(buy.players.get('515151').revision,1);
+  assert.equal(buy.listings.get('market-listing-lock2').remaining_quantity,2);
+  assert.equal(buy.transactions.size,0);
 });
 
 test('campaign briefing and chapter choices are validated and saved by the server', async () => {
@@ -2472,4 +2637,201 @@ test('player progression mutations are rejected while an expedition activity loc
   assert.equal(response.status,409);
   assert.equal((await response.json()).error,'player_in_expedition');
   assert.equal(calls.some(call=>call.kind==='run'&&call.sql.includes('UPDATE player_saves')),false);
+});
+
+test('development login endpoint is absent unless the dedicated dev Worker flag is enabled', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makePlayerEnv();
+  const response = await worker.fetch(new Request('https://api.example/api/auth/dev', {
+    method: 'POST',
+    headers: { origin: 'https://vek-games-dev.kasstra666.workers.dev', 'content-type': 'application/json' },
+    body: '{}'
+  }), fixture.env);
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).error, 'not_found');
+});
+
+test('development login requires the exact isolated dev origin and creates a server session', async () => {
+  worker ||= (await import('../../workers/api/index.js')).default;
+  const fixture = makePlayerEnv();
+  fixture.env.DEV_MODE = 'true';
+  fixture.env.DEV_ORIGIN = 'https://vek-games-dev.kasstra666.workers.dev';
+  const denied = await worker.fetch(new Request('https://api.example/api/auth/dev', {
+    method: 'POST',
+    headers: { origin: 'https://vek-games-bot.kasstra666.workers.dev', 'content-type': 'application/json' },
+    body: '{}'
+  }), fixture.env);
+  assert.equal(denied.status, 403);
+
+  const developerId = '11111111-1111-4111-8111-111111111111';
+  const allowed = await worker.fetch(new Request('https://api.example/api/auth/dev', {
+    method: 'POST',
+    headers: { origin: fixture.env.DEV_ORIGIN, 'content-type': 'application/json' },
+    body: JSON.stringify({ developerId })
+  }), fixture.env);
+  assert.equal(allowed.status, 200);
+  const payload = await allowed.json();
+  assert.equal(payload.ok, true);
+  assert.equal(payload.player.id, 'dev-11111111111141118111111111111111');
+  assert.ok(payload.token);
+  assert.ok(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT INTO players')));
+  assert.ok(fixture.calls.some(call => call.kind === 'run' && call.sql.includes('INSERT INTO sessions')));
+});
+
+test('server XP grants milestone skill points through level 20', async () => {
+  const { addServerXp } = await import('../../workers/api/index.js');
+  const milestones = [
+    { level: 5, points: 5 },
+    { level: 10, points: 12 },
+    { level: 15, points: 18 },
+    { level: 20, points: 25 }
+  ];
+
+  for (const milestone of milestones) {
+    const snapshot = { level: 1, xp: 0, skillPoints: 0 };
+    const gained = addServerXp(snapshot, (milestone.level - 1) * 100);
+    assert.equal(gained, milestone.level - 1);
+    assert.equal(snapshot.level, milestone.level);
+    assert.equal(snapshot.xp, 0);
+    assert.equal(snapshot.skillPoints, milestone.points);
+  }
+});
+
+test('server XP handles multi-level rewards and awards exactly 136 skill points by level 100', async () => {
+  const { addServerXp } = await import('../../workers/api/index.js');
+  const snapshot = { level: 1, xp: 0, skillPoints: 0 };
+  assert.equal(addServerXp(snapshot, 9900), 99);
+  assert.equal(snapshot.level, 100);
+  assert.equal(snapshot.xp, 0);
+  assert.equal(snapshot.skillPoints, 136);
+});
+
+test('server XP applies the level-100 bonus once and clamps excess XP', async () => {
+  const { addServerXp } = await import('../../workers/api/index.js');
+  const snapshot = { level: 99, xp: 50, skillPoints: 7 };
+  assert.equal(addServerXp(snapshot, 500), 1);
+  assert.equal(snapshot.level, 100);
+  assert.equal(snapshot.xp, 99);
+  assert.equal(snapshot.skillPoints, 17);
+
+  assert.equal(addServerXp(snapshot, 10000), 0);
+  assert.equal(snapshot.level, 100);
+  assert.equal(snapshot.xp, 99);
+  assert.equal(snapshot.skillPoints, 17);
+});
+
+test('server applies the exact combat bonuses for all regional crafted gear', async () => {
+  const { combatPlayerStats } = await import('../../workers/api/index.js');
+  const baseline = combatPlayerStats({ playerClass:'scout', equipment:{} });
+  const cases = [
+    { itemId:'echo_visor', slot:'head', bonus:{ defense:5, agility:2 } },
+    { itemId:'neon_carapace', slot:'body', bonus:{ defense:8, health:8, strength:2 } },
+    { itemId:'bio_frame', slot:'back', bonus:{ health:22, agility:4 } },
+    { itemId:'omega_grips', slot:'hands', bonus:{ defense:13, strength:5 } }
+  ];
+
+  for (const item of cases) {
+    const actual = combatPlayerStats({ playerClass:'scout', equipment:{ [item.slot]:item.itemId } });
+    for (const [stat,amount] of Object.entries(item.bonus)) {
+      assert.equal(actual[stat]-baseline[stat],amount, item.itemId+' should apply '+stat+' bonus');
+    }
+  }
+});
+
+test('successful dodge clears a pending special-attack status before the next enemy turn', async () => {
+  const { resolveServerCombatAction } = await import('../../workers/api/index.js');
+  const snapshot={health:100,level:1,playerClass:'scout',skills:{},equipment:{},inventory:{},artifacts:[]};
+  const combat={name:'Заражённый охотник',hp:50,maxHp:50,attack:8,baseAttack:8,agility:1,skill:'mutant_slam',
+    energy:6,maxEnergy:6,turns:2,enemyStatuses:{},playerStatuses:{},pendingPlayerStatus:null,guaranteedDodge:true};
+  const originalRandom=Math.random;
+  Math.random=()=>0.99;
+  try {
+    const result=resolveServerCombatAction(snapshot,combat,'attack','park');
+    assert.equal(result.ok,true);
+    assert.match(result.notice,/Уклонение от атаки/);
+    assert.equal(result.combat.pendingPlayerStatus,null);
+    assert.equal(result.combat.playerStatuses.bleed,undefined);
+  } finally { Math.random=originalRandom; }
+});
+
+
+test('maps only successful gameplay mutations to stable PostHog events', async () => {
+  const { posthogEventName } = await import('../../workers/api/index.js');
+  assert.equal(posthogEventName(new Request('https://api.example/api/expeditions/start', { method: 'POST' }), 200), 'vek_expedition_started');
+  assert.equal(posthogEventName(new Request('https://api.example/api/expeditions/action', { method: 'POST' }), 409), 'vek_api_conflict');
+  assert.equal(posthogEventName(new Request('https://api.example/api/player/save'), 200), null);
+  assert.equal(posthogEventName(new Request('https://api.example/api/expeditions/start'), 200), null);
+  assert.equal(posthogEventName(new Request('https://api.example/api/expeditions/start', { method: 'POST' }), 500), 'vek_api_error');
+});
+
+test('sends privacy-safe server events with browser session context', async () => {
+  const { capturePostHogEvent } = await import('../../workers/api/index.js');
+  const originalFetch = globalThis.fetch;
+  let sent;
+  globalThis.fetch = async (url, options) => {
+    sent = { url: String(url), payload: JSON.parse(options.body) };
+    return new Response('{}', { status: 200 });
+  };
+  try {
+    await capturePostHogEvent(
+      { POSTHOG_PROJECT_TOKEN: 'phc_test_project_token', POSTHOG_API_HOST: 'https://us.i.posthog.com', DEV_MODE: 'true' },
+      new Request('https://api.example/api/expeditions/start', {
+        method: 'POST',
+        headers: { 'x-posthog-distinct-id': 'anon-12345678', 'x-posthog-session-id': 'session-12345678' }
+      }),
+      'vek_expedition_started',
+      200
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(sent.url, 'https://us.i.posthog.com/capture/');
+  assert.equal(sent.payload.api_key, 'phc_test_project_token');
+  assert.equal(sent.payload.event, 'vek_expedition_started');
+  assert.equal(sent.payload.properties.distinct_id, 'anon-12345678');
+  assert.equal(sent.payload.properties.$session_id, 'session-12345678');
+  assert.equal(sent.payload.properties.environment, 'development');
+  assert.equal(sent.payload.properties.route, '/api/expeditions/start');
+  assert.equal(sent.payload.properties.http_status, 200);
+  assert.equal(sent.payload.properties.$process_person_profile, false);
+  assert.equal(Object.hasOwn(sent.payload.properties, 'telegram_id'), false);
+});
+
+test('does not send server events without a browser identity or project configuration', async () => {
+  const { capturePostHogEvent } = await import('../../workers/api/index.js');
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; return new Response('{}'); };
+  try {
+    await capturePostHogEvent(
+      { POSTHOG_PROJECT_TOKEN: 'phc_test_project_token', POSTHOG_API_HOST: 'https://us.i.posthog.com' },
+      new Request('https://api.example/api/expeditions/start', { method: 'POST' }),
+      'vek_expedition_started'
+    );
+    await capturePostHogEvent(
+      {},
+      new Request('https://api.example/api/expeditions/start', {
+        method: 'POST', headers: { 'x-posthog-distinct-id': 'anon-12345678' }
+      }),
+      'vek_expedition_started'
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(calls, 0);
+});
+
+
+test('developer site serves PostHog bootstrap only for the configured HTTPS project host', async () => {
+  const siteWorker = (await import('../../site/worker.mjs')).default;
+  const response = await siteWorker.fetch(
+    new Request('https://vek-games-dev.kasstra666.workers.dev/posthog.js'),
+    { POSTHOG_PROJECT_TOKEN: 'phc_test_project_token', POSTHOG_API_HOST: 'https://us.i.posthog.com' }
+  );
+  const script = await response.text();
+  assert.equal(response.status, 200);
+  assert.ok(script.includes('posthog.init('));
+  assert.ok(script.includes('https://us.i.posthog.com'));
+  assert.ok(script.includes('capture_pageview: true'));
+  assert.ok(script.includes('autocapture: true'));
 });

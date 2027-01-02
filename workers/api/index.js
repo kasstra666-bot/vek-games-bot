@@ -28,6 +28,71 @@ const SERVER_SKILLS = {
 const SESSION_TTL = 60 * 60 * 24 * 30;
 const TELEGRAM_MAX_AGE = 60 * 60 * 24;
 function response(data, status = 200, headers = {}) { return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } }); }
+
+const POSTHOG_ACTION_EVENTS = Object.freeze({
+  "/api/expeditions/start": "vek_expedition_started",
+  "/api/expeditions/event/resolve": "vek_expedition_event_resolved",
+  "/api/expeditions/action": "vek_combat_action_submitted",
+  "/api/expeditions/abandon": "vek_expedition_abandoned",
+  "/api/pvp/queue/join": "vek_pvp_queue_joined",
+  "/api/pvp/action": "vek_pvp_action_submitted",
+  "/api/pvp/challenge": "vek_pvp_challenge_sent",
+  "/api/pvp/respond": "vek_pvp_challenge_responded",
+  "/api/player/gear": "vek_equipment_changed",
+  "/api/player/craft": "vek_item_crafted",
+  "/api/player/shop/buy": "vek_shop_purchase_completed",
+  "/api/player/shop/sell": "vek_shop_sale_completed",
+  "/api/player/skills/upgrade": "vek_skill_upgraded",
+  "/api/story/action": "vek_story_choice_submitted",
+  "/api/player/class/select": "vek_class_selected",
+  "/api/player/heal": "vek_character_healed",
+  "/api/player/artifact/equip": "vek_artifact_equipped",
+  "/api/market/listings/buy": "vek_market_listing_purchased",
+  "/api/social/squad/assault/start": "vek_squad_assault_started",
+  "/api/social/squad/assault/action": "vek_squad_assault_action_submitted",
+  "/api/social/squad/assault/event/resolve": "vek_squad_assault_event_resolved",
+  "/api/world/contracts/claim": "vek_world_contract_claimed",
+  "/api/player/objectives/claim": "vek_objective_claimed",
+  "/api/player/shelter/upgrade": "vek_shelter_upgraded",
+  "/api/player/staff/hire": "vek_shelter_staff_hired",
+  "/api/player/tutorial/complete": "vek_tutorial_completed"
+});
+export function posthogEventName(request, status) {
+  if (status === 409) return "vek_api_conflict";
+  if (status >= 500) return "vek_api_error";
+  if (status < 200 || status >= 300 || request.method !== "POST") return null;
+  return POSTHOG_ACTION_EVENTS[new URL(request.url).pathname] || null;
+}
+export async function capturePostHogEvent(env, request, eventName, status = null) {
+  const token = String(env?.POSTHOG_PROJECT_TOKEN || "").trim();
+  const host = String(env?.POSTHOG_API_HOST || "").trim();
+  const distinctId = String(request?.headers?.get("x-posthog-distinct-id") || "").trim();
+  const sessionId = String(request?.headers?.get("x-posthog-session-id") || "").trim();
+  const safeId = value => value.length >= 8 && value.length <= 200 && /^[A-Za-z0-9_.:-]+$/.test(value);
+  if (!token || token.length > 256 || !/^vek_[a-z0-9_]+$/.test(String(eventName || "")) || !safeId(distinctId)) return false;
+  let apiHost;
+  try {
+    const parsed = new URL(host);
+    if (parsed.protocol !== "https:" || parsed.pathname !== "/" || parsed.search || parsed.hash || parsed.username || parsed.password) return false;
+    apiHost = parsed.origin;
+  } catch { return false; }
+  const properties = {
+    distinct_id: distinctId,
+    $process_person_profile: false,
+    environment: env.DEV_MODE === "true" ? "development" : "production",
+    route: new URL(request.url).pathname
+  };
+  if (Number.isSafeInteger(status)) properties.http_status = status;
+  if (safeId(sessionId)) properties.$session_id = sessionId;
+  try {
+    const result = await fetch(apiHost + "/capture/", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ api_key: token, event: eventName, properties })
+    });
+    return result.ok;
+  } catch { return false; }
+}
 async function playerMutationLock(env,playerId){
   const activity=await env.DB.prepare("SELECT activity_type FROM player_activity_locks WHERE player_id=? LIMIT 1").bind(playerId).first();
   if(activity)return "player_in_expedition";
@@ -53,7 +118,7 @@ function isPvpLockConflict(error) { return /pvp_player_engaged|pvp_duel_player_l
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
-  const headers = { "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type,authorization", "vary": "Origin" };
+  const headers = { "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type,authorization,x-posthog-distinct-id,x-posthog-session-id", "vary": "Origin" };
   if (allowed.includes(origin)) headers["access-control-allow-origin"] = origin;
   return headers;
 }
@@ -338,7 +403,8 @@ function serverMiniTaskMetric(snapshot,key){
  if(key==="artifacts")return Array.isArray(snapshot.artifacts)?snapshot.artifacts.length:0;
  if(key==="gear"){
   const owned=new Set();
-  for(const id of Object.keys(SERVER_GEAR_SLOTS))if((Number(inventory[id])||0)>0||Object.values(equipment).includes(id))owned.add(id);
+  for(const [id,amount] of Object.entries(inventory))if(serverGearSlot(id)&&(Number(amount)||0)>0)owned.add(id);
+  for(const id of Object.values(equipment))if(typeof id==="string"&&serverGearSlot(id))owned.add(id);
   return owned.size;
  }
  if(key==="story"){
@@ -388,7 +454,9 @@ function ensureServerMiniTaskState(snapshot){
 const COMBAT_GEAR = {
   jacket:{defense:2},cap:{agility:1},vest:{defense:3,health:3},cargo:{agility:2},trackers:{agility:2},grips:{defense:2,strength:1},
   fieldpack:{health:8,agility:2},helmet:{defense:3},chest:{defense:6,health:5},pants:{defense:2,agility:1},
-  boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1}
+  boots:{agility:3},gloves:{defense:5},backpack:{health:15,agility:1},
+  echo_visor:{defense:5,agility:2},neon_carapace:{defense:8,health:8,strength:2},
+  bio_frame:{health:22,agility:4},omega_grips:{defense:13,strength:5}
 };
 function serverGeneratedGearBonus(itemId) {
   const match=/^gear_(station|market|park|factory)_(head|body|legs|feet|hands|back)_(common|uncommon|rare|epic|legendary)_([1-3])$/.exec(String(itemId||""));
@@ -537,7 +605,7 @@ const SERVER_ENEMY_MOVES = {
   overload:{mult:1.5},fortify:{heal:.07,guard:true},unstable:{mult:1.65},boss_signal:{mult:1.55,pierce:.35},boss_crown:{mult:1.7,bleed:true},boss_spore:{mult:1.45,pierce:.4,poison:true},boss_core:{mult:1.8,pierce:.3}
 };
 function resolveServerCombatAction(snapshot, combat, action, regionId) {
-  const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,artifact:3,avoid:0,flee:0};
+  const costs = {attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:0,heal:2,artifact:3,avoid:0,flee:0};
   if (!Object.prototype.hasOwnProperty.call(costs,action)) return {error:"invalid_combat_action"};
   if (combat.defeated || combat.lost) return {error:"combat_finished"};
   const stats = combatPlayerStats(snapshot), maxHp = combatMaxHealth(snapshot,stats);
@@ -685,6 +753,7 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
     snapshot.log=snapshot.log.slice(0,6);
     return {ok:true,action,combat,snapshot,notice:"Победа: +"+xp+" XP, +"+coins+" ₡.",effect};
   }
+  const pendingStatusBeforeEnemyMove=combat.pendingPlayerStatus;
   const special = SERVER_ENEMY_MOVES[combat.skill];
   let enemyMult=1,pierce=0,specialNotice="";
   if (special && ((Number(combat.turns)||0)+1)%3===0) {
@@ -699,7 +768,7 @@ function resolveServerCombatAction(snapshot, combat, action, regionId) {
   else {
     const dodge=Math.min(.65,stats.agility*.012+combatSkillBonus(snapshot,"dodge")/100), guaranteed=!!combat.guaranteedDodge;
     combat.guaranteedDodge=false;
-    if(guaranteed||randomFloat()<=dodge){notice+=" Уклонение от атаки.";}
+    if(guaranteed||randomFloat()<=dodge){if(combat.pendingPlayerStatus!==pendingStatusBeforeEnemyMove)combat.pendingPlayerStatus=null;notice+=" Уклонение от атаки.";}
     else {
       const armorMultiplier=combat.playerArmor?.turns>0?1-(combat.playerArmor.reduction||.35):1;
       if(combat.artifactShield){
@@ -880,6 +949,24 @@ async function handle(request, env) {
     const now=Math.floor(Date.now()/1000),update=await updatePlayerSnapshotUnlocked(env,playerId,expectedRevision,snapshot,now);
     if(Number(update.meta?.changes||0)!==1)return response({error:update.lock||"cloud_save_conflict"},409);
     return response({ok:true,regionId,contract:{runs:0,bossDone:false,cycle},reward:{coins,xp,itemId,quantity:1},snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
+  }
+
+  if (url.pathname === "/api/auth/dev" && request.method === "POST") {
+    const expectedOrigin = String(env.DEV_ORIGIN || "");
+    const origin = request.headers.get("Origin") || "";
+    if (env.DEV_MODE !== "true") return response({ error: "not_found" }, 404);
+    if (!env.DB || !expectedOrigin || origin !== expectedOrigin) return response({ error: "dev_origin_required" }, 403);
+    let body; try { body = await request.json(); } catch { return response({ error: "invalid_json" }, 400); }
+    const developerId = String(body.developerId || "");
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(developerId)) {
+      return response({ error: "invalid_dev_identity" }, 400);
+    }
+    const identity = developerId.replaceAll("-", "").toLowerCase();
+    return response(await createTelegramSession({
+      id: "dev-" + identity,
+      username: "vek_dev_" + identity.slice(0, 10),
+      firstName: "Разработчик"
+    }, env));
   }
 
   if (url.pathname === "/api/auth/telegram" && request.method === "POST") {
@@ -1688,8 +1775,11 @@ async function handle(request, env) {
   if (url.pathname === "/api/expeditions/active" && request.method === "GET") {
     const playerId = await requirePlayer(request, env);
     if (!playerId) return response({ error: "unauthorized" }, 401);
-    const run = await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, event_json, combat_json, action_seq, last_action_id, created_at FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
-    return response({ ok: true, expedition: run ? { runId: run.id, regionId: run.region_id, taskIndex: run.task_index, enemy: run.encounter_json ? JSON.parse(run.encounter_json) : null, event: run.event_json ? JSON.parse(run.event_json) : null, combat: run.combat_json ? JSON.parse(run.combat_json) : null, actionSeq: Number(run.action_seq)||0, combatFeatures:["stealthAvoid"], createdAt: run.created_at } : null });
+    const requestedRunId = String(url.searchParams.get("runId") || "").trim();
+    const run = requestedRunId
+      ? await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, event_json, combat_json, action_seq, last_action_id, status, created_at FROM expedition_runs WHERE player_id = ? AND id = ? LIMIT 1").bind(playerId, requestedRunId).first()
+      : await env.DB.prepare("SELECT id, region_id, task_index, encounter_json, event_json, combat_json, action_seq, last_action_id, status, created_at FROM expedition_runs WHERE player_id = ? AND status = 'active' LIMIT 1").bind(playerId).first();
+    return response({ ok: true, expedition: run ? { runId: run.id, regionId: run.region_id, taskIndex: run.task_index, enemy: run.encounter_json ? JSON.parse(run.encounter_json) : null, event: run.event_json ? JSON.parse(run.event_json) : null, combat: run.combat_json ? JSON.parse(run.combat_json) : null, actionSeq: Number(run.action_seq)||0, status: run.status, combatFeatures:["stealthAvoid"], createdAt: run.created_at } : null });
   }
 
   if (url.pathname === "/api/expeditions/action" && request.method === "POST") {
@@ -1703,7 +1793,10 @@ async function handle(request, env) {
     if (!run) return response({ error: "expedition_not_found" }, 404);
     if (run.last_action_id === actionId && run.combat_json) {
       const previous = JSON.parse(run.combat_json);
-      if (previous.lastResult) return response({ ...previous.lastResult, actionSeq: Number(run.action_seq)||0, replayed: true });
+      if (previous.lastResult) {
+        const replayCombat={...previous};delete replayCombat.lastResult;
+        return response({ ...previous.lastResult, combat:replayCombat, actionSeq:Number(run.action_seq)||0, replayed:true });
+      }
     }
     if (run.status !== "active") return response({ error: "expedition_not_active" }, 409);
     const currentSeq = Number(run.action_seq)||0;
@@ -1720,7 +1813,7 @@ async function handle(request, env) {
     if (result.error) return response({ error:result.error, required:result.required, energy:result.energy }, result.error === "invalid_combat_action" ? 400 : 409);
     const nextSeq = currentSeq + 1, now = Math.floor(Date.now()/1000);
     const status = result.combat.defeated ? "completed" : result.combat.lost || result.combat.avoided ? "abandoned" : "active";
-    const publicResult = { ok:true, action, combat:result.combat, notice:result.notice || "", effect:result.effect || "", reward:result.combat.reward || null, player:{health:snapshot.health,maxHealth:combatMaxHealth(snapshot,combatPlayerStats(snapshot)),xp:snapshot.xp,level:snapshot.level,credits:snapshot.credits,inventory:snapshot.inventory}, status, cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:Number(saved.revision)+1,updatedAt:now} };
+    const publicResult = { ok:true, action, combat:result.combat, notice:result.notice || "", effect:result.effect || "", reward:result.combat.reward || null, player:{health:snapshot.health,maxHealth:combatMaxHealth(snapshot,combatPlayerStats(snapshot)),xp:snapshot.xp,level:snapshot.level,credits:snapshot.credits,inventory:snapshot.inventory}, snapshot, status, cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:Number(saved.revision)+1,updatedAt:now} };
     result.combat.lastResult = { ok:true, action, notice:publicResult.notice, effect:publicResult.effect, reward:publicResult.reward, player:publicResult.player, status, cloudSave:publicResult.cloudSave };
     const saveStatement = env.DB.prepare("UPDATE player_saves SET snapshot_json = ?, revision = revision + 1, updated_at = ? WHERE player_id = ? AND revision = ? AND EXISTS (SELECT 1 FROM expedition_runs WHERE id = ? AND player_id = ? AND status = 'active' AND action_seq = ?)").bind(JSON.stringify(snapshot),now,playerId,Number(saved.revision),runId,playerId,currentSeq);
     const runStatement = env.DB.prepare("UPDATE expedition_runs SET combat_json = ?, action_seq = action_seq + 1, last_action_id = ?, status = ?, finished_at = ? WHERE id = ? AND player_id = ? AND status = 'active' AND action_seq = ? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id = ? AND revision = ?)").bind(JSON.stringify(result.combat),actionId,status,status === "active" ? null : now,runId,playerId,currentSeq,playerId,Number(saved.revision)+1);
@@ -1737,7 +1830,15 @@ async function handle(request, env) {
     if(!runId||runId.length>64||!/^[a-zA-Z0-9._:-]{8,100}$/.test(actionId)||!Number.isSafeInteger(expectedSeq)||expectedSeq<0||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_event_request"},400);
     const run=await env.DB.prepare("SELECT id,region_id,task_index,event_json,action_seq,last_action_id,status FROM expedition_runs WHERE id=? AND player_id=?").bind(runId,playerId).first();
     if(!run)return response({error:"expedition_not_found"},404);
-    if(run.last_action_id===actionId&&run.event_json){let prior;try{prior=JSON.parse(run.event_json).lastResult;}catch{}if(prior)return response({...prior,actionSeq:Number(run.action_seq)||0,replayed:true});}
+    if(run.last_action_id===actionId&&run.event_json){
+      let prior;try{prior=JSON.parse(run.event_json).lastResult;}catch{}
+      if(prior){
+        const savedReplay=await env.DB.prepare("SELECT snapshot_json,revision,schema_version FROM player_saves WHERE player_id=?").bind(playerId).first();
+        if(!savedReplay)return response({error:"player_save_unavailable"},404);
+        let replaySnapshot;try{replaySnapshot=JSON.parse(savedReplay.snapshot_json);}catch{return response({error:"save_corrupt"},409);}
+        return response({...prior,snapshot:replaySnapshot,cloudSave:{schemaVersion:Number(savedReplay.schema_version)||1,revision:Number(savedReplay.revision)||1,updatedAt:prior.cloudSave?.updatedAt||0},actionSeq:Number(run.action_seq)||0,replayed:true});
+      }
+    }
     if(run.status!=="active")return response({error:"expedition_not_active"},409);
     if(Number(run.action_seq)!==expectedSeq)return response({error:"stale_action",actionSeq:Number(run.action_seq)||0},409);
     const saved=await env.DB.prepare("SELECT snapshot_json,revision,schema_version FROM player_saves WHERE player_id=?").bind(playerId).first();
@@ -1755,7 +1856,7 @@ async function handle(request, env) {
     const base=WORLD_REGION_DEFAULTS[run.region_id],worldStmt=env.DB.prepare("INSERT INTO world_regions (region_id,stability,threat,salvage_pressure,event_cycle,event_id,event_title,event_description,event_danger_delta,event_loot_bonus,event_started_at,event_expires_at,revision,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?) ON CONFLICT(region_id) DO UPDATE SET stability=MAX(0,MIN(100,world_regions.stability+?)),threat=MAX(0,MIN(100,world_regions.threat+?)),salvage_pressure=MAX(0,MIN(100,world_regions.salvage_pressure+?)),revision=world_regions.revision+1,updated_at=excluded.updated_at")
       .bind(run.region_id,Math.max(0,Math.min(100,base.stability+stabilityDelta)),Math.max(0,Math.min(100,base.threat+threatDelta)),Math.max(0,Math.min(100,base.salvage+salvageDelta)),world.event_cycle,world.event_id,world.event_title,world.event_description,world.event_danger_delta,world.event_loot_bonus,world.event_started_at,world.event_expires_at,now,stabilityDelta,threatDelta,salvageDelta);
     const historyStmt=env.DB.prepare("INSERT INTO world_region_history (region_id,player_id,run_id,choice_id,stability_delta,threat_delta,salvage_delta,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(run.region_id,playerId,runId,choiceId,stabilityDelta,threatDelta,salvageDelta,now);
-    const writes=await env.DB.batch([saveStmt,runStmt,worldStmt,historyStmt]);if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1||Number(writes?.[2]?.meta?.changes||0)!==1||Number(writes?.[3]?.meta?.changes||0)!==1)return response({error:"concurrent_action_conflict"},409);
+    const writes=await env.DB.batch([saveStmt,runStmt,worldStmt,historyStmt]);const writeChanges=writes.map(result=>Number(result?.meta?.changes||0));const conflictIndex=writeChanges.findIndex((changes,index)=>index===1?changes<1:changes!==1);if(conflictIndex!==-1)return response({error:"concurrent_action_conflict",conflictAt:["player_save","expedition_run","world_region","world_history"][conflictIndex],writeChanges},409);
     return response(publicResult);
   }
 
@@ -1956,7 +2057,7 @@ async function handle(request, env) {
     const playerId=await requirePlayer(request,env);if(!playerId)return response({error:"unauthorized"},401);
     let body;try{body=await request.json();}catch{return response({error:"invalid_json"},400);}
     const itemId=typeof body.itemId==="string"?body.itemId:"",quantity=body.quantity,unitPrice=body.unitPrice,expectedRevision=body.expectedRevision;
-    if(!SERVER_TRADEABLE_ITEMS.has(itemId)||!Number.isSafeInteger(quantity)||quantity<1||quantity>99||!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>100000||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_market_listing"},400);
+    if((!SERVER_TRADEABLE_ITEMS.has(itemId)&&!serverGearSlot(itemId))||!Number.isSafeInteger(quantity)||quantity<1||quantity>99||!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>100000||!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return response({error:"invalid_market_listing"},400);
     const saved=await env.DB.prepare("SELECT schema_version,revision,snapshot_json FROM player_saves WHERE player_id=?").bind(playerId).first();
     if(!saved)return response({error:"save_not_migrated"},409);
     if(Number(saved.revision)!==expectedRevision)return response({error:"cloud_save_conflict",revision:Number(saved.revision)},409);
@@ -1968,7 +2069,7 @@ async function handle(request, env) {
     snapshot.inventory[itemId]=owned-quantity;if(!snapshot.inventory[itemId])delete snapshot.inventory[itemId];
     snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Общий рынок: выставлено "+quantity+" ед. "+itemId+" по "+unitPrice+" ₡ за штуку.");snapshot.log=snapshot.log.slice(0,6);
     const now=Math.floor(Date.now()/1000),listingId=crypto.randomUUID();
-    const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND (SELECT COUNT(*) FROM player_market_listings WHERE seller_id=? AND status='active')<10").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,playerId);
+    const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND (SELECT COUNT(*) FROM player_market_listings WHERE seller_id=? AND status='active')<10 AND NOT EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=?) AND NOT EXISTS (SELECT 1 FROM pvp_duel_player_locks WHERE player_id=?)").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,playerId,playerId,playerId);
     const listingStmt=env.DB.prepare("INSERT INTO player_market_listings (id,seller_id,item_id,quantity,remaining_quantity,unit_price,status,revision,created_at,updated_at) SELECT ?,?,?,?,?,?,'active',1,?,? WHERE EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)").bind(listingId,playerId,itemId,quantity,quantity,unitPrice,now,now,playerId,expectedRevision+1);
     const writes=await env.DB.batch([saveStmt,listingStmt]);if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)return response({error:"market_listing_conflict"},409);
     return response({ok:true,listing:{id:listingId,itemId,quantity,unitPrice,sellerTag:marketSellerTag(playerId),mine:true},snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
@@ -1990,7 +2091,7 @@ async function handle(request, env) {
     const returned=Number(listing.remaining_quantity)||0;snapshot.inventory[listing.item_id]=(Number(snapshot.inventory[listing.item_id])||0)+returned;
     snapshot.log=Array.isArray(snapshot.log)?snapshot.log:[];snapshot.log.unshift("Общий рынок: лот снят. Возвращено "+returned+" ед. "+listing.item_id+".");snapshot.log=snapshot.log.slice(0,6);
     const now=Math.floor(Date.now()/1000);
-    const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND seller_id=? AND status='active' AND revision=?)").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,listingId,playerId,Number(listing.revision));
+    const saveStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND seller_id=? AND status='active' AND revision=?) AND NOT EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=?) AND NOT EXISTS (SELECT 1 FROM pvp_duel_player_locks WHERE player_id=?)").bind(JSON.stringify(snapshot),now,playerId,expectedRevision,listingId,playerId,Number(listing.revision),playerId,playerId);
     const listingStmt=env.DB.prepare("UPDATE player_market_listings SET remaining_quantity=0,status='cancelled',revision=revision+1,updated_at=? WHERE id=? AND seller_id=? AND status='active' AND revision=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?)").bind(now,listingId,playerId,Number(listing.revision),playerId,expectedRevision+1);
     const writes=await env.DB.batch([saveStmt,listingStmt]);if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1)return response({error:"market_listing_conflict"},409);
     return response({ok:true,listingId,returned,snapshot,cloudSave:{schemaVersion:Number(saved.schema_version)||1,revision:expectedRevision+1,updatedAt:now}});
@@ -2025,8 +2126,8 @@ async function handle(request, env) {
     sellerSnapshot.log=Array.isArray(sellerSnapshot.log)?sellerSnapshot.log:[];sellerSnapshot.log.unshift("Общий рынок: продано "+quantity+" ед. "+listing.item_id+" за "+total+" ₡.");sellerSnapshot.log=sellerSnapshot.log.slice(0,6);
     const now=Math.floor(Date.now()/1000),nextBuyerRevision=expectedRevision+1,nextSellerRevision=sellerRevision+1;
     const resultPayload={ok:true,transaction:{listingId,itemId:listing.item_id,quantity,unitPrice:Number(listing.unit_price),total,sellerTag:marketSellerTag(listing.seller_id)},snapshot:buyerSnapshot,cloudSave:{schemaVersion:Number(buyerSaved.schema_version)||1,revision:nextBuyerRevision,updatedAt:now}};
-    const buyerStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?)").bind(JSON.stringify(buyerSnapshot),now,buyerId,expectedRevision,listingId,quantity,Number(listing.revision),listing.seller_id,sellerRevision,actionId);
-    const sellerStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?)").bind(JSON.stringify(sellerSnapshot),now,listing.seller_id,sellerRevision,buyerId,nextBuyerRevision,listingId,quantity,Number(listing.revision),actionId);
+    const buyerStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?) AND NOT EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=?) AND NOT EXISTS (SELECT 1 FROM pvp_duel_player_locks WHERE player_id=?)").bind(JSON.stringify(buyerSnapshot),now,buyerId,expectedRevision,listingId,quantity,Number(listing.revision),listing.seller_id,sellerRevision,actionId,buyerId,buyerId);
+    const sellerStmt=env.DB.prepare("UPDATE player_saves SET snapshot_json=?,revision=revision+1,updated_at=? WHERE player_id=? AND revision=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?) AND NOT EXISTS (SELECT 1 FROM player_activity_locks WHERE player_id=?) AND NOT EXISTS (SELECT 1 FROM pvp_duel_player_locks WHERE player_id=?)").bind(JSON.stringify(sellerSnapshot),now,listing.seller_id,sellerRevision,buyerId,nextBuyerRevision,listingId,quantity,Number(listing.revision),actionId,listing.seller_id,listing.seller_id);
     const listingStmt=env.DB.prepare("UPDATE player_market_listings SET remaining_quantity=remaining_quantity-?,status=CASE WHEN remaining_quantity-?<=0 THEN 'sold' ELSE 'active' END,revision=revision+1,updated_at=? WHERE id=? AND status='active' AND remaining_quantity>=? AND revision=? AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND NOT EXISTS (SELECT 1 FROM market_transactions WHERE action_id=?)").bind(quantity,quantity,now,listingId,quantity,Number(listing.revision),buyerId,nextBuyerRevision,listing.seller_id,nextSellerRevision,actionId);
     const transactionStmt=env.DB.prepare("INSERT INTO market_transactions (action_id,listing_id,buyer_id,seller_id,item_id,quantity,unit_price,total_price,result_json,created_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_saves WHERE player_id=? AND revision=?) AND EXISTS (SELECT 1 FROM player_market_listings WHERE id=? AND revision=?)").bind(actionId,listingId,buyerId,listing.seller_id,listing.item_id,quantity,Number(listing.unit_price),total,JSON.stringify(resultPayload),now,buyerId,nextBuyerRevision,listing.seller_id,nextSellerRevision,listingId,Number(listing.revision)+1);
     const writes=await env.DB.batch([buyerStmt,sellerStmt,listingStmt,transactionStmt]);
@@ -2426,12 +2527,32 @@ export class SquadRoom {
 }
 
 
-export { serverStoryRegionFactor, serverMarketFactor, serverGearSlot, serverGeneratedGearBonus, serverGearEffects, serverGearSetBonus };
+export { addServerXp, combatPlayerStats, resolveServerCombatAction, serverStoryRegionFactor, serverMarketFactor, serverGearSlot, serverGeneratedGearBonus, serverGearEffects, serverGearSetBonus };
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const cors = corsHeaders(request, env);
-    try { const result = await handle(request, env); if(result.status===101)return result; const headers = new Headers(result.headers); for (const [key, value] of Object.entries(cors)) headers.set(key, value); return new Response(result.body, { status: result.status, headers }); }
-    catch { return response({ error: "internal_error" }, 500, cors); }
+    try {
+      const result = await handle(request, env);
+      if (result.status === 101) return result;
+      const headers = new Headers(result.headers);
+      for (const [key, value] of Object.entries(cors)) headers.set(key, value);
+      const outgoing = new Response(result.body, { status: result.status, headers });
+      const eventName = posthogEventName(request, result.status);
+      if (eventName) {
+        const telemetry = capturePostHogEvent(env, request, eventName, result.status);
+        if (typeof ctx?.waitUntil === "function") ctx.waitUntil(telemetry);
+        else await telemetry;
+      }
+      return outgoing;
+    } catch {
+      const eventName = posthogEventName(request, 500);
+      if (eventName) {
+        const telemetry = capturePostHogEvent(env, request, eventName, 500);
+        if (typeof ctx?.waitUntil === "function") ctx.waitUntil(telemetry);
+        else await telemetry;
+      }
+      return response({ error: "internal_error" }, 500, cors);
+    }
   }
 };

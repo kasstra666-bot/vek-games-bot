@@ -1,118 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900"><defs>
-<linearGradient id="steel" x2="0" y2="1"><stop stop-color="#b9d1c9"/><stop offset=".48" stop-color="#536c68"/><stop offset="1" stop-color="#111a1a"/></linearGradient>
-<linearGradient id="bone" x2="0" y2="1"><stop stop-color="#e0d6b7"/><stop offset=".5" stop-color="#7c8570"/><stop offset="1" stop-color="#252d26"/></linearGradient>
-<linearGradient id="glass" x2="1" y2="1"><stop stop-color="#ffd4fa"/><stop offset=".45" stop-color="#a56da8"/><stop offset="1" stop-color="#242033"/></linearGradient>
-<linearGradient id="root" x2="0" y2="1"><stop stop-color="#c5e28b"/><stop offset=".5" stop-color="#617a45"/><stop offset="1" stop-color="#202d1d"/></linearGradient>
-<linearGradient id="furnace" x2="0" y2="1"><stop stop-color="#ffd08a"/><stop offset=".4" stop-color="#a95b35"/><stop offset="1" stop-color="#29201b"/></linearGradient>
-<radialGradient id="mist"><stop stop-color="#e4d7a2" stop-opacity=".25"/><stop offset="1" stop-color="#e4d7a2" stop-opacity="0"/></radialGradient>
-<filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<filter id="soft"><feGaussianBlur stdDeviation="12"/></filter>
-</defs><g transform="translate(0 0)" data-boss="signal-eater" data-phase="1">
-  <rect width="300" height="300" fill="#101e25"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#29454b" opacity=".72"/>
-  <circle cx="150" cy="125" r="132" fill="#76d6df" opacity="0.1" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#76d6df" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 0) scale(1) translate(0 0)"><g fill="url(#steel)" stroke="#9bc6c5" stroke-width="5" stroke-linejoin="round"><path d="M75 186L88 126 119 95 183 94 218 134 231 204 202 239 91 233Z"/><path d="M100 121L112 58 147 32 184 54 205 119 181 151 119 151Z"/><path d="M102 164L44 190 26 235 62 248 116 214M196 164L252 190 274 230 245 252 192 216" /></g><path d="M111 104L150 86 189 104 178 143 122 143Z" fill="#0b1518" stroke="#a9dce0" stroke-width="4"/><circle cx="150" cy="122" r="15" fill="#73e8f1" filter="url(#glow)"/><path d="M118 192L150 222 182 192" fill="none" stroke="#bce6dd" stroke-width="8"/><path d="M82 220L60 292M218 220L240 292" stroke="#748b84" stroke-width="17" stroke-linecap="round"/></g>
-  <g fill="#76d6df" opacity="0.45" filter="url(#glow)"><circle cx="45" cy="68" r="3"/><circle cx="252" cy="92" r="2"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">METRO / PHASE 1 · THE SIGNAL EATER</text>
- </g><g transform="translate(300 0)" data-boss="glass-widow" data-phase="1">
-  <rect width="300" height="300" fill="#24162b"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#4d2a50" opacity=".72"/>
-  <circle cx="150" cy="125" r="132" fill="#f18cdb" opacity="0.1" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#f18cdb" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 0) scale(1) translate(0 0)"><g fill="url(#glass)" stroke="#e9a9dc" stroke-width="5" stroke-linejoin="round"><path d="M150 76L194 109 211 166 180 211 120 211 89 166 106 109Z"/><path d="M117 103L82 59 99 22 135 75M183 103L218 59 201 22 165 75"/></g><g stroke="#c98ec8" stroke-width="12" stroke-linecap="round"><path d="M108 160L48 132 22 163M112 184L45 221 28 270M192 160L252 132 278 163M188 184L255 221 272 270M130 205L112 270M170 205L188 270"/></g><path d="M119 135L150 119 181 135 170 169 130 169Z" fill="#21192a"/><circle cx="150" cy="149" r="12" fill="#ffb5f0" filter="url(#glow)"/></g>
-  <g fill="#f18cdb" opacity="0.45" filter="url(#glow)"><circle cx="250" cy="68" r="3"/><circle cx="52" cy="92" r="2"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">NEON MARKET / PHASE 1 · GLASS WIDOW</text>
- </g><g transform="translate(600 0)" data-boss="root-saint" data-phase="1">
-  <rect width="300" height="300" fill="#14251b"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#314c2d" opacity=".72"/>
-  <circle cx="150" cy="125" r="132" fill="#c3ed78" opacity="0.1" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#c3ed78" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 0) scale(1) translate(0 0)"><g fill="url(#root)" stroke="#a7ca75" stroke-width="6" stroke-linejoin="round"><path d="M150 71L195 103 213 167 181 217 119 217 87 167 105 103Z"/><path d="M112 108L78 62 56 19 91 31 130 80M188 108L222 62 244 19 209 31 170 80"/></g><path d="M116 130Q150 103 184 130L174 169H126Z" fill="#142116"/><ellipse cx="136" cy="148" rx="8" ry="13" fill="#c6ef7c" filter="url(#glow)"/><ellipse cx="164" cy="148" rx="8" ry="13" fill="#c6ef7c" filter="url(#glow)"/><path d="M112 201L75 255 58 293M188 201L225 255 242 293M130 208L117 280M170 208L183 280" stroke="#728e4c" stroke-width="18" stroke-linecap="round"/><path d="M150 70V20M110 91L75 48M190 91L225 48" stroke="#c7e994" stroke-width="8"/></g>
-  <g fill="#c3ed78" opacity="0.45" filter="url(#glow)"><circle cx="40" cy="68" r="3"/><circle cx="260" cy="92" r="2"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">PARK / PHASE 1 · ROOT SAINT</text>
- </g><g transform="translate(900 0)" data-boss="furnace-colossus" data-phase="1">
-  <rect width="300" height="300" fill="#281b16"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#503023" opacity=".72"/>
-  <circle cx="150" cy="125" r="132" fill="#ffad57" opacity="0.1" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#ffad57" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 0) scale(1) translate(0 0)"><g fill="url(#furnace)" stroke="#d49a68" stroke-width="6" stroke-linejoin="round"><path d="M64 172L81 110 119 84 181 84 219 110 236 172 215 240 85 240Z"/><path d="M100 100L105 42 137 23 163 23 195 42 200 100Z"/><path d="M108 42V7H130V33M170 33V7H192V42"/></g><path d="M110 126L150 106 190 126 180 176H120Z" fill="#1b120e" stroke="#ffb36b" stroke-width="5"/><path d="M124 144L150 130 176 144 168 165H132Z" fill="#ff9b48" filter="url(#glow)"/><path d="M81 160L35 190 26 248 58 258 104 211M219 160L265 190 274 248 242 258 196 211" fill="none" stroke="#b47b50" stroke-width="20" stroke-linecap="round"/><path d="M111 225L96 292M189 225L204 292" stroke="#997354" stroke-width="22" stroke-linecap="round"/></g>
-  <g fill="#ffad57" opacity="0.45" filter="url(#glow)"><circle cx="260" cy="68" r="3"/><circle cx="42" cy="92" r="2"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">FACTORY / PHASE 1 · FURNACE COLOSSUS</text>
- </g><g transform="translate(0 300)" data-boss="signal-eater" data-phase="2">
-  <rect width="300" height="300" fill="#101e25"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#29454b" opacity=".72"/>
-  <circle cx="150" cy="125" r="132" fill="#76d6df" opacity="0.1" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#76d6df" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 0) scale(1.03) translate(-4.5000000000000036 -4.5000000000000036)"><g fill="url(#steel)" stroke="#b5e7e5" stroke-width="6"><path d="M65 190L82 118 121 79 181 77 225 124 241 212 202 249 83 245Z"/><path d="M97 112L104 44 148 15 195 45 211 115 178 156 120 152Z"/><path d="M88 146L34 105 18 62 46 49 103 104M212 147L268 106 284 63 257 48 199 105"/></g><path d="M105 112L150 87 195 112 181 154 119 154Z" fill="#071013"/><circle cx="150" cy="123" r="21" fill="#8af5f3" filter="url(#glow)"/><path d="M82 204L43 264M218 204L257 264M115 226L99 293M185 226L201 293" stroke="#a8d7d1" stroke-width="17" stroke-linecap="round"/><path d="M111 180L150 232 189 180" fill="none" stroke="#d4f4e9" stroke-width="8"/></g>
-  <g fill="#76d6df" opacity="0.45" filter="url(#glow)"><circle cx="45" cy="44" r="4"/><circle cx="252" cy="64" r="3"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">METRO / PHASE 2 · THE SIGNAL EATER</text>
- </g><g transform="translate(300 300)" data-boss="glass-widow" data-phase="2">
-  <rect width="300" height="300" fill="#24162b"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#4d2a50" opacity=".72"/>
-  <circle cx="150" cy="125" r="132" fill="#f18cdb" opacity="0.1" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#f18cdb" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 0) scale(1.03) translate(-4.5000000000000036 -4.5000000000000036)"><g fill="url(#glass)" stroke="#f4b7ed" stroke-width="6"><path d="M150 65L204 103 224 174 180 221 120 221 76 174 96 103Z"/><path d="M108 109L61 48 78 7 129 72M192 109L239 48 222 7 171 72"/></g><g stroke="#eaa2dc" stroke-width="14" stroke-linecap="round"><path d="M92 144L34 94 9 110M94 174L25 210 9 264M115 206L91 286M208 144L266 94 291 110M206 174L275 210 291 264M185 206L209 286"/></g><path d="M107 129L150 105 193 129 182 180 118 180Z" fill="#170f20" stroke="#ffb5ee" stroke-width="5"/><circle cx="150" cy="147" r="22" fill="#ff8de6" filter="url(#glow)"/><path d="M150 124L150 84M129 130L94 96M171 130L206 96" stroke="#ffe0f6" stroke-width="7"/></g>
-  <g fill="#f18cdb" opacity="0.45" filter="url(#glow)"><circle cx="250" cy="44" r="4"/><circle cx="52" cy="64" r="3"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">NEON MARKET / PHASE 2 · GLASS WIDOW</text>
- </g><g transform="translate(600 300)" data-boss="root-saint" data-phase="2">
-  <rect width="300" height="300" fill="#14251b"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#314c2d" opacity=".72"/>
-  <circle cx="150" cy="125" r="132" fill="#c3ed78" opacity="0.1" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#c3ed78" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 0) scale(1.03) translate(-4.5000000000000036 -4.5000000000000036)"><g fill="url(#root)" stroke="#c6e991" stroke-width="7"><path d="M150 72L203 110 224 180 182 228 118 228 76 180 97 110Z"/><path d="M111 112Q54 88 39 22Q91 37 132 88M189 112Q246 88 261 22Q209 37 168 88"/></g><g stroke="#b6dc7d" stroke-width="12" stroke-linecap="round"><path d="M150 87Q105 52 103 6M150 87Q195 52 197 6M111 96Q57 69 14 79M189 96Q243 69 286 79"/></g><path d="M108 132Q150 95 192 132L178 184H122Z" fill="#101c13" stroke="#d6f5a1" stroke-width="5"/><ellipse cx="132" cy="151" rx="10" ry="14" fill="#d7ff88" filter="url(#glow)"/><ellipse cx="168" cy="151" rx="10" ry="14" fill="#d7ff88" filter="url(#glow)"/><path d="M103 204L48 269 28 299M197 204L252 269 272 299M127 215L109 292M173 215L191 292" stroke="#91b85e" stroke-width="20" stroke-linecap="round"/></g>
-  <g fill="#c3ed78" opacity="0.45" filter="url(#glow)"><circle cx="40" cy="44" r="4"/><circle cx="260" cy="64" r="3"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">PARK / PHASE 2 · ROOT SAINT</text>
- </g><g transform="translate(900 300)" data-boss="furnace-colossus" data-phase="2">
-  <rect width="300" height="300" fill="#281b16"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#503023" opacity=".72"/>
-  <circle cx="150" cy="125" r="132" fill="#ffad57" opacity="0.1" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#ffad57" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 0) scale(1.03) translate(-4.5000000000000036 -4.5000000000000036)"><g fill="url(#furnace)" stroke="#f1ad6b" stroke-width="7"><path d="M49 172L70 96 113 67 187 67 230 96 251 172 224 250 76 250Z"/><path d="M91 91L90 24 126 0 174 0 210 24 209 91Z"/><path d="M105 27V-5H132V17M168 17V-5H195V27"/></g><path d="M104 126L150 101 196 126 185 184H115Z" fill="#170d09" stroke="#ffb45f" stroke-width="6"/><path d="M119 147L150 126 181 147 170 173H130Z" fill="#ff7c32" filter="url(#glow)"/><path d="M70 150L16 116 5 61 39 48 100 104M230 150L284 116 295 61 261 48 200 104" fill="none" stroke="#e0a06a" stroke-width="22" stroke-linecap="round"/><path d="M88 224L57 292M212 224L243 292" stroke="#bd865a" stroke-width="24" stroke-linecap="round"/><path d="M111 205L150 231 189 205" fill="none" stroke="#ffcc7b" stroke-width="10"/></g>
-  <g fill="#ffad57" opacity="0.45" filter="url(#glow)"><circle cx="260" cy="44" r="4"/><circle cx="42" cy="64" r="3"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">FACTORY / PHASE 2 · FURNACE COLOSSUS</text>
- </g><g transform="translate(0 600)" data-boss="signal-eater" data-phase="3">
-  <rect width="300" height="300" fill="#101e25"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#29454b" opacity=".72"/>
-  <circle cx="150" cy="125" r="156" fill="#76d6df" opacity="0.18" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#76d6df" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 -4) scale(1.07) translate(-10.500000000000009 -10.500000000000009)"><g fill="url(#steel)" stroke="#c7f7f2" stroke-width="7"><path d="M47 196L70 113 115 70 185 70 231 113 254 196 218 260 82 260Z"/><path d="M90 105L86 42 122 7 178 7 214 42 210 105 181 155 119 155Z"/><path d="M86 142L22 91 7 35 40 22 107 89M214 142L278 91 293 35 260 22 193 89"/></g><path d="M100 104L150 73 200 104 187 161 113 161Z" fill="#020b10" stroke="#78e6ee" stroke-width="5"/><circle cx="150" cy="124" r="34" fill="#74e9f2" filter="url(#glow)"/><circle cx="150" cy="124" r="13" fill="#fff"/><path d="M68 207L30 278M232 207L270 278M108 229L89 299M192 229L211 299" stroke="#b7e5dc" stroke-width="20" stroke-linecap="round"/><path d="M112 175L150 250 188 175" fill="none" stroke="#f1ffff" stroke-width="11"/></g>
-  <g fill="#76d6df" opacity="0.9" filter="url(#glow)"><circle cx="45" cy="26" r="5"/><circle cx="252" cy="48" r="4"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">METRO / PHASE 3 · THE SIGNAL EATER</text>
- </g><g transform="translate(300 600)" data-boss="glass-widow" data-phase="3">
-  <rect width="300" height="300" fill="#24162b"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#4d2a50" opacity=".72"/>
-  <circle cx="150" cy="125" r="156" fill="#f18cdb" opacity="0.18" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#f18cdb" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 -4) scale(1.07) translate(-10.500000000000009 -10.500000000000009)"><g fill="url(#glass)" stroke="#ffd0f5" stroke-width="7"><path d="M150 40L218 91 245 171 190 239 110 239 55 171 82 91Z"/><path d="M101 99L35 33 49 0 124 62M199 99L265 33 251 0 176 62"/></g><g stroke="#ffb0ee" stroke-width="17" stroke-linecap="round"><path d="M76 134L20 66 4 25M76 174L12 211 4 277M112 218L86 299M224 134L280 66 296 25M224 174L288 211 296 277M188 218L214 299"/></g><path d="M91 125L150 91 209 125 193 193 107 193Z" fill="#120d1b" stroke="#ffdaf7" stroke-width="6"/><circle cx="150" cy="158" r="34" fill="#ff8de6" filter="url(#glow)"/><path d="M150 122L150 42M111 130L66 74M189 130L234 74" stroke="#fff0fc" stroke-width="11"/></g>
-  <g fill="#f18cdb" opacity="0.9" filter="url(#glow)"><circle cx="250" cy="26" r="5"/><circle cx="52" cy="48" r="4"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">NEON MARKET / PHASE 3 · GLASS WIDOW</text>
- </g><g transform="translate(600 600)" data-boss="root-saint" data-phase="3">
-  <rect width="300" height="300" fill="#14251b"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#314c2d" opacity=".72"/>
-  <circle cx="150" cy="125" r="156" fill="#c3ed78" opacity="0.18" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#c3ed78" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 -4) scale(1.07) translate(-10.500000000000009 -10.500000000000009)"><g fill="url(#root)" stroke="#d9f6a4" stroke-width="8"><path d="M150 48L222 102 244 184 188 247 112 247 56 184 78 102Z"/><path d="M111 106Q44 77 28 2Q95 25 139 83M189 106Q256 77 272 2Q205 25 161 83"/></g><g stroke="#c6eb8a" stroke-width="15" stroke-linecap="round"><path d="M150 88Q77 48 79 0M150 88Q223 48 221 0M104 101Q28 52 0 82M196 101Q272 52 300 82M130 76L116 7M170 76L184 7"/></g><path d="M96 128Q150 81 204 128L187 198H113Z" fill="#0d170f" stroke="#efffc0" stroke-width="7"/><ellipse cx="130" cy="154" rx="13" ry="19" fill="#d8ff8a" filter="url(#glow)"/><ellipse cx="170" cy="154" rx="13" ry="19" fill="#d8ff8a" filter="url(#glow)"/><path d="M94 214L28 285 8 300M206 214L272 285 292 300M125 231L96 299M175 231L204 299" stroke="#a9d16b" stroke-width="23" stroke-linecap="round"/></g>
-  <g fill="#c3ed78" opacity="0.9" filter="url(#glow)"><circle cx="40" cy="26" r="5"/><circle cx="260" cy="48" r="4"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">PARK / PHASE 3 · ROOT SAINT</text>
- </g><g transform="translate(900 600)" data-boss="furnace-colossus" data-phase="3">
-  <rect width="300" height="300" fill="#281b16"/>
-  <path d="M0 0H300V72L250 55 202 75 153 51 98 72 0 55Z" fill="#503023" opacity=".72"/>
-  <circle cx="150" cy="125" r="156" fill="#ffad57" opacity="0.18" filter="url(#soft)"/>
-  <path d="M0 250L45 226 91 245 139 220 191 245 249 222 300 246V300H0Z" fill="#060a08"/>
-  <path d="M0 260H300" stroke="#ffad57" stroke-opacity=".3" stroke-width="2"/>
-  <g transform="translate(0 -4) scale(1.07) translate(-10.500000000000009 -10.500000000000009)"><g fill="url(#furnace)" stroke="#ffd08a" stroke-width="8"><path d="M32 180L57 87 108 49 192 49 243 87 268 180 235 267 65 267Z"/><path d="M82 79L76 9 120 -16 180 -16 224 9 218 79Z"/><path d="M93 13V-23H130V0M170 0V-23H207V13"/></g><path d="M88 126L150 88 212 126 197 204H103Z" fill="#130a07" stroke="#ffb25d" stroke-width="8"/><path d="M112 151L150 121 188 151 174 189H126Z" fill="#ff6a2a" filter="url(#glow)"/><path d="M60 143L7 95 1 32 39 16 104 86M240 143L293 95 299 32 261 16 196 86" fill="none" stroke="#f0aa68" stroke-width="27" stroke-linecap="round"/><path d="M77 233L35 299M223 233L265 299M110 246L93 299M190 246L207 299" stroke="#c88a5a" stroke-width="26" stroke-linecap="round"/><path d="M108 208L150 255 192 208" fill="none" stroke="#ffdb91" stroke-width="14"/></g>
-  <g fill="#ffad57" opacity="0.9" filter="url(#glow)"><circle cx="260" cy="26" r="5"/><circle cx="42" cy="48" r="4"/></g>
-  <text x="13" y="286" fill="#e6ddc9" font-family="monospace" font-size="9" letter-spacing="1">FACTORY / PHASE 3 · FURNACE COLOSSUS</text>
- </g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="900" viewBox="0 0 1200 900">
+<title>VEK GAMES — четыре босса, три фазы каждого</title>
+<desc>Двенадцать отдельных фаз используют локальные иллюстрации противников, увеличенные до размера портрета босса. Каждая фаза имеет собственную иллюстрацию.</desc>
+<rect width="1200" height="900" fill="#080d0b"/>
+<g data-boss="station" data-phase="1" transform="translate(0 0)"><g><image href="./enemies/enemy-01.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="station" data-phase="2" transform="translate(0 300)"><g><image href="./enemies/enemy-02.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="station" data-phase="3" transform="translate(0 600)"><g><image href="./enemies/enemy-03.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="market" data-phase="1" transform="translate(300 0)"><g><image href="./enemies/enemy-05.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="market" data-phase="2" transform="translate(300 300)"><g><image href="./enemies/enemy-06.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="market" data-phase="3" transform="translate(300 600)"><g><image href="./enemies/enemy-07.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="park" data-phase="1" transform="translate(600 0)"><g><image href="./enemies/enemy-09.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="park" data-phase="2" transform="translate(600 300)"><g><image href="./enemies/enemy-10.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="park" data-phase="3" transform="translate(600 600)"><g><image href="./enemies/enemy-11.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="factory" data-phase="1" transform="translate(900 0)"><g><image href="./enemies/enemy-13.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="factory" data-phase="2" transform="translate(900 300)"><g><image href="./enemies/enemy-14.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+<g data-boss="factory" data-phase="3" transform="translate(900 600)"><g><image href="./enemies/enemy-15.svg" x="0" y="0" width="300" height="300" preserveAspectRatio="xMidYMid meet"/></g></g>
+</svg>

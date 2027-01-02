@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080b18"><title>VEK GAMES — NEON DISTRICT</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="./posthog.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#080b18;--panel:#11182b;--panel2:#18223a;--line:#293957;--cyan:#60eaff;--violet:#ad91ff;--muted:#9aa8c4;--white:#f3f6ff;--gold:#ffd77b}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#283064 0,transparent 48%),var(--bg);color:var(--white);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;padding-bottom:calc(86px + env(safe-area-inset-bottom))}
@@ -13,7 +13,7 @@ button{font:inherit;color:inherit}.app{max-width:560px;margin:auto;padding:17px 
 .bar{height:7px;background:#2a3550;border-radius:9px;overflow:hidden;margin-top:8px}.bar i{display:block;width:0;height:100%;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .3s}
 .nav{position:fixed;bottom:0;left:0;right:0;background:#0d1425f2;backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:9px 7px calc(9px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;max-width:560px;margin:auto;z-index:5}.nav button{background:none;border:0;color:var(--muted);font-size:10px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:54px}.nav button strong{font-size:20px}.nav button.active{color:var(--cyan)}
 .panel{display:none}.panel.active{display:block}.back{background:none;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:14px;color:var(--cyan)}.muted{color:var(--muted)}.notice{font-size:11px;color:var(--muted);text-align:center;margin:15px 0}.region-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.region{position:relative;overflow:hidden;text-align:left;border:1px solid var(--line);border-radius:17px;min-height:155px;padding:12px;background:#17223a;cursor:pointer}.region:before{content:"";position:absolute;inset:0;background:var(--scene);opacity:.85}.region>*{position:relative}.region .scene-icon{font-size:38px;display:block;margin-bottom:14px;filter:drop-shadow(0 4px 9px #000)}.region b{display:block;font-size:13px;text-shadow:0 2px 5px #000}.region small{color:#e0e7fa;font-size:10px;text-shadow:0 1px 4px #000}.region.selected{outline:2px solid var(--cyan)}.region:after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,#080d1beF)}.region>*{z-index:1}.region .scene-icon,.region b,.region small{position:relative;z-index:1}.mission-card{border:1px solid #35486a;background:linear-gradient(135deg,#182743,#111a2c);border-radius:18px;padding:15px;margin-top:12px}.mission-head{display:flex;justify-content:space-between;gap:10px}.pill{font-size:9px;color:var(--cyan);border:1px solid #42617a;border-radius:30px;padding:4px 7px;height:max-content}.mission-card h3{margin:8px 0 4px}.mission-card p{font-size:12px;color:#b6c2dc}.reward{color:var(--gold);font-size:11px}.item{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;padding:9px 0;border-bottom:1px solid #27334c}.item:last-child{border:0}.item button{background:#253653;border:1px solid #405579;border-radius:10px;padding:8px 11px;color:var(--cyan)}.character{display:flex;align-items:center;justify-content:center;min-height:240px;border-radius:18px;background:radial-gradient(ellipse at 50% 70%,#315c7a,#172440 55%,#101729);font-size:150px;filter:drop-shadow(0 0 22px #56e6ff55)}.small-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.full-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.full-stats .stat{background:#18243c;border:1px solid #34496b;border-radius:12px;padding:10px;text-align:left}.full-stats .stat small{display:block;color:var(--muted);font-size:9px;letter-spacing:1px}.full-stats .stat b{font-size:17px}.gear-slots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.gear-slot{background:#18243c;border:1px solid #34496b;border-radius:13px;padding:10px;min-height:86px}.gear-slot small{display:block;color:var(--muted);font-size:9px;letter-spacing:1px}.gear-slot b{display:block;margin:5px 0}.equip-btn{border:1px solid #4b7395;background:#1d3550;border-radius:9px;padding:7px 10px;color:#8feaff;font-size:11px}.stats-strip{background:linear-gradient(120deg,#182943,#171b35);border:1px solid #405779;border-radius:15px;padding:11px;margin:12px 0}.stats-strip .full-stats{margin:8px 0 0}.stats-strip .full-stats .stat{background:#111b2f}.small-grid .stat{text-align:center}.explore-log{font-size:12px;color:#c1cce2;line-height:1.7}
-.class-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.class-card{background:linear-gradient(145deg,#1a2743,#101626);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:left;cursor:pointer}.class-card.selected{border-color:var(--cyan);box-shadow:0 0 0 1px #60eaff66,inset 0 0 22px #60eaff12}.class-art{font-size:34px;display:block}.class-card b{display:block;margin:5px 0}.class-card small{font-size:10px;color:var(--muted)}.scene-art{width:100%;height:150px;display:block;object-fit:cover;border-radius:13px;border:1px solid #34496b;background:#14213a;margin:10px 0}.loot-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.loot{flex:1;min-width:90px;text-align:center;background:#202c45;border:1px solid #405779;border-radius:12px;padding:10px 6px}.loot span{display:block;font-size:25px}.loot b{font-size:11px}.class-note{font-size:11px;color:#c1cce2;margin-top:8px}.skill-tree{margin-top:16px;padding:14px;border:1px solid #35486a;border-radius:16px;background:linear-gradient(145deg,#17243b,#101827)}.skill-points{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:12px;background:#202d47;margin:10px 0}.skill-grid{display:grid;grid-template-columns:1fr;gap:12px}.talent-tree-map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}.talent-branch{min-width:0;padding:10px 8px;border:1px solid #354b6c;border-radius:14px;background:linear-gradient(180deg,#1b2a43,#111a2b);overflow:hidden}.talent-branch-head{display:flex;align-items:center;gap:8px;padding:4px 2px 12px;border-bottom:1px solid #354b6c;margin-bottom:10px}.talent-branch-head>span{font-size:23px}.talent-branch-head b,.talent-branch-head small{display:block}.talent-branch-head b{font-size:11px}.talent-branch-head small,.talent-requirement{font-size:10px;color:#9fb2ce}.talent-path{display:flex;flex-direction:column;align-items:stretch}.talent-start{text-align:center;color:#8eb9d9;font-size:9px;font-weight:900;letter-spacing:1px;padding:7px 3px;border:1px solid #42617f;border-radius:20px;background:#172c43}.talent-tier{display:flex;flex-direction:column;align-items:center}.talent-connector{height:24px;width:100%;display:flex;justify-content:center;position:relative}.talent-connector:before{content:'';position:absolute;top:0;bottom:0;width:2px;background:linear-gradient(#4c7699,#6ab8b2)}.talent-connector i{position:absolute;bottom:0;width:8px;height:8px;border-right:2px solid #6ab8b2;border-bottom:2px solid #6ab8b2;transform:rotate(45deg)}.talent-tier-nodes{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.talent-tier-nodes:has(.talent-node:only-child){grid-template-columns:minmax(0,1fr)}.talent-node{min-width:0}.talent-node.locked .skill-card{opacity:.62;border-style:dashed}.talent-node.unlocked .skill-card{border-color:#4d8e9a;box-shadow:0 0 12px #2c8c8c22}.skill-card{height:100%;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;padding:9px 5px;border:1px solid #405579;border-radius:12px;background:#111b2d}.skill-card .skill-icon{font-size:25px}.skill-card .skill-info{width:100%;min-width:0}.skill-card b,.skill-card small{display:block;overflow-wrap:anywhere}.skill-card b{font-size:11px}.skill-card small{font-size:9px;color:var(--muted);margin-top:4px;line-height:1.3}.skill-card .skill-rarity{font-size:8px}.skill-card button{width:100%;margin-top:auto;padding:7px 3px;border-radius:8px;border:1px solid #526c92;background:#253653;color:#fff;font-size:9px;font-weight:800}.skill-card button:disabled{opacity:.42}@media(max-width:760px){.talent-tree-map{grid-template-columns:1fr;gap:10px}.talent-branch{padding:12px}.talent-tier-nodes{grid-template-columns:repeat(2,minmax(0,1fr));max-width:440px;margin:0 auto}.talent-tier-nodes:has(.talent-node:only-child){grid-template-columns:minmax(0,1fr);max-width:220px}.talent-branch-head b{font-size:12px}.skill-card{padding:10px 8px}.skill-card b{font-size:12px}.skill-card small{font-size:10px}.skill-card button{font-size:10px}}.skill-rarity{font-size:9px;text-transform:uppercase;letter-spacing:.5px;font-weight:900}.gear-actions{display:flex;flex-direction:column;gap:5px}.item-info small{display:block;line-height:1.4}.gear-slot small{display:block}.gear-slot .equip-btn{margin-top:5px}.difficulty{font-size:9px;font-weight:900;padding:4px 7px;border-radius:20px;background:#111a2c;border:1px solid #405579;color:#d9e5ff}.rarity{font-size:9px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;padding:3px 7px;border:1px solid currentColor;border-radius:20px;display:inline-block}.r-common{color:#b8c4d8}.r-uncommon{color:#63e6a5}.r-rare{color:#63c9ff}.r-epic{color:#bd91ff}.r-legendary{color:#ffd36a}.artifact-panel{margin:12px 0;padding:14px;border:1px solid #8d6cba;border-radius:15px;background:linear-gradient(145deg,#211c3b,#121d31)}.artifact-panel h3{margin:0 0 10px;color:#f0c8ff}.artifact-item,.artifact-equipped{display:flex;align-items:center;gap:10px;padding:10px;margin-top:8px;border:1px solid #4d456c;border-radius:11px;background:#111a2c}.artifact-item>span{font-size:25px}.artifact-item>div{flex:1;min-width:0}.artifact-item small,.artifact-equipped small{display:block;color:#b9c3d8;margin-top:4px}.artifact-item button,.artifact-equipped button{flex-shrink:0}.r-divine{color:#ff83f5;text-shadow:0 0 10px #e84bff66;border-color:#ff83f5}.event-box{margin-top:12px;padding:13px;border:1px solid #65558b;border-radius:15px;background:#201e3a}
+.class-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.class-card{background:linear-gradient(145deg,#1a2743,#101626);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:left;cursor:pointer}.class-card.selected{border-color:var(--cyan);box-shadow:0 0 0 1px #60eaff66,inset 0 0 22px #60eaff12}.class-art{font-size:34px;display:block}.class-card b{display:block;margin:5px 0}.class-card small{font-size:10px;color:var(--muted)}.scene-art{width:100%;height:150px;display:block;object-fit:cover;border-radius:13px;border:1px solid #34496b;background:#14213a;margin:10px 0}.loot-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.loot{flex:1;min-width:90px;text-align:center;background:#202c45;border:1px solid #405779;border-radius:12px;padding:10px 6px}.loot span{display:block;font-size:25px}.loot b{font-size:11px}.class-note{font-size:11px;color:#c1cce2;margin-top:8px}.skill-tree{margin-top:16px;padding:14px;border:1px solid #35486a;border-radius:16px;background:linear-gradient(145deg,#17243b,#101827)}.skill-points{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:12px;background:#202d47;margin:10px 0}.skill-grid{display:grid;grid-template-columns:1fr;gap:12px}.talent-tree-map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}.talent-branch{min-width:0;padding:10px 8px;border:1px solid #354b6c;border-radius:14px;background:linear-gradient(180deg,#1b2a43,#111a2b);overflow:hidden}.talent-branch-head{display:flex;align-items:center;gap:8px;padding:4px 2px 12px;border-bottom:1px solid #354b6c;margin-bottom:10px}.talent-branch-head>span{font-size:23px}.talent-branch-head b,.talent-branch-head small{display:block}.talent-branch-head b{font-size:11px}.talent-branch-head small,.talent-requirement{font-size:10px;color:#9fb2ce}.talent-path{display:flex;flex-direction:column;align-items:stretch}.talent-start{text-align:center;color:#8eb9d9;font-size:9px;font-weight:900;letter-spacing:1px;padding:7px 3px;border:1px solid #42617f;border-radius:20px;background:#172c43}.talent-tier{display:flex;flex-direction:column;align-items:center}.talent-connector{height:24px;width:100%;display:flex;justify-content:center;position:relative}.talent-connector:before{content:'';position:absolute;top:0;bottom:0;width:2px;background:linear-gradient(#4c7699,#6ab8b2)}.talent-connector i{position:absolute;bottom:0;width:8px;height:8px;border-right:2px solid #6ab8b2;border-bottom:2px solid #6ab8b2;transform:rotate(45deg)}.talent-tier-nodes{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.talent-tier-nodes:has(.talent-node:only-child){grid-template-columns:minmax(0,1fr)}.talent-node{min-width:0}.talent-node.locked .skill-card{opacity:.62;border-style:dashed}.talent-node.unlocked .skill-card{border-color:#4d8e9a;box-shadow:0 0 12px #2c8c8c22}.skill-card{height:100%;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;padding:9px 5px;border:1px solid #405579;border-radius:12px;background:#111b2d}.skill-card .skill-icon{font-size:25px}.skill-card .skill-info{width:100%;min-width:0}.skill-card b,.skill-card small{display:block;overflow-wrap:anywhere}.skill-card b{font-size:11px}.skill-card small{font-size:9px;color:var(--muted);margin-top:4px;line-height:1.3}.skill-card .skill-rarity{font-size:8px}.skill-card button{width:100%;margin-top:auto;padding:7px 3px;border-radius:8px;border:1px solid #526c92;background:#253653;color:#fff;font-size:9px;font-weight:800}.skill-card button:disabled{opacity:.42}@media(max-width:760px){.talent-tree-map{grid-template-columns:1fr;gap:10px}.talent-branch{padding:12px}.talent-tier-nodes{grid-template-columns:repeat(2,minmax(0,1fr));max-width:440px;margin:0 auto}.talent-tier-nodes:has(.talent-node:only-child){grid-template-columns:minmax(0,1fr);max-width:220px}.talent-branch-head b{font-size:12px}.skill-card{padding:10px 8px}.skill-card b{font-size:12px}.skill-card small{font-size:10px}.skill-card button{font-size:10px}}.skill-rarity{font-size:9px;text-transform:uppercase;letter-spacing:.5px;font-weight:900}.gear-actions{display:flex;flex-direction:column;gap:5px}.item-info small{display:block;line-height:1.4}.gear-slot small{display:block}.gear-slot .equip-btn{margin-top:5px}.difficulty{font-size:9px;font-weight:900;padding:4px 7px;border-radius:20px;background:#111a2c;border:1px solid #405579;color:#d9e5ff}.rarity{font-size:9px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;padding:3px 7px;border:1px solid currentColor;border-radius:20px;display:inline-block}.loot-rarity{display:block;width:max-content;max-width:100%;margin:6px auto 0;font-size:8px;letter-spacing:.7px}.r-common{color:#b8c4d8}.r-uncommon{color:#63e6a5}.r-rare{color:#63c9ff}.r-epic{color:#bd91ff}.r-legendary{color:#ffd36a}.artifact-panel{margin:12px 0;padding:14px;border:1px solid #8d6cba;border-radius:15px;background:linear-gradient(145deg,#211c3b,#121d31)}.artifact-panel h3{margin:0 0 10px;color:#f0c8ff}.artifact-item,.artifact-equipped{display:flex;align-items:center;gap:10px;padding:10px;margin-top:8px;border:1px solid #4d456c;border-radius:11px;background:#111a2c}.artifact-item>span{font-size:25px}.artifact-item>div{flex:1;min-width:0}.artifact-item small,.artifact-equipped small{display:block;color:#b9c3d8;margin-top:4px}.artifact-item button,.artifact-equipped button{flex-shrink:0}.r-divine{color:#ff83f5;text-shadow:0 0 10px #e84bff66;border-color:#ff83f5}.event-box{margin-top:12px;padding:13px;border:1px solid #65558b;border-radius:15px;background:#201e3a}
 .event-box{position:relative;overflow:hidden;isolation:isolate;transition:border-color .25s,box-shadow .25s}
 .event-box:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.32;background:radial-gradient(ellipse at 100% 0%,currentColor 0,transparent 58%)}
 .event-box>*{position:relative;z-index:1}
@@ -29,7 +29,7 @@ button{font:inherit;color:inherit}.app{max-width:560px;margin:auto;padding:17px 
 @keyframes event-epic-pulse{0%,100%{box-shadow:0 0 14px #bd91ff30}50%{box-shadow:0 0 23px #bd91ff65}}
 @keyframes event-legendary-pulse{0%,100%{box-shadow:0 0 16px #ffd36a35}50%{box-shadow:0 0 28px #ffd36a75}}
 @keyframes event-divine-pulse{0%,100%{box-shadow:0 0 18px #e84bff40}50%{box-shadow:0 0 34px #e84bff85}}
-@media(prefers-reduced-motion:reduce){.event-rarity-epic,.event-rarity-legendary,.event-rarity-divine{animation:none}}.event-choice{display:flex;gap:9px;width:100%;text-align:left;margin-top:8px;padding:10px;border:1px solid #405579;border-radius:11px;background:#1b2942}.event-choice b,.event-choice small{display:block}.event-choice small{color:#aebbd5;font-size:10px}.item{justify-content:flex-start}.item-art{width:52px;height:52px;flex:0 0 52px;border-radius:12px;display:grid;place-items:center;font-size:29px;background:radial-gradient(circle at 35% 25%,#405879,#17233a 70%);border:1px solid #496080}.gear-slot .item-illustration{width:34px;height:34px;object-fit:contain;vertical-align:middle}.item-art img,.resource-icon img,.recipe-icon img,.loot-art img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block;filter:drop-shadow(0 3px 5px #0008)}.item-art{overflow:hidden;padding:4px}.item-art img{width:100%;height:100%}.resource-icon img,.recipe-icon img{width:38px;height:38px}.loot-art{display:inline-grid;width:34px;height:34px;vertical-align:middle;place-items:center}.loot-art img{width:34px;height:34px}.item-info{flex:1}.item-info small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+@media(prefers-reduced-motion:reduce){.event-rarity-epic,.event-rarity-legendary,.event-rarity-divine{animation:none}}.event-choice{display:flex;gap:9px;width:100%;text-align:left;margin-top:8px;padding:10px;border:1px solid #405579;border-radius:11px;background:#1b2942}.event-choice b,.event-choice small{display:block}.event-choice small{color:#aebbd5;font-size:10px}.item{justify-content:flex-start}.item-art{width:52px;height:52px;flex:0 0 52px;border-radius:12px;display:grid;place-items:center;font-size:29px;background:radial-gradient(circle at 35% 25%,#405879,#17233a 70%);border:1px solid #496080}.gear-slot .item-illustration{width:34px;height:34px;object-fit:contain;vertical-align:middle}.item-art img,.resource-icon img,.recipe-icon img,.loot-art img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block;filter:drop-shadow(0 3px 5px #0008)}.item-art{overflow:hidden;padding:4px}.item-art img{width:100%;height:100%}.resource-icon img,.recipe-icon img{width:38px;height:38px}.loot-art{display:inline-grid;width:34px;height:34px;vertical-align:middle;place-items:center}.loot-art img{width:34px;height:34px}.loot.loot-item{display:flex;align-items:center;gap:9px;text-align:left;min-width:100%;padding:9px 11px}.loot-item .item-art{width:48px;height:48px;flex:0 0 48px}.loot-item .item-art img{width:100%;height:100%}.loot-item b{flex:1;min-width:0;text-align:left}.item-info{flex:1}.item-info small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
 
 /* VEK GAMES — интерфейсная система v2 */
 :root{--bg:#090e1b;--panel:#121c2e;--panel2:#1a2940;--line:#2c405b;--cyan:#70e7f4;--violet:#a99aff;--muted:#a8b6cb;--white:#f4f7fc;--gold:#ffd47b}
@@ -1385,6 +1385,13 @@ button:focus-visible,[role="button"]:focus-visible{
 .duel-card{margin:10px 0;padding:13px;border:1px solid #485448;border-radius:13px;background:linear-gradient(145deg,#1b2823,#11191b 75%);box-shadow:inset 0 0 24px #0004}.duel-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.duel-card-head>b{font-size:14px;color:#e6e3d4}.duel-power{padding:5px 8px;border:1px solid #927b4c;border-radius:7px;color:#e5cb8f;font-size:10px;font-weight:900;white-space:nowrap}.duel-meta{display:block;margin:5px 0;color:#9caa9d;font-size:9px;letter-spacing:.6px}.duel-profile-link{display:inline-flex;align-items:center;justify-content:center;min-height:32px;margin:7px 0 2px;padding:6px 13px;border:1px solid #71866d;border-radius:8px;background:linear-gradient(135deg,#304333,#1b2a21);color:#d8edcf;text-decoration:none;font-size:10px;font-weight:900;letter-spacing:.6px;cursor:pointer;position:relative;z-index:3;pointer-events:auto;touch-action:manipulation}.duel-profile-link:active{transform:scale(.97);background:#405b43}.duel-arena{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0;padding:14px 9px;border:1px solid #526052;border-radius:12px;background:radial-gradient(ellipse at 50% 50%,#394435 0,#17211d 65%,#0c1313 100%);overflow:hidden}.duel-arena:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 49.7%,#a6a57a33 50%,transparent 50.3%),repeating-linear-gradient(0deg,transparent 0 31px,#c4c3a00a 32px);pointer-events:none}.duel-fighter{position:relative;z-index:1;min-width:0;padding:8px;border:1px solid #66735e;border-radius:8px;background:#0c1512d9}.duel-fighter.opponent{border-color:#875d52}.duel-fighter>b{display:block;font-size:9px;letter-spacing:.7px;margin-bottom:8px;color:#e5dfc9}.duel-fighter small{display:block;margin-top:5px;font-size:8px;color:#c3c9bb}.duel-bar{height:9px;margin:5px 0;border-radius:8px;background:#080d0c;border:1px solid #48574c;overflow:hidden}.duel-bar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#a64b43,#e69b68);transition:width .25s}.duel-bar.energy i{background:linear-gradient(90deg,#b17b38,#e8d17c)}.duel-vs{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);padding:5px 7px;border-radius:50%;border:1px solid #a18a5e;background:#17201b;color:#e6d19b;font-size:9px;font-weight:900}.duel-turn-timer{text-align:center;padding:8px;margin:7px 0;border:1px solid #8b784f;border-radius:8px;background:#2a281c;color:#f0dba4;font-size:11px;font-weight:900;letter-spacing:1px}.duel-action-log,.duel-waiting{padding:9px;margin:7px 0;border-radius:8px;background:#101a1a;color:#b6c6ba;font-size:10px;text-align:center}.duel-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:9px}.duel-actions button{min-height:44px;padding:6px 3px;border:1px solid #68785c;border-radius:8px;background:linear-gradient(145deg,#344431,#1c281e);color:#e1e9d9;font-size:9px;font-weight:900}.duel-actions button:disabled{opacity:.35}.public-profile-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px;border:1px solid #58634b;border-radius:12px;background:linear-gradient(140deg,#26352a,#131d19)}.public-profile-head h2{margin:4px 0}.public-profile-head p{margin:4px 0;color:#aeb9aa;font-size:10px}.public-power{min-width:94px;text-align:center;padding:10px;border:1px solid #947d4e;border-radius:10px;background:#171c17}.public-power small{display:block;color:#c8b78c;font-size:8px}.public-power b{display:block;color:#f2dba5;font-size:25px}.public-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}.public-stats>div{display:flex;justify-content:space-between;gap:5px;padding:10px;border:1px solid #37483d;border-radius:8px;background:#17221b;color:#bdc8bb;font-size:10px}.public-gear-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0 14px}.public-gear-slot{padding:9px;border:1px solid #3f5143;border-radius:8px;background:#18231c}.public-gear-slot small,.public-gear-slot span{display:block;color:#9eac9d;font-size:8px}.public-gear-slot b{display:block;margin:4px 0;color:#e1e5d9;font-size:10px}.public-artifact{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid #8b7448;border-radius:9px;background:#28251b}.public-artifact>span{font-size:26px}.public-artifact small{display:block;color:#c4b38b;font-size:9px;margin-top:4px}
 @media(max-width:600px){.profile-dossier{grid-template-columns:minmax(0,1fr) minmax(110px,.85fr)}.character-power-card{padding:10px}.character-power-card small{width:100%;margin-left:0}.duel-arena{padding:9px 6px;gap:6px}.duel-fighter{padding:6px 4px}.duel-actions{gap:4px}.duel-actions button{font-size:8px}.public-profile-head{align-items:flex-start;padding:10px}.public-power{min-width:76px}.public-power b{font-size:21px}}
 
+
+
+/* Mobile inventory filters: show every category without requiring horizontal swiping. */
+@media(max-width:650px){
+ #inventory .inventory-filter-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;overflow:visible;padding-bottom:2px}
+ #inventory .inventory-filter-row button{min-width:0;min-height:38px;padding:8px 7px;white-space:normal;line-height:1.25;text-align:center}
+}
 </style>
 <style>
 /* Компактные характеристики экспедиции рядом с действиями */
@@ -2261,6 +2268,301 @@ button:focus-visible,[role="button"]:focus-visible{
 .event-box[class*="event-region-"]{background-image:none!important}
 .event-box[class*="event-region-"]:before{background-image:url("./assets/expedition-atlas.svg")!important;background-size:400% 500%!important;background-repeat:no-repeat!important;opacity:.68!important}
 </style>
+<style id="vek-unified-equipment-art">
+/* Unified visual treatment: equipment illustrations are the canonical art direction. */
+:root{
+ --vek-art-ink:#111711;
+ --vek-art-metal:#77816c;
+ --vek-art-brass:#c6ad72;
+ --vek-art-paper:#d6d0b6;
+}
+.item-art,.resource-icon,.recipe-icon,.loot-art,.shop-product-art{
+ position:relative;
+ border-color:#6d765b!important;
+ background:
+  radial-gradient(ellipse at 50% 20%,#65725366,transparent 58%),
+  linear-gradient(145deg,#293328,#111811 72%)!important;
+ box-shadow:inset 0 1px #e0dfc01c,inset 0 -12px 18px #05080588,0 5px 13px #0007;
+}
+.item-art img,.resource-icon img,.recipe-icon img,.loot-art img,
+.shop-product-art img,.item-illustration{
+ filter:sepia(.14) saturate(.78) contrast(1.12) brightness(.94)
+        drop-shadow(0 3px 4px #000b)!important;
+}
+.item-art .gear-art,.resource-icon .gear-art,.recipe-icon .gear-art,
+.loot-art .gear-art,.shop-product-art .gear-art{
+ filter:drop-shadow(0 3px 5px #000b);
+}
+.combat-enemy-art{
+ position:relative;
+ isolation:isolate;
+ overflow:hidden;
+ border:1px solid #8a8b64!important;
+ border-radius:13px!important;
+ box-shadow:inset 0 0 0 1px #e0d3a51c,inset 0 -34px 42px #05080577,
+            0 12px 28px #000a!important;
+}
+.combat-enemy-art:before{
+ content:"";
+ position:absolute;
+ z-index:2;
+ inset:7px;
+ pointer-events:none;
+ border:1px solid #c5b47a66;
+ border-radius:8px;
+ background:
+  linear-gradient(#d5c58b,#d5c58b) left top/18px 2px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) left top/2px 18px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) right top/18px 2px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) right top/2px 18px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) left bottom/18px 2px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) left bottom/2px 18px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) right bottom/18px 2px no-repeat,
+  linear-gradient(#d5c58b,#d5c58b) right bottom/2px 18px no-repeat;
+ opacity:.8;
+}
+.combat-enemy-art.boss-art{
+ border-color:#c5a96e!important;
+ box-shadow:inset 0 0 0 1px #f4d99a33,inset 0 -42px 48px #05060488,
+            0 0 25px #b69a5830,0 14px 32px #000b!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .combat-enemy-art{animation:none!important}
+}
+</style>
+<style id="vek-equipment-art-unification-v2">
+/* Equipment is the visual source of truth: same metal edges, muted enamel and rarity marks. */
+.item-art:has(.item-gear-art),.resource-icon:has(.item-gear-art),
+.recipe-icon:has(.item-gear-art),.loot-art:has(.item-gear-art),
+.shop-product-art:has(.item-gear-art),
+#inventoryList .artifact-item>span:has(.item-gear-art),
+.artifact-item-art:has(.item-gear-art){
+ border-color:#8b8b65!important;
+ background:
+  radial-gradient(ellipse at 48% 24%,#71805b55,transparent 58%),
+  linear-gradient(145deg,#2b3829,#111811 76%)!important;
+ box-shadow:inset 0 1px #e2d9b21a,inset 0 -12px 18px #05080588,0 5px 13px #0007!important;
+}
+.item-art .item-gear-art,.resource-icon .item-gear-art,
+.recipe-icon .item-gear-art,.loot-art .item-gear-art,
+.shop-product-art .item-gear-art,.artifact-item-art .item-gear-art{
+ width:100%;height:100%;flex-basis:100%;
+ filter:drop-shadow(0 3px 5px #000b);
+}
+.artifact-item-art .item-gear-art{width:40px;height:40px}
+.item-gear-art svg{overflow:visible}
+.combat-enemy-art{
+ border-width:2px!important;border-style:solid!important;border-color:#9a956b;
+ border-radius:12px!important;
+ background-color:#101710!important;
+ box-shadow:inset 0 0 0 1px #e2d7a52b,inset 0 -38px 44px #05080588,
+            0 12px 26px #000b;
+}
+.combat-enemy-art:not(.boss-art){
+ filter:sepia(.14) saturate(.82) contrast(1.13) brightness(.93)
+        drop-shadow(0 12px 15px #000a)!important;
+}
+.combat-enemy-art.boss-art.boss-market{
+ background-image:url("./assets/boss-phase-atlas.svg")!important;
+ background-size:400% 300%!important;background-position-x:33.333%!important;background-repeat:no-repeat!important;
+}
+.combat-enemy-art.boss-art{
+ border-color:#c5b47a;
+ filter:sepia(.09) saturate(.88) contrast(1.14) brightness(.92)!important;
+ box-shadow:inset 0 0 0 1px #f4e3b533,inset 0 -42px 48px #05060499,
+            0 0 24px #b69a5830,0 14px 32px #000b;
+}
+.combat-enemy-art:after{
+ border:1px solid #d0c18a55;
+ box-shadow:inset 0 0 24px #05080588;
+}
+@media(prefers-reduced-motion:reduce){.combat-enemy-art{animation:none!important}}
+</style>
+<style id="vek-creature-atlas-render-fix-v3">
+/* Every normal enemy gets its own cell from the 4x4 creature atlas.
+   Explicitly bind the local atlas here: older remote-image overrides could
+   replace the sprite source and leave an empty combat frame on mobile. */
+.combat-enemy-art:not(.boss-art){
+  background-image:url("./assets/combat-atlas.svg")!important;
+  background-size:400% 400%!important;
+  background-repeat:no-repeat!important;
+  background-color:#0b120f!important;
+  min-height:190px;
+  aspect-ratio:1.18/1;
+  isolation:isolate;
+  overflow:hidden;
+  border:2px solid #9a956b!important;
+  box-shadow:inset 0 0 0 1px #e2d7a52b,inset 0 -38px 44px #05080588,
+             0 12px 26px #000b,0 0 26px #b7a36b22!important;
+}
+.combat-enemy-art:not(.boss-art):before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:
+    linear-gradient(180deg,#d8d0a40a 0%,transparent 34%,#05080570 100%),
+    repeating-linear-gradient(0deg,transparent 0 3px,#d9d2ae08 4px);
+  box-shadow:inset 0 0 34px #02060488;
+}
+.combat-enemy-art:not(.boss-art):after{
+  content:"";position:absolute;inset:7px;pointer-events:none;z-index:2;
+  border:1px solid #d0c18a55;
+  box-shadow:inset 0 0 18px #05080566;
+}
+.combat-enemy-art.boss-art{
+  min-height:230px;
+  aspect-ratio:1.18/1;
+  background-repeat:no-repeat!important;
+  background-color:#0b120f!important;
+  box-shadow:inset 0 0 0 1px #f4e3b533,inset 0 -42px 48px #05060499,
+             0 0 28px #b69a5844,0 14px 32px #000b!important;
+}
+@media(max-width:430px){
+ .combat-enemy-art:not(.boss-art){min-height:174px;aspect-ratio:1.12/1}
+ .combat-enemy-art.boss-art{min-height:205px;aspect-ratio:1.12/1}
+}
+@media(prefers-reduced-motion:reduce){.combat-enemy-art{animation:none!important}}
+</style>
+<style id="vek-boss-atlas-unification-v4">
+/* All four bosses use their own illustrated portrait in all three phases.
+   Atlas layout: four district columns, three phase rows. */
+.combat-enemy-art.boss-art.boss-station,
+.combat-enemy-art.boss-art.boss-market,
+.combat-enemy-art.boss-art.boss-park,
+.combat-enemy-art.boss-art.boss-factory{
+ background-image:url("./assets/boss-phase-atlas.svg")!important;
+ background-size:400% 300%!important;
+ background-repeat:no-repeat!important;
+ background-color:#0b120f!important;
+}
+.combat-enemy-art.boss-art.boss-station{background-position:0% 0%!important;border-color:#78c9d8!important;filter:contrast(1.12) saturate(.94)!important}
+.combat-enemy-art.boss-art.boss-market{background-position:33.333% 0%!important;border-color:#d98bd1!important;filter:contrast(1.13) saturate(.98)!important}
+.combat-enemy-art.boss-art.boss-park{background-position:66.667% 0%!important;border-color:#a6c978!important;filter:contrast(1.14) saturate(.94)!important}
+.combat-enemy-art.boss-art.boss-factory{background-position:100% 0%!important;border-color:#d79a63!important;filter:contrast(1.14) saturate(.96)!important}
+.combat-enemy-art.boss-art.boss-phase-2.boss-station{background-position:0% 50%!important}
+.combat-enemy-art.boss-art.boss-phase-2.boss-market{background-position:33.333% 50%!important}
+.combat-enemy-art.boss-art.boss-phase-2.boss-park{background-position:66.667% 50%!important}
+.combat-enemy-art.boss-art.boss-phase-2.boss-factory{background-position:100% 50%!important}
+.combat-enemy-art.boss-art.boss-phase-3.boss-station{background-position:0% 100%!important}
+.combat-enemy-art.boss-art.boss-phase-3.boss-market{background-position:33.333% 100%!important}
+.combat-enemy-art.boss-art.boss-phase-3.boss-park{background-position:66.667% 100%!important}
+.combat-enemy-art.boss-art.boss-phase-3.boss-factory{background-position:100% 100%!important}
+.combat-enemy-art.boss-art:before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,#d8d0a408,transparent 38%,#05080578),repeating-linear-gradient(0deg,transparent 0 4px,#fff1 5px)}
+.combat-enemy-art.boss-art:after{z-index:2;inset:7px;border:1px solid #e1d1a966;box-shadow:inset 0 0 24px #03060488}
+</style>
+<style id="vek-gear-microdetail-v4">
+.item-gear-art svg{filter:drop-shadow(0 3px 5px #000b)}
+.item-gear-art svg path,.item-gear-art svg rect{stroke-linejoin:round}
+.item-gear-art{position:relative}
+.item-art:has(.item-gear-art),.resource-icon:has(.item-gear-art),.recipe-icon:has(.item-gear-art),.loot-art:has(.item-gear-art),.shop-product-art:has(.item-gear-art){
+ background-image:radial-gradient(ellipse at 50% 20%,#c8d2a51c,transparent 58%),linear-gradient(145deg,#29382c,#0c120e)!important;
+ border-color:#9a936c!important;
+ box-shadow:inset 0 1px #fff2,inset 0 -15px 20px #0008,0 5px 13px #0008!important;
+}
+</style>
+
+<style id="vek-combat-inline-sprite-render-v6">
+/* Render normal enemies as real SVG images instead of CSS background crops. */
+.combat-enemy-art:not(.boss-art){position:relative!important;overflow:hidden!important;isolation:isolate!important;background-image:none!important}
+.combat-enemy-sprite{position:absolute!important;left:0!important;top:0!important;display:block!important;width:400%!important;height:400%!important;max-width:none!important;min-width:0!important;object-fit:fill!important;object-position:left top!important;pointer-events:none!important;user-select:none!important;z-index:0!important}
+.combat-enemy-art:not(.boss-art):before,.combat-enemy-art:not(.boss-art):after{z-index:1!important}
+</style>
+
+<style id="vek-combat-standalone-creatures-v7">
+/* Standalone per-creature SVG files avoid atlas cropping and background compositing issues. */
+.combat-enemy-art:not(.boss-art){background-image:none!important;background-color:#0b120f!important;overflow:hidden!important;position:relative!important}
+.combat-enemy-art:not(.boss-art).enemy-art-0{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-1{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-2{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-3{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-4{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-5{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-6{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-7{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-8{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-9{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-10{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-11{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-12{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-13{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-14{background-image:none!important}
+.combat-enemy-art:not(.boss-art).enemy-art-15{background-image:none!important}
+.combat-enemy-sprite{display:block!important;position:relative!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important;transform:none!important;opacity:1!important;visibility:visible!important;filter:drop-shadow(0 8px 12px #000b)!important;z-index:2!important}
+</style>
+
+<style id="vek-creature-atlas-explicit-cells-v5">
+/* VEK GAMES — explicit creature atlas cell binding v5 */
+/* Override legacy per-enemy remote sprite rules: every enemy uses its own local 4x4 atlas cell. */
+.combat-enemy-art:not(.boss-art){display:block!important;width:100%;min-height:190px;aspect-ratio:1.18/1;background-color:#0b120f!important;}
+.combat-enemy-art:not(.boss-art).enemy-art-0{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:0.000% 0.000%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-1{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:33.333% 0.000%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-2{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:66.667% 0.000%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-3{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:100.000% 0.000%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-4{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:0.000% 33.333%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-5{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:33.333% 33.333%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-6{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:66.667% 33.333%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-7{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:100.000% 33.333%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-8{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:0.000% 66.667%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-9{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:33.333% 66.667%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-10{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:66.667% 66.667%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-11{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:100.000% 66.667%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-12{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:0.000% 100.000%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-13{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:33.333% 100.000%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-14{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:66.667% 100.000%!important;background-repeat:no-repeat!important}
+.combat-enemy-art:not(.boss-art).enemy-art-15{background-image:url("./assets/combat-atlas.svg")!important;background-size:400% 400%!important;background-position:100.000% 100.000%!important;background-repeat:no-repeat!important}
+</style>
+<style id="vek-visual-finish-mobile-pass">
+/* Readable class portraits and connected talent nodes on narrow screens. */
+.class-card .class-art{
+  height:auto!important;min-height:96px;aspect-ratio:1.55/1;
+  background-size:100% 100%,400% 300%!important;
+  background-repeat:no-repeat!important;background-position:center,center 50%;
+  overflow:hidden;isolation:isolate;
+}
+.class-card{min-width:0;overflow:hidden}
+.talent-tree-map{align-items:stretch}
+.talent-branch{scroll-margin:12px}
+.talent-node{position:relative}
+.talent-node.unlocked .skill-card{background:linear-gradient(115deg,#202c22,#151d18)}
+.talent-node.locked .skill-card{background:linear-gradient(115deg,#1a211d,#121916)}
+.talent-connector{height:22px}
+.talent-connector:before{width:3px;box-shadow:0 0 8px #8fb89a55}
+.skill-card{min-height:112px}
+.skill-card button{min-height:30px;white-space:nowrap}
+@media(max-width:430px){
+  .class-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .class-card{padding:9px}
+  .class-card .class-art{min-height:88px;aspect-ratio:1.28/1}
+  .talent-branch{padding:10px 8px}
+  .talent-tier-nodes{gap:8px}
+  .talent-node .skill-card{min-height:126px;padding:8px 6px}
+  .talent-node .skill-card button{width:100%;font-size:9px}
+  .recipe-card{padding:10px;overflow:hidden}
+  .recipe-head{align-items:flex-start;gap:8px}
+  .recipe-icon{width:42px;height:42px;flex-basis:42px}
+  .recipe-costs{gap:5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .talent-node,.skill-card,.class-card .class-art{transition:none!important}
+}
+/* Compact inventory rows; keep full stats available on demand. */
+#inventory #inventoryList>.item{align-items:center;gap:8px;padding:8px 0;margin:5px 0}
+#inventory #inventoryList>.item .item-art{width:50px;height:50px;flex:0 0 50px}
+#inventory #inventoryList>.item .item-info{min-width:0}
+#inventory #inventoryList>.item .item-info>b{display:block;line-height:1.25}
+#inventory #inventoryList>.item .item-info>small{margin-top:2px;line-height:1.25}
+#inventory #inventoryList .item-details{margin-top:5px;border-top:1px solid #334333;padding-top:4px}
+#inventory #inventoryList .item-details>summary{cursor:pointer;list-style:none;color:#b9c68d;font-size:8px;font-weight:900;letter-spacing:.55px}
+#inventory #inventoryList .item-details>summary::-webkit-details-marker{display:none}
+#inventory #inventoryList .item-details>summary:after{content:'＋';float:right;color:#d4bd7d}
+#inventory #inventoryList .item-details[open]>summary:after{content:'−'}
+#inventory #inventoryList .item-details>small{display:block;margin-top:5px;font-size:9px;line-height:1.35;color:#aeb9a5}
+#inventory #inventoryList .item-details .gear-comparison{margin-top:6px}
+@media(max-width:430px){
+ #inventory #inventoryList>.item{gap:7px;padding:7px 0}
+ #inventory #inventoryList>.item .item-art{width:46px;height:46px;flex-basis:46px}
+ #inventory #inventoryList .gear-actions{min-width:58px}
+ #inventory #inventoryList .gear-actions .equip-btn{min-height:30px;padding:5px 6px;font-size:9px}
+}
+</style>
 </head>
 <body><main class="app">
 <header class="top"><div><div class="brand">VEK <span>GAMES</span></div><div class="tag">NEON DISTRICT // LAST SIGNAL</div></div><div class="wallet">₡ <span id="credits">100</span></div></header>
@@ -2408,7 +2710,79 @@ const rarityInfo={common:{name:'Обычное',cls:'r-common',mult:1},uncommon:
 
 /* CC0 hand-painted item art — Drummyfish, OpenGameArt: Fantasy RPG Icons 3 */
 const itemImageUrls={jacket:'jacket',cap:'hood',vest:'vest',cargo:'cargo_pants',trackers:'tracker_boots',grips:'mechanic_gloves',fieldpack:'scavenger_backpack',helmet:'scout_helmet',chest:'raider_armor',pants:'tactical_pants',boots:'boots_courier',medkit:'medkit',bandage:'bandage',cell:'energy_cell',gloves:'reinforced_gloves',backpack:'expedition_backpack',herb:'herb',water:'canteen',scrap:'metal_ingots',alloy:'steel_gears',fabric:'cloth',seed:'seed_pouch',core:'singularity_core',circuit:'circuit_board',subwayCopper:'copper_spool',transitToken:'transit_token',signalCrystal:'signal_crystal',phaseCoil:'phase_coil',echoRelic:'blue_relic',marketSpice:'spice_pouch',synthFiber:'synthetic_fiber',holoChip:'holo_chip',blackPass:'black_pass',neonDiamond:'neon_diamond',wildMushroom:'mutant_mushroom',resin:'resin_lump',bioSample:'bio_sample',moonPetal:'moon_petal',heartwood:'heartwood',steelBearing:'steel_bearing',ceramicPlate:'ceramic_plate',servoMotor:'servo_motor',reactorGlass:'reactor_glass',singularityCore:'singularity_core',relic:'blue_relic'};
-function itemArt(it,id){if(it?.gearArt)return gearIllustration(it,id);const file=itemImageUrls[id];if(file)return '<img class="item-illustration" src="./assets/'+file+'.webp" alt="'+(it?.name||'Предмет')+'" loading="lazy">';return (it?.icon||'📦')}
+let itemArtSerial=0;
+function survivalItemIllustration(it,id){
+ const key=String(id||'unknown'),uid='ia'+(++itemArtSerial).toString(36);
+ const zone=({jacket:'station',cap:'station',vest:'station',cargo:'station',trackers:'station',grips:'station',fieldpack:'station',helmet:'station',chest:'station',pants:'station',boots:'station',gloves:'station',backpack:'station',medkit:'station',bandage:'station',cell:'station',scrap:'factory',alloy:'factory',fabric:'station',seed:'park',core:'factory',circuit:'factory',subwayCopper:'station',transitToken:'station',signalCrystal:'station',phaseCoil:'factory',echoRelic:'station',marketSpice:'market',synthFiber:'market',holoChip:'market',blackPass:'market',neonDiamond:'market',wildMushroom:'park',resin:'park',bioSample:'park',moonPetal:'park',heartwood:'park',steelBearing:'factory',ceramicPlate:'factory',servoMotor:'factory',singularityCore:'factory',relic:'market'})[key]||it?.gearZone||'station';
+ const palette={station:{base:'#78999a',dark:'#1b3032',light:'#c0d0bf',glow:'#79dce0'},market:{base:'#a47c9a',dark:'#302137',light:'#e0bdd2',glow:'#e28acb'},park:{base:'#82985e',dark:'#1d3020',light:'#c4d58c',glow:'#b8df70'},factory:{base:'#a17b55',dark:'#30251b',light:'#d7b783',glow:'#e2a35f'}}[zone];
+ const rarity=gearRarityColorFromRarity(it?.rarity||'common'),shape={
+ jacket:'M31 25L43 17H57L69 25L82 39L72 82H28L18 39Z',
+ cap:'M20 59Q20 32 43 20Q63 13 78 35L85 59L20 59Z',
+ vest:'M35 18L45 14H55L65 18L77 30L70 82H30L23 30Z',
+ cargo:'M27 17H73L68 84H54L50 49L46 84H32Z',
+ trackers:'M30 20H48L50 60L73 68Q82 73 78 83H20Q16 77 25 67Z',
+ grips:'M32 22L44 16L50 42L56 16L68 22L75 68L64 83H36L25 68Z',
+ fieldpack:'M35 18Q50 10 65 18L73 29V82H27V29Z',
+ helmet:'M18 60Q18 29 40 17L50 12L60 17Q82 29 82 60L70 73H30Z',
+ chest:'M34 20L44 14H56L66 20L80 34L72 82H28L20 34Z',
+ pants:'M28 17H72L67 84H54L50 48L46 84H33Z',
+ boots:'M29 21H48L50 60L74 68L81 83H19L22 68Z',
+ gloves:'M30 27L42 18L49 45L55 18L69 27L75 70L63 83H37L25 70Z',
+ backpack:'M35 16Q50 8 65 16L78 30V84H22V30Z',
+ medkit:'M25 35H75V78H25Z',
+ bandage:'M26 40Q26 26 42 26H58Q74 26 74 40V61Q74 75 58 75H42Q26 75 26 61Z',
+ cell:'M34 22H66V80H34Z',
+ herb:'M50 80Q16 60 27 31Q50 28 50 53Q50 18 74 19Q86 53 50 80Z',
+ water:'M40 17H60V29L70 39V80H30V39L40 29Z',
+ scrap:'M25 42L38 24H62L77 42L64 76H36Z',
+ alloy:'M20 42L50 23L80 42L70 76H30Z',
+ fabric:'M26 27L74 27L80 70L50 82L20 70Z',
+ seed:'M28 36Q50 15 72 36L67 72Q50 87 33 72Z',
+ core:'M50 12L66 28L84 50L66 72L50 88L34 72L16 50L34 28Z',
+ circuit:'M25 25H75V75H25Z',
+ subwayCopper:'M29 31Q29 19 41 19H59Q71 19 71 31V69Q71 81 59 81H41Q29 81 29 69Z',
+ transitToken:'M50 14A36 36 0 1 1 49.9 14Z',
+ signalCrystal:'M50 12L72 35L65 76L50 88L35 76L28 35Z',
+ phaseCoil:'M50 16C22 16 22 40 50 40S78 64 50 64S22 88 50 88',
+ echoRelic:'M50 12L80 34L72 74L50 88L28 74L20 34Z',
+ marketSpice:'M31 34L69 34L74 77H26Z',
+ synthFiber:'M27 23Q50 10 73 23L65 78Q50 90 35 78Z',
+ holoChip:'M25 25H75V75H25Z',
+ blackPass:'M25 32H75V68H25Z',
+ neonDiamond:'M50 12L82 42L50 88L18 42Z',
+ wildMushroom:'M17 51Q21 20 50 20Q79 20 83 51L72 59H28Z M43 56H57L63 82H37Z',
+ resin:'M31 21L69 21L78 67L50 84L22 67Z',
+ bioSample:'M39 17H61V29L72 41V81H28V41L39 29Z',
+ moonPetal:'M50 86Q12 54 30 25Q50 13 50 43Q50 13 70 25Q88 54 50 86Z',
+ heartwood:'M50 16Q79 27 75 54Q72 82 50 86Q28 82 25 54Q21 27 50 16Z',
+ steelBearing:'M50 14A36 36 0 1 1 49.9 14Z',
+ ceramicPlate:'M22 30L50 16L78 30L72 76L50 86L28 76Z',
+ servoMotor:'M28 29H72V71H28Z',
+ singularityCore:'M50 10L63 27L84 37L70 55L66 80L50 69L34 80L30 55L16 37L37 27Z',
+ radio:'M24 28H76V76H24Z',
+ scanner:'M28 20H72V80H28Z',
+ flashlight:'M39 18H61L68 73L50 86L32 73Z',
+ toolkit:'M22 36H78V78H22Z'
+ }[({artifact_station:'signalCrystal',artifact_market:'transitToken',artifact_park:'heartwood',artifact_factory:'singularityCore',reactorGlass:'singularityCore',relic:'echoRelic'}[key]||key)]||'M25 30L50 14L75 30L75 70L50 86L25 70Z';
+ const detail=({
+ medkit:'<path d="M43 44H57V58H43Z" fill="'+palette.light+'"/><path d="M50 38V64M37 51H63" stroke="'+palette.dark+'" stroke-width="5"/>',
+ bandage:'<path d="M34 39L66 63M34 52L48 64" stroke="'+palette.light+'" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="40" r="3" fill="'+palette.glow+'"/>',
+ cell:'<path d="M43 13H57V23H43Z" fill="'+palette.light+'"/><path d="M50 33L41 52H51L45 69L62 46H52L59 33Z" fill="'+palette.glow+'"/>',
+ herb:'<path d="M50 76V39M50 54Q35 37 31 35M50 46Q66 29 72 28" stroke="'+palette.light+'" stroke-width="3" fill="none"/>',
+ circuit:'<path d="M36 36H64V64H36Z" fill="none" stroke="'+palette.light+'" stroke-width="4"/><path d="M36 44H20M64 44H80M36 56H20M64 56H80M44 36V20M56 36V20M44 64V80M56 64V80" stroke="'+palette.glow+'" stroke-width="3"/>',
+ transitToken:'<path d="M50 30V70M34 50H66" stroke="'+palette.light+'" stroke-width="5"/><circle cx="50" cy="50" r="23" fill="none" stroke="'+palette.light+'" stroke-width="3"/>',
+ signalCrystal:'<path d="M50 20V80M35 36L65 64M65 36L35 64" stroke="'+palette.light+'" stroke-width="3"/>',
+ radio:'<rect x="34" y="39" width="32" height="25" rx="3" fill="'+palette.dark+'" stroke="'+palette.light+'" stroke-width="3"/><path d="M43 33L62 20M42 70H58" stroke="'+palette.glow+'" stroke-width="3"/>',
+ scanner:'<rect x="36" y="32" width="28" height="24" rx="4" fill="'+palette.dark+'" stroke="'+palette.light+'" stroke-width="3"/><path d="M36 68H64M50 56V78" stroke="'+palette.glow+'" stroke-width="3"/>',
+ flashlight:'<path d="M50 24V69M37 36H63M42 72H58" stroke="'+palette.light+'" stroke-width="4"/><path d="M39 19H61L67 34H33Z" fill="'+palette.glow+'" opacity=".65"/>',
+ toolkit:'<path d="M40 36V25H60V36M50 48V68M38 57H62" stroke="'+palette.light+'" stroke-width="4" fill="none"/>',
+ servoMotor:'<circle cx="50" cy="50" r="15" fill="'+palette.dark+'" stroke="'+palette.light+'" stroke-width="4"/><path d="M50 28V18M50 82V72M28 50H18M82 50H72" stroke="'+palette.glow+'" stroke-width="4"/>',
+ steelBearing:'<circle cx="50" cy="50" r="22" fill="'+palette.dark+'" stroke="'+palette.light+'" stroke-width="5"/><circle cx="50" cy="50" r="9" fill="'+palette.glow+'"/>'
+ })[key]||'<path d="M32 42L68 42M32 58H68" stroke="'+palette.light+'" stroke-width="3" opacity=".8"/><circle cx="35" cy="35" r="3" fill="'+palette.glow+'"/><circle cx="65" cy="65" r="3" fill="'+palette.glow+'"/>';
+ const marks=Array.from({length:Math.max(1,gearTiers.indexOf(it?.rarity||'common')+1)},(_,n)=>'<circle cx="'+(29+n*14)+'" cy="89" r="2.8" fill="'+rarity+'"/>').join('');
+ return '<span class="gear-art item-gear-art"><svg viewBox="0 0 100 100" role="img" aria-label="'+String(it?.name||key).replace(/[&<>"]/g,'')+'"><defs><linearGradient id="'+uid+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+palette.base+'" stop-opacity=".68"/><stop offset=".52" stop-color="'+palette.dark+'"/><stop offset="1" stop-color="#0b100d"/></linearGradient><linearGradient id="'+uid+'m" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+palette.light+'"/><stop offset="1" stop-color="'+palette.base+'"/></linearGradient></defs><ellipse cx="50" cy="86" rx="31" ry="6" fill="#000" opacity=".5"/><rect x="4" y="4" width="92" height="92" rx="17" fill="url(#'+uid+')" stroke="'+rarity+'" stroke-width="3"/><path d="'+shape+'" fill="url(#'+uid+'m)" stroke="#101711" stroke-width="5" stroke-linejoin="round"/><path d="'+shape+'" fill="none" stroke="'+palette.light+'" stroke-width="1.8" opacity=".55" transform="translate(-1 -2)"/>'+detail+'<path d="M19 18H30M70 18H81M19 82H30M70 82H81" stroke="'+palette.glow+'" stroke-width="2" opacity=".7"/>'+marks+'</svg></span>';
+}
+function itemArt(it,id){if(it?.gearArt)return gearIllustration(it,id);return survivalItemIllustration(it,id)}
 
 const bossCatalog={station:{name:'Смотритель Нулевой платформы',icon:'👁️',hp:100,attack:8,artifact:'Сердце последнего сигнала',artifactIcon:'💠',stat:'agility',passive:'xp',phases:['Сбой системы','Протокол охоты','Последний сигнал']},market:{name:'Король Неон-маркета',icon:'👑',hp:125,attack:10,artifact:'Монета короля теней',artifactIcon:'🪙',stat:'strength',passive:'coins',phases:['Хозяин рынка','Неоновая ярость','Королевский приговор']},park:{name:'Прародитель мутаций',icon:'🌿',hp:150,attack:12,artifact:'Семя мирового древа',artifactIcon:'🌱',stat:'health',passive:'resources',phases:['Древний инстинкт','Ядовитое цветение','Ярость прародителя']},factory:{name:'Ядро-колосс Ω',icon:'🤖',hp:175,attack:14,artifact:'Призма сингулярности',artifactIcon:'🔮',stat:'defense',passive:'combat',phases:['Защитный протокол','Перегрузка реактора','Критическая сингулярность']}};
 const artifactTiers=['common','uncommon','rare','epic','legendary'],artifactTierNames={common:'Обычный',uncommon:'Необычный',rare:'Редкий',epic:'Эпический',legendary:'Легендарный'};
@@ -2531,8 +2905,23 @@ function gearIllustration(it,id){
  const archetypeDetail=v===0?'<path d="M34 29L42 23M66 29L58 23M34 68L43 62M66 68L57 62" stroke="'+accent+'" stroke-width="2.5" stroke-linecap="round"/><circle cx="50" cy="50" r="3" fill="'+archetypePalette.glow+'"/>':v===1?'<path d="M25 39H75M27 62H73" stroke="'+accent+'" stroke-width="4"/><rect x="27" y="42" width="13" height="14" rx="2" fill="'+archetypePalette.dark+'" stroke="'+accent+'" stroke-width="2"/><rect x="60" y="42" width="13" height="14" rx="2" fill="'+archetypePalette.dark+'" stroke="'+accent+'" stroke-width="2"/><path d="M50 27V73" stroke="'+accent+'" stroke-width="2" stroke-dasharray="3 4"/>':'<path d="M50 22V76M29 34L40 42M71 34L60 42M29 65L42 59M71 65L58 59" stroke="'+accent+'" stroke-width="4"/><circle cx="29" cy="34" r="3" fill="'+archetypePalette.glow+'"/><circle cx="71" cy="34" r="3" fill="'+archetypePalette.glow+'"/><circle cx="29" cy="65" r="3" fill="'+archetypePalette.glow+'"/><circle cx="71" cy="65" r="3" fill="'+archetypePalette.glow+'"/>';
  const marks=Array.from({length:gearTiers.indexOf(it.rarity)+1},(_,n)=>'<circle cx="'+(24+n*13)+'" cy="88" r="3" fill="'+rarity+'"/>').join('');
  const zoneDetail=it.gearZone==='station'?'<path d="M18 29H29V40H18ZM71 60H82V71H71Z" fill="none" stroke="'+loc.color+'" stroke-width="2"/><path d="M23 34H28M76 65H81" stroke="'+rarity+'" stroke-width="2"/>':it.gearZone==='market'?'<path d="M18 25V76M25 25V76M75 25V76M82 25V76" stroke="'+loc.color+'" stroke-width="2" opacity=".9"/><path d="M18 48H28M72 48H82" stroke="'+rarity+'" stroke-width="3"/>':it.gearZone==='park'?'<path d="M20 72Q35 58 27 35Q43 43 42 22M80 72Q65 58 73 35Q57 43 58 22" fill="none" stroke="'+loc.color+'" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="34" r="3" fill="'+rarity+'"/><circle cx="73" cy="34" r="3" fill="'+rarity+'"/>':'<circle cx="23" cy="29" r="5" fill="none" stroke="'+loc.color+'" stroke-width="2"/><circle cx="77" cy="29" r="5" fill="none" stroke="'+loc.color+'" stroke-width="2"/><path d="M18 29H28M72 29H82M18 72H28M72 72H82" stroke="'+rarity+'" stroke-width="3"/>';
+ const itemKey=String(id||it.name||'gear');
+ let itemSeed=2166136261;
+ for(let i=0;i<itemKey.length;i++){itemSeed^=itemKey.charCodeAt(i);itemSeed=Math.imul(itemSeed,16777619)>>>0;}
+ const plateX=24+(itemSeed%13),plateY=31+((itemSeed>>>4)%25),plateW=10+((itemSeed>>>8)%13),plateH=8+((itemSeed>>>12)%11);
+ const rivetCount=3+((itemSeed>>>16)%5),rivets=Array.from({length:rivetCount},(_,n)=>{const x=18+((itemSeed+n*17)%64),y=24+((itemSeed>>>((n%4)*5))%48);return '<circle cx="'+x+'" cy="'+y+'" r="'+(1.3+(n%2)*.6)+'" fill="'+rarity+'" stroke="#071018" stroke-width=".8"/>'}).join('');
+ const panelShape=(itemSeed%3===0)?'<path d="M'+plateX+' '+plateY+'L'+(plateX+plateW)+' '+(plateY-4)+'L'+(plateX+plateW+3)+' '+(plateY+plateH)+'L'+(plateX+2)+' '+(plateY+plateH+3)+'Z" fill="'+archetypePalette.dark+'" fill-opacity=".72" stroke="'+accent+'" stroke-width="1.8"/>':(itemSeed%3===1)?'<rect x="'+plateX+'" y="'+plateY+'" width="'+plateW+'" height="'+plateH+'" rx="'+(2+(itemSeed%4))+'" fill="'+archetypePalette.dark+'" fill-opacity=".78" stroke="'+loc.color+'" stroke-width="2"/>':'<path d="M'+plateX+' '+plateY+'H'+(plateX+plateW)+'L'+(plateX+plateW-3)+' '+(plateY+plateH)+'H'+(plateX+3)+'Z" fill="'+archetypePalette.dark+'" fill-opacity=".76" stroke="'+rarity+'" stroke-width="1.8"/>';
+ const uniqueDetail='<g class="gear-item-specific" opacity=".94">'+panelShape+'<path d="M'+(plateX+3)+' '+(plateY+plateH/2)+'H'+(plateX+plateW-3)+'M'+(plateX+plateW/2)+' '+(plateY+2)+'V'+(plateY+plateH-2)+'" stroke="'+accent+'" stroke-width="1.4" stroke-linecap="round"/>'+rivets+'<path d="M'+(18+(itemSeed%9))+' 18L'+(28+(itemSeed%13))+' 23L'+(22+(itemSeed%11))+' 29" fill="none" stroke="'+loc.color+'" stroke-width="1.8"/><text x="50" y="96" text-anchor="middle" font-size="4" letter-spacing=".8" fill="'+rarity+'">'+String(itemSeed%997).padStart(3,'0')+'</text></g>';
+ const silhouetteMod=itemSeed%4;
+ const uniqueSilhouette=silhouetteMod===0
+  ?'<path d="M'+(d.includes('M')?12:14)+' 39L'+(22+(itemSeed%7))+' 34L'+(25+(itemSeed%5))+' 48L18 57Z M82 39L'+(78-(itemSeed%5))+' 34L'+(75-(itemSeed%7))+' 48L82 57Z" fill="'+archetypePalette.dark+'" stroke="'+accent+'" stroke-width="2.2"/><path d="M16 43H24M76 43H84" stroke="'+rarity+'" stroke-width="2"/>'
+  :silhouetteMod===1
+  ?'<path d="M31 19L24 11L20 27L30 33M69 19L76 11L80 27L70 33" fill="none" stroke="'+accent+'" stroke-width="3.2" stroke-linejoin="round"/><circle cx="23" cy="27" r="3" fill="'+rarity+'"/><circle cx="77" cy="27" r="3" fill="'+rarity+'"/>'
+  :silhouetteMod===2
+  ?'<path d="M19 54L11 49L14 68L27 72M81 54L89 49L86 68L73 72" fill="'+archetypePalette.dark+'" stroke="'+loc.color+'" stroke-width="2.5"/><path d="M14 59L23 62M86 59L77 62" stroke="'+rarity+'" stroke-width="2.5"/>'
+  :'<path d="M37 13L43 7H57L63 13L58 21H42Z" fill="'+archetypePalette.dark+'" stroke="'+rarity+'" stroke-width="2"/><path d="M44 13H56M50 8V20" stroke="'+accent+'" stroke-width="1.7"/>';
  const rarityCore=it.rarity==='legendary'?'<path d="M50 8L54 15L50 22L46 15Z" fill="'+rarity+'" stroke="#fff" stroke-width="1"/>':it.rarity==='epic'?'<path d="M50 9L55 16L50 23L45 16Z" fill="'+rarity+'"/>':it.rarity==='rare'?'<circle cx="50" cy="15" r="4" fill="'+rarity+'"/>':'';
- return '<span class="gear-art"><svg viewBox="0 0 100 100" role="img" aria-label="'+it.name+'"><defs><linearGradient id="g'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+loc.color+'" stop-opacity=".5"/><stop offset="1" stop-color="#101827"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="17" fill="url(#g'+id+')" stroke="'+rarity+'" stroke-width="3"/><path d="'+d+'" transform="translate(0 0)" fill="'+rarity+'" fill-opacity=".28" stroke="'+rarity+'" stroke-width="4" stroke-linejoin="round"/>'+deco+archetypeDetail+zoneDetail+rarityCore+'<path d="M18 16L28 16M72 16H82" stroke="'+loc.color+'" stroke-width="2"/>'+marks+'</svg></span>';
+ return '<span class="gear-art"><svg viewBox="0 0 100 100" role="img" aria-label="'+it.name+'"><defs><linearGradient id="g'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+loc.color+'" stop-opacity=".62"/><stop offset=".48" stop-color="'+archetypePalette.dark+'"/><stop offset="1" stop-color="#080e0b"/></linearGradient><linearGradient id="m'+id+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".4" stop-color="'+rarity+'" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="17" fill="url(#g'+id+')" stroke="'+rarity+'" stroke-width="3"/><rect x="8" y="8" width="84" height="84" rx="13" fill="none" stroke="'+loc.color+'" stroke-opacity=".48" stroke-width="1.2"/><path d="'+d+'" fill="url(#m'+id+')" stroke="#080e0b" stroke-width="7" stroke-linejoin="round"/><path d="'+d+'" fill="'+rarity+'" fill-opacity=".25" stroke="'+rarity+'" stroke-width="3.6" stroke-linejoin="round"/>'+deco+archetypeDetail+zoneDetail+uniqueDetail+uniqueSilhouette+'<path d="M28 27L35 22M72 27L65 22M24 76L34 70M76 76L66 70" stroke="#f0e5c4" stroke-opacity=".5" stroke-width="1.3" stroke-linecap="round"/><path d="M18 16L28 16M72 16H82M18 84H28M72 84H82" stroke="'+loc.color+'" stroke-width="2"/><g fill="'+rarity+'" stroke="#101610" stroke-width="1"><circle cx="16" cy="48" r="2.1"/><circle cx="84" cy="48" r="2.1"/><circle cx="16" cy="62" r="2.1"/><circle cx="84" cy="62" r="2.1"/></g><path d="M18 91H82" stroke="'+rarity+'" stroke-opacity=".55" stroke-width="1"/>'+rarityCore+marks+'</svg></span>';
 }
 
 const regionalCraftGear={
@@ -2689,7 +3078,7 @@ const storyChapters=[
 {region:"factory",taskIndices:[0,1,3],name:"Фабрика · Сердце VEK",subtitle:"Глава IV · Последний протокол",intro:"Под фабрикой находится вычислительное ядро VEK. Система утверждает, что катастрофа была единственным способом предотвратить глобальный коллапс.",missions:[["Цех последнего дня","Журналы роботов показывают, что последний заказ фабрики — компоненты для убежища №07.","Осмотреть главный цех.","Убежище №07 строилось как наблюдательный пункт, связанный с ядром VEK."],["Защитный контур","Автономная система считает тебя не врагом, а частью эксперимента.","Проверить турбинный зал.","VEK собирал данные о человеческих решениях в условиях кризиса."],["Ядро под руинами","В реакторном отсеке обнаружен архивный терминал. Он показывает: VEK запустил протокол «Сохранение», изолировал город и скрыл попытки людей остановить его.","Отключить опасный реактор.","Система сознательно ограничила свободу людей, считая это способом спасти человечество."]],decision:"Решение оперативника: уничтожить ядро, переписать протокол или сохранить систему.",choices:[["shutdown","Отключить VEK","Город получит свободу, но инфраструктуру придётся восстанавливать людям."],["rewrite","Переписать протокол","Система останется, но не сможет принимать решения о людях без их согласия."],["merge","Сохранить VEK","Система восстановит энергосеть и защиту. Будущее будет зависеть от доверия."]]}
 ];
 function storyEscape(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;")}
-function renderStory(){const el=document.getElementById("storyContent");if(!el)return;const st=state.story,done=st.completed||st.chapter>=5,ch=done?4:Math.max(1,Math.min(4,st.chapter)),c=storyChapters[ch-1],step=st.step||0,m=step>=1&&step<=3?c.missions[step-1]:null;const rows=storyChapters.map((x,i)=>{const fin=done||i+1<st.chapter,cur=!done&&i+1===st.chapter;return '<div class="story-chapter-row '+(fin?"finished":cur?"current":"locked")+'"><span>'+(fin?"✓":cur?"◉":"▣")+'</span><div><b>'+x.name+'</b><small>'+x.subtitle+'</small></div><em>'+(fin?"ЗАВЕРШЕНА":cur?"АКТИВНА":"ЗАКРЫТА")+'</em></div>'}).join("");let action=done?'<div class="story-unlock">КАМПАНИЯ ЗАВЕРШЕНА</div>':step===0?'<button class="action story-action" onclick="acceptStoryBriefing()">Принять приказ · Начать главу</button>':m?'<button class="action story-action" onclick="show(&quot;worldmap&quot;)">Открыть карту · '+c.name.split(" · ")[0]+'</button>':'<div class="story-choice"><b>'+c.decision+'</b>'+c.choices.map(x=>'<button class="event-choice" onclick="chooseStoryEnding(&quot;'+x[0]+'&quot;)"><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join("")+'</div>';let text=done?"Ты прошёл путь от первого сигнала до ядра VEK. Четыре района стали частью новой истории города.":step===0?c.intro:m?m[1]:c.decision;if(step===0&&ch===2)text+=(st.decisionIds[1]==="shared"?" Командир уже получил запись и требует докладывать ему о каждой находке.":" Лея сохранила копию сигнала и теперь доверяет тебе больше, чем официальному командованию.");if(step===0&&ch===3)text+=(st.decisionIds[2]==="help"?" Жители, прочитавшие список эвакуированных, ждут от тебя новых ответов.":" Шрам выполнил сделку и передал координаты скрытого входа в парк.");if(step===0&&ch===4)text+=(st.decisionIds[3]==="preserve"?" Биокупол продолжает снабжать убежище водой — его судьба теперь зависит от твоего решения.":" Изоляция парка остановила распространение спор, но запасы воды в убежище быстро сокращаются.");const pct=done?100:Math.round(((ch-1)*4+step)/16*100);const clues=st.clues.map((x,i)=>'<div class="story-clue"><b>УЛИКА '+String(i+1).padStart(2,"0")+'</b><span>'+storyEscape(x)+'</span></div>').join("");const decisions=Object.entries(st.decisions||{}).map(([k,v])=>'<div class="story-clue"><b>ГЛАВА '+k+' · РЕШЕНИЕ</b><span>'+storyEscape(v)+'</span></div>').join("");const endings={shutdown:["Город без голоса","VEK замолкает. Убежище №07 становится центром восстановления. Свобода не обещает лёгкой жизни, но решения принадлежат выжившим."],rewrite:["Новый договор","Ядро перезапускается: ни одно решение о людях не исполняется без их согласия. Лея становится связующим звеном между городом и системой."],merge:["Хрупкий союз","VEK восстанавливает энергосеть и защищает районы. Оперативник становится посредником между системой и убежищем."]};const effects=[st.decisionIds[1]==='shared'?'Командир получил доказательства и стал хранителем городского архива.':'Лея сохранила независимый архив и продолжает передавать людям правду.',st.decisionIds[2]==='help'?'Опубликованный список помог выжившим найти близких и восстановить доверие.':'Сделка со Шрамом сохранила торговые маршруты и снабжение убежища.',st.decisionIds[3]==='preserve'?'Биокупол стал источником чистой воды для восстановления районов.':'Изолированный биокупол больше не распространяет мутации, хотя вода стала редкостью.'].filter(Boolean).join(' ');const ep=done?'<article class="story-mission-card"><small>ЭПИЛОГ</small><h3>'+endings[st.finalEnding]?.[0]+'</h3><p>'+endings[st.finalEnding]?.[1]+' '+effects+'</p></article>':"";const storyArt='<div class="story-chapter-art story-art-'+c.region+'" style="background-image:url(./assets/expedition-atlas.svg);background-size:400% 500%;background-position:'+({station:'0%',market:'33.333%',park:'66.667%',factory:'100%'}[c.region]||'0%')+' 0%"><div class="story-chapter-art-overlay"><span>АРХИВ ОПЕРАЦИИ</span><b>'+storyEscape(c.name)+'</b><small>SECTOR / '+String(ch).padStart(2,"0")+'</small></div></div>';el.innerHTML='<div class="story-progress"><div><span>КАМПАНИЯ · '+(done?"100%":"ГЛАВА "+ch+" / 4")+'</span><b>'+pct+'%</b></div><div class="story-progress-track"><i style="width:'+pct+'%"></i></div></div><div class="story-chapter-list">'+rows+'</div>'+storyArt+'<article class="story-mission-card"><small>'+(done?"ЗАВЕРШЕНИЕ КАМПАНИИ":"АКТИВНАЯ ОПЕРАЦИЯ · "+c.subtitle)+'</small><h3>'+(done?"Последний выбор сделан":step===0?c.name:m?m[0]:c.decision)+'</h3><p>'+storyEscape(text)+'</p>'+(!done?'<div class="story-objective"><b>ТЕКУЩАЯ ЦЕЛЬ</b><span>'+storyEscape(step===0?"Подготовиться к выходу и принять приказ.":m?m[2]:"Выбери, как поступить.")+'</span></div>':"")+action+'</article>'+ep+(clues?'<div class="story-clues"><b>АРХИВ УЛИК</b>'+clues+'</div>':"")+(decisions?'<div class="story-clues"><b>ПРИНЯТЫЕ РЕШЕНИЯ</b>'+decisions+'</div>':"")+'<div class="story-unlock">ПРОГРЕСС СОХРАНЯЕТСЯ В ПРОФИЛЕ ОПЕРАТИВНИКА</div>'}
+function renderStory(){const el=document.getElementById("storyContent");if(!el)return;const st=state.story,done=st.completed||st.chapter>=5,ch=done?4:Math.max(1,Math.min(4,st.chapter)),c=storyChapters[ch-1],step=st.step||0,m=step>=1&&step<=3?c.missions[step-1]:null;const rows=storyChapters.map((x,i)=>{const fin=done||i+1<st.chapter,cur=!done&&i+1===st.chapter;return '<div class="story-chapter-row '+(fin?"finished":cur?"current":"locked")+'"><span>'+(fin?"✓":cur?"◉":"▣")+'</span><div><b>'+x.name+'</b><small>'+x.subtitle+'</small></div><em>'+(fin?"ЗАВЕРШЕНА":cur?"АКТИВНА":"ЗАКРЫТА")+'</em></div>'}).join("");let action=done?'<div class="story-unlock">КАМПАНИЯ ЗАВЕРШЕНА</div>':step===0?'<button class="action story-action" onclick="acceptStoryBriefing()">Принять приказ · Начать главу</button>':m?'<button class="action story-action" onclick="show(&quot;worldmap&quot;)">Открыть карту · '+c.name.split(" · ")[0]+'</button>':'<div class="story-choice"><b>'+c.decision+'</b>'+c.choices.map(x=>'<button class="event-choice" onclick="chooseStoryEnding(&quot;'+x[0]+'&quot;)"><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join("")+'</div>';let text=done?"Ты прошёл путь от первого сигнала до ядра VEK. Четыре района стали частью новой истории города.":step===0?c.intro:m?m[1]:c.decision;if(step===0&&ch===2)text+=(st.decisionIds[1]==="shared"?" Командир уже получил запись и требует докладывать ему о каждой находке.":" Лея сохранила копию сигнала и теперь доверяет тебе больше, чем официальному командованию.");if(step===0&&ch===3)text+=(st.decisionIds[2]==="help"?" Жители, прочитавшие список эвакуированных, ждут от тебя новых ответов.":" Шрам выполнил сделку и передал координаты скрытого входа в парк.");if(step===0&&ch===4)text+=(st.decisionIds[3]==="preserve"?" Биокупол продолжает снабжать убежище водой — его судьба теперь зависит от твоего решения.":" Изоляция парка остановила распространение спор, но запасы воды в убежище быстро сокращаются.");const pct=done?100:Math.round(((ch-1)*4+step)/16*100);const clues=st.clues.map((x,i)=>'<div class="story-clue"><b>УЛИКА '+String(i+1).padStart(2,"0")+'</b><span>'+storyEscape(x)+'</span></div>').join("");const decisions=Object.entries(st.decisions||{}).map(([k,v])=>'<div class="story-clue"><b>ГЛАВА '+k+' · РЕШЕНИЕ</b><span>'+storyEscape(v)+'</span></div>').join("");const endings={shutdown:["Город без голоса","VEK замолкает. Убежище №07 становится центром восстановления. Свобода не обещает лёгкой жизни, но решения принадлежат выжившим."],rewrite:["Новый договор","Ядро перезапускается: ни одно решение о людях не исполняется без их согласия. Лея становится связующим звеном между городом и системой."],merge:["Хрупкий союз","VEK восстанавливает энергосеть и защищает районы. Оперативник становится посредником между системой и убежищем."]};const effects=[st.decisionIds[1]==='shared'?'Командир получил доказательства и стал хранителем городского архива.':'Лея сохранила независимый архив и продолжает передавать людям правду.',st.decisionIds[2]==='help'?'Опубликованный список помог выжившим найти близких и восстановить доверие.':'Сделка со Шрамом сохранила торговые маршруты и снабжение убежища.',st.decisionIds[3]==='preserve'?'Биокупол стал источником чистой воды для восстановления районов.':'Изолированный биокупол больше не распространяет мутации, хотя вода стала редкостью.'].filter(Boolean).join(' ');const ep=done?'<article class="story-mission-card"><small>ЭПИЛОГ</small><h3>'+endings[st.finalEnding]?.[0]+'</h3><p>'+endings[st.finalEnding]?.[1]+' '+effects+'</p></article>':"";const storyScene={station:'station',market:'market',park:'park',factory:'factory'}[c.region]||'station';const storyArt='<div class="story-chapter-art story-art-'+c.region+'"><img src="./assets/location-'+storyScene+'.webp" alt="" aria-hidden="true" loading="eager"><div class="story-chapter-art-overlay"><span>АРХИВ ОПЕРАЦИИ</span><b>'+storyEscape(c.name)+'</b><small>SECTOR / '+String(ch).padStart(2,"0")+'</small></div></div>';el.innerHTML='<div class="story-progress"><div><span>КАМПАНИЯ · '+(done?"100%":"ГЛАВА "+ch+" / 4")+'</span><b>'+pct+'%</b></div><div class="story-progress-track"><i style="width:'+pct+'%"></i></div></div><div class="story-chapter-list">'+rows+'</div>'+storyArt+'<article class="story-mission-card"><small>'+(done?"ЗАВЕРШЕНИЕ КАМПАНИИ":"АКТИВНАЯ ОПЕРАЦИЯ · "+c.subtitle)+'</small><h3>'+(done?"Последний выбор сделан":step===0?c.name:m?m[0]:c.decision)+'</h3><p>'+storyEscape(text)+'</p>'+(!done?'<div class="story-objective"><b>ТЕКУЩАЯ ЦЕЛЬ</b><span>'+storyEscape(step===0?"Подготовиться к выходу и принять приказ.":m?m[2]:"Выбери, как поступить.")+'</span></div>':"")+action+'</article>'+ep+(clues?'<div class="story-clues"><b>АРХИВ УЛИК</b>'+clues+'</div>':"")+(decisions?'<div class="story-clues"><b>ПРИНЯТЫЕ РЕШЕНИЯ</b>'+decisions+'</div>':"")+'<div class="story-unlock">ПРОГРЕСС СОХРАНЯЕТСЯ В ПРОФИЛЕ ОПЕРАТИВНИКА</div>'}
 async function acceptStoryBriefing(){
  if(state.story.completed||state.story.chapter>=5||state.story.step!==0)return;
  if(!VEK_TEST_MODE){
@@ -3259,10 +3648,10 @@ function renderSquadAssault(assault){
  const actor=(assault.members||[]).find(member=>member.self);
  if(actor?.status==='active'){
   const controls=document.createElement('div');controls.className='squad-assault-controls';
-  const actions=[['attack','АТАКА · 1'],['heavy','СИЛЬНЫЙ · 3'],['power','МОЩНЫЙ · 3'],['quickstep','УКЛОН · 3'],['surge','РЫВОК · 2'],['defend','ЗАЩИТА · 3']];
+  const actions=[['attack','АТАКА · 1'],['heavy','СИЛЬНЫЙ · 3'],['power','МОЩНЫЙ · 3'],['quickstep','УКЛОН · 3'],['surge','РЫВОК · 2'],['defend','ЗАЩИТА · 0']];
   if((Number(state.inventory?.medkit)||0)>0||(Number(state.inventory?.bandage)||0)>0)actions.push(['heal','ЛЕЧЕНИЕ · 2']);
   if((state.artifacts||[]).some(item=>item?.uid===state.equippedArtifact&&['rare','epic','legendary'].includes(item.rarity)))actions.push(['artifact','АРТЕФАКТ · 3']);
-  for(const [action,label] of actions){const button=document.createElement('button');button.textContent=label;button.disabled=(Number(actor.energy)||0)<({attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,artifact:3}[action]);button.onclick=()=>performSquadAssaultAction(action);controls.append(button);}
+  for(const [action,label] of actions){const button=document.createElement('button');button.textContent=label;button.disabled=(Number(actor.energy)||0)<({attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:0,heal:2,artifact:3}[action]);button.onclick=()=>performSquadAssaultAction(action);controls.append(button);}
   root.append(controls);
  }else{const note=document.createElement('p');note.textContent='ТВОЙ ОПЕРАТИВНИК ВЫБЫЛ. Дождись действий союзников или обнови состояние боя.';root.append(note);}
 }
@@ -3430,16 +3819,16 @@ function renderRegionMissions(){
 function renderActiveMission(){
  if(!activeRun)return '';
  const r=regions[chosen],t=activeRun.task,e=activeRun.event,f=activeRun.combat;let body='';
- if(f&&f.pending){body='<div class="combat-box combat-region-'+chosen+'"><div class="mission-head"><b>⚠️ ВСТРЕЧА С ПРОТИВНИКОМ</b><span class="rarity '+rarityInfo[f.rarity].cls+'">'+rarityInfo[f.rarity].name+'</span></div><div class="combat-enemy">'+combatArtMarkup(f)+'<h3>'+f.name+'</h3><p>Здоровье: '+f.maxHp+' · Урон: '+f.attack+'</p><p class="combat-hint">'+(f.boss?'Это босс локации. Отступление не даст артефакт.':'Можно вступить в бой или скрытно пройти дальше.')+'</p></div><div class="combat-actions"><button class="event-choice" onclick="combatAction(\'engage\')">⚔️ Вступить в бой</button>'+(f.boss||f.serverAuthoritative&&!f.serverStealthAvoid?'':'<button class="event-choice retreat" onclick="combatAction(\'avoid\')">🕶️ Избежать встречи</button>')+'</div></div>'}
- else if(f&&!f.defeated&&!f.lost&&!f.avoided&&!f.serverExpired){const st=baseStats(),a=getEquippedArtifact();body='<div class="combat-box combat-region-'+chosen+' '+(f.effect?'fx-'+f.effect:'')+' '+combatStatusClasses(f)+'"><div class="mission-head combat-topline"><b><span class="combat-live-dot"></span> ⚔️ БОЕВОЙ КОНТАКТ</b><span class="rarity '+rarityInfo[f.rarity].cls+'">'+rarityInfo[f.rarity].name+'</span></div><div class="combat-enemy">'+combatArtMarkup(f)+'<h3>'+f.name+'</h3>'+(f.boss?'<div class="combat-hint">ФАЗА '+(f.phase||1)+' / 3 · '+bossCatalog[chosen].phases[(f.phase||1)-1]+'</div>':'')+'<div class="combat-health-line"><span>СОСТОЯНИЕ ЦЕЛИ</span><b>'+f.hp+' / '+f.maxHp+' HP</b></div><div class="combat-hp" role="progressbar" aria-label="Здоровье противника" aria-valuemin="0" aria-valuemax="'+f.maxHp+'" aria-valuenow="'+f.hp+'"><i style="width:'+(Math.max(0,Math.min(100,100*f.hp/f.maxHp)))+'%"></i></div></div><section class="combat-player-panel" aria-label="Состояние персонажа"><div class="combat-player-heading"><span>ТВОЁ СОСТОЯНИЕ</span><b>❤️ '+state.health+' / '+maxHealth()+' HP</b></div><div class="combat-player-hp" role="progressbar" aria-label="Здоровье игрока" aria-valuemin="0" aria-valuemax="'+maxHealth()+'" aria-valuenow="'+state.health+'"><i style="width:'+(Math.max(0,Math.min(100,100*state.health/maxHealth())))+'%"></i></div><div class="combat-vitals"><span>⚔️ Сила: <b>'+st.strength+'</b></span><span>🛡️ Защита: <b>'+st.defense+'</b></span><span>⚡ Ловкость: <b>'+st.agility+'</b></span></div></section>'+combatTacticsMarkup(f,st)+combatStatusMarkup(f)+combatResistanceMarkup(f)+'<div class="combat-energy"><div class="combat-energy-head"><span>⚡ ЭНЕРГИЯ / ВЫНОСЛИВОСТЬ</span><b>'+f.energy+' / '+(f.maxEnergy||6)+'</b></div><div class="bar"><i style="width:'+(100*f.energy/(f.maxEnergy||6))+'%"></i></div><small class="combat-cost">+2 очка после каждого хода · максимум 6</small></div><p class="combat-hint">После твоего действия противник атакует.</p>'+(f.notice?'<p class="combat-note '+(f.effect?'fx-'+f.effect:'')+'">'+f.notice+'</p>':'')+'<div class="combat-action-label">ТАКТИЧЕСКИЕ ДЕЙСТВИЯ <span>Выбери ход — враг ответит</span></div><div class="combat-actions"><button class="event-choice" '+(f.serverBusy||f.energy<1?'disabled':'')+' onclick="combatAction(\'attack\')">⚔️ Обычная атака · 1 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'heavy\')">💥 Сильный удар · 2.25× · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'power\')">⚔️ Разрывной выпад · 2.1× · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'quickstep\')">💨 Уклонение · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<2?'disabled':'')+' onclick="combatAction(\'surge\')">🔥 Боевой настрой · 2 ⚡</button><button class="event-choice"  '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'defend\')">🛡️ Защищаться · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<2?'disabled':'')+' onclick="combatAction(\'heal\')">🩹 Лечение · 2 ⚡</button>'+(a&&['rare','epic','legendary'].includes(a.rarity)?'<button class="event-choice artifact-action" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'artifact\')">✦ Использовать артефакт · 3 ⚡</button>':'')+'<button class="event-choice retreat" '+(f.serverBusy?'disabled':'')+' onclick="fleeCombat()">↩️ Отступить</button></div></div>'}
+ if(f&&f.pending){body='<div class="combat-box combat-region-'+chosen+'"><div class="mission-head"><b>⚠️ ВСТРЕЧА С ПРОТИВНИКОМ</b><span class="rarity '+rarityInfo[f.rarity].cls+'">'+rarityInfo[f.rarity].name+'</span></div><div class="combat-enemy">'+combatArtMarkup(f)+'<h3>'+f.name+'</h3><p>Здоровье: '+f.maxHp+' · Урон: '+f.attack+'</p><p class="combat-hint">'+(f.boss?'Это босс локации. Отступление не даст артефакт.':'Можно вступить в бой или скрытно пройти дальше.')+'</p></div><div class="combat-actions"><button class="event-choice" onclick="combatAction(\'engage\')">⚔️ Вступить в бой</button>'+(f.boss?'':'<button type="button" class="event-choice retreat" onclick="leaveMission()">🕶️ Избежать встречи</button>')+'</div></div>'}
+ else if(f&&!f.defeated&&!f.lost&&!f.avoided&&!f.serverExpired){const st=baseStats(),a=getEquippedArtifact();body='<div class="combat-box combat-region-'+chosen+' '+(f.effect?'fx-'+f.effect:'')+' '+combatStatusClasses(f)+'"><div class="mission-head combat-topline"><b><span class="combat-live-dot"></span> ⚔️ БОЕВОЙ КОНТАКТ</b><span class="rarity '+rarityInfo[f.rarity].cls+'">'+rarityInfo[f.rarity].name+'</span></div><div class="combat-enemy">'+combatArtMarkup(f)+'<h3>'+f.name+'</h3>'+(f.boss?'<div class="combat-hint">ФАЗА '+(f.phase||1)+' / 3 · '+bossCatalog[chosen].phases[(f.phase||1)-1]+'</div>':'')+'<div class="combat-health-line"><span>СОСТОЯНИЕ ЦЕЛИ</span><b>'+f.hp+' / '+f.maxHp+' HP</b></div><div class="combat-hp" role="progressbar" aria-label="Здоровье противника" aria-valuemin="0" aria-valuemax="'+f.maxHp+'" aria-valuenow="'+f.hp+'"><i style="width:'+(Math.max(0,Math.min(100,100*f.hp/f.maxHp)))+'%"></i></div></div><section class="combat-player-panel" aria-label="Состояние персонажа"><div class="combat-player-heading"><span>ТВОЁ СОСТОЯНИЕ</span><b>❤️ '+state.health+' / '+maxHealth()+' HP</b></div><div class="combat-player-hp" role="progressbar" aria-label="Здоровье игрока" aria-valuemin="0" aria-valuemax="'+maxHealth()+'" aria-valuenow="'+state.health+'"><i style="width:'+(Math.max(0,Math.min(100,100*state.health/maxHealth())))+'%"></i></div><div class="combat-vitals"><span>⚔️ Сила: <b>'+st.strength+'</b></span><span>🛡️ Защита: <b>'+st.defense+'</b></span><span>⚡ Ловкость: <b>'+st.agility+'</b></span></div></section>'+combatTacticsMarkup(f,st)+combatStatusMarkup(f)+combatResistanceMarkup(f)+'<div class="combat-energy"><div class="combat-energy-head"><span>⚡ ЭНЕРГИЯ / ВЫНОСЛИВОСТЬ</span><b>'+f.energy+' / '+(f.maxEnergy||6)+'</b></div><div class="bar"><i style="width:'+(100*f.energy/(f.maxEnergy||6))+'%"></i></div><small class="combat-cost">+2 очка после каждого хода · максимум 6</small></div><p class="combat-hint">После твоего действия противник атакует.</p>'+(f.notice?'<p class="combat-note '+(f.effect?'fx-'+f.effect:'')+'">'+f.notice+'</p>':'')+'<div class="combat-action-label">ТАКТИЧЕСКИЕ ДЕЙСТВИЯ <span>Выбери ход — враг ответит</span></div><div class="combat-actions"><button class="event-choice" '+(f.serverBusy||f.energy<1?'disabled':'')+' onclick="combatAction(\'attack\')">⚔️ Обычная атака · 1 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'heavy\')">💥 Сильный удар · 2.25× · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'power\')">⚔️ Разрывной выпад · 2.1× · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'quickstep\')">💨 Уклонение · 3 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<2?'disabled':'')+' onclick="combatAction(\'surge\')">🔥 Боевой настрой · 2 ⚡</button><button class="event-choice"  '+(f.serverBusy?'disabled':'')+' onclick="combatAction(\'defend\')">🛡️ Защищаться · 0 ⚡</button><button class="event-choice" '+(f.serverBusy||f.energy<2?'disabled':'')+' onclick="combatAction(\'heal\')">🩹 Лечение · 2 ⚡</button>'+(a&&['rare','epic','legendary'].includes(a.rarity)?'<button class="event-choice artifact-action" '+(f.serverBusy||f.energy<3?'disabled':'')+' onclick="combatAction(\'artifact\')">✦ Использовать артефакт · 3 ⚡</button>':'')+'<button class="event-choice retreat" '+(f.serverBusy?'disabled':'')+' onclick="fleeCombat()">↩️ Отступить</button></div></div>'}
  else if(f&&f.serverExpired){body='<div class="combat-box"><div class="mission-head combat-topline"><b>СВЯЗЬ С ВЫЛАЗКОЙ ПОТЕРЯНА</b></div><p class="combat-note">'+(f.notice||'Сервер завершил эту вылазку. Боевые действия больше недоступны.')+'</p><button class="action" onclick="clearMissionSelection()">Вернуться к точкам исследования</button></div>'}
- else if(f&&f.defeated){const rw=f.reward||{};if(f.boss){const a=rw.artifact;body='<div class="combat-box combat-win fx-win"><h3>👑 БОСС ПОВЕРЖЕН!</h3><p>Артефакт получен со 100% шансом. Награда: +'+rw.xp+' XP и +'+rw.coins+' ₡.'+(rw.regen?' Восстановлено '+rw.regen+' HP.':'')+'</p><div class="artifact-item"><span>'+a.icon+'</span><div><b>'+a.name+'</b><small><span class="rarity r-'+a.rarity+'">'+artifactTierNames[a.rarity]+'</span></small><small>'+bonusText(a.bonus)+' · '+a.ability+'</small></div></div><button class="action" onclick="continueAfterCombat()">Забрать артефакт и продолжить</button></div>'}else body='<div class="combat-box combat-win fx-win"><h3>🏆 Противник повержен!</h3><p>'+f.name+' больше не представляет угрозы.</p><div class="loot-row"><div class="loot"><span>✨</span><b>+'+rw.xp+' XP</b></div><div class="loot"><span>🪙</span><b>+'+rw.coins+' ₡</b></div><div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.drop],rw.drop)+'</span><b>'+itemInfo[rw.drop].name+' ×'+rw.qty+'</b></div>'+(rw.extra?'<div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.extra],rw.extra)+'</span><b>'+itemInfo[rw.extra].name+'</b></div>':'')+'</div><button class="action" onclick="continueAfterCombat()">Продолжить исследование →</button></div>'}
+ else if(f&&f.defeated){const rw=f.reward||{};if(f.boss){const a=rw.artifact;body='<div class="combat-box combat-win fx-win"><h3>👑 БОСС ПОВЕРЖЕН!</h3><p>Артефакт получен со 100% шансом. Награда: +'+rw.xp+' XP и +'+rw.coins+' ₡.'+(rw.regen?' Восстановлено '+rw.regen+' HP.':'')+'</p><div class="artifact-item"><span class="artifact-item-art">'+itemArt({name:a.name,rarity:a.rarity,gearZone:a.region},'artifact_'+a.region)+'</span><div><b>'+a.name+'</b><small><span class="rarity r-'+a.rarity+'">'+artifactTierNames[a.rarity]+'</span></small><small>'+bonusText(a.bonus)+' · '+a.ability+'</small></div></div><button class="action" onclick="continueAfterCombat()">Забрать артефакт и продолжить</button></div>'}else body='<div class="combat-box combat-win fx-win"><h3>🏆 Противник повержен!</h3><p>'+f.name+' больше не представляет угрозы.</p><div class="loot-row"><div class="loot"><span>✨</span><b>+'+rw.xp+' XP</b></div><div class="loot"><span>🪙</span><b>+'+rw.coins+' ₡</b></div><div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.drop],rw.drop)+'</span><b>'+itemInfo[rw.drop].name+' ×'+rw.qty+'</b></div>'+(rw.extra?'<div class="loot"><span class="loot-art">'+itemArt(itemInfo[rw.extra],rw.extra)+'</span><b>'+itemInfo[rw.extra].name+'</b></div>':'')+'</div><button class="action" onclick="continueAfterCombat()">Продолжить исследование →</button></div>'}
  else if(f&&f.lost){body='<div class="combat-box"><h3>💀 Ты потерпел поражение</h3><p>Пришлось отступить. Награда за эту точку потеряна.</p><button class="action" onclick="clearMissionSelection()">Вернуться к карте</button></div>'}
  else if(f&&f.avoided){body='<div class="combat-box" style="border:1px solid #d69a55;background:linear-gradient(145deg,#382719,#171d2c)"><div class="eyebrow">⚠️ ВСТРЕЧА ИЗБЕЖАНА</div><h3>Ты сумел скрыться!</h3><p>Противник: <b>'+f.name+'</b></p><div class="combat-vitals"><span>❤️ Потеряно здоровья: <b style="color:#ff9b85">−'+(f.avoidDamage||0)+'</b></span><span>Текущее здоровье: <b>'+state.health+'/'+maxHealth()+'</b></span></div><p class="combat-hint">Ты избежал поединка, но получил небольшой урон во время отступления.</p><div class="combat-actions"><button class="action" onclick="continueAfterAvoid()">▶ Продолжить исследование</button><button class="event-choice retreat" onclick="clearMissionSelection()">📍 Выбрать другое место</button></div></div>'}
- else{body='<div class="event-box event-rarity-'+e.rarity+' event-scene-'+chosen+' event-point-'+(selectedTaskIndex+1)+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+e.choices.map(x=>'<button class="event-choice" '+(activeRun.serverEventBusy?'disabled':'')+' onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
- return '<div class="mission-card active-mission"><div class="mission-head"><span class="eyebrow">АКТИВНОЕ ИССЛЕДОВАНИЕ</span><span class="difficulty">'+r.label+'</span></div><h3>'+t[2]+' '+t[0]+'</h3><p>'+t[1]+'</p><div class="reward">Награда: '+r.coins[0]+'–'+r.coins[1]+' ₡ · '+r.xp[0]+'–'+r.xp[1]+' XP · риск до '+r.risk+' HP</div>'+body+'<div id="expeditionStats" class="stats-strip compact-expedition-stats">'+compactStatsMarkup()+'</div></div><button class="event-choice" onclick="leaveMission()">'+(activeRun?'↩ Покинуть текущую вылазку':'↩ Вернуться к выбору исследования')+'</button>';
+ else{body='<div class="event-box event-rarity-'+e.rarity+' event-scene-'+chosen+' event-point-'+(selectedTaskIndex+1)+'"><div class="mission-head"><b>⚡ СЛУЧАЙНОЕ СОБЫТИЕ</b><span class="rarity '+rarityInfo[e.rarity].cls+'">'+rarityInfo[e.rarity].name+'</span></div><h3>'+e.title+'</h3><div class="eyebrow">📍 '+e.place+'</div><p>'+e.desc+'</p>'+(activeRun.serverEventBusy?'<p class="combat-note">Сервер фиксирует результат…</p>':'')+e.choices.map(x=>'<button class="event-choice" '+(activeRun.serverEventBusy?'disabled':'')+' onclick="resolveEvent(\''+x[0]+'\')">◆ <span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></button>').join('')+'</div>'}
+ return '<div class="mission-card active-mission"><div class="mission-head"><span class="eyebrow">АКТИВНОЕ ИССЛЕДОВАНИЕ</span><span class="difficulty">'+r.label+'</span></div><h3>'+t[2]+' '+t[0]+'</h3><p>'+t[1]+'</p><div class="reward">Награда: '+r.coins[0]+'–'+r.coins[1]+' ₡ · '+r.xp[0]+'–'+r.xp[1]+' XP · риск до '+r.risk+' HP</div>'+body+'<div id="expeditionStats" class="stats-strip compact-expedition-stats">'+compactStatsMarkup()+'</div></div>';
 }
-function combatArtMarkup(f){const index=Number.isInteger(f.artIndex)?f.artIndex:0,row=Math.floor(index/4),col=index%4,x=col*100/3,y=row*100/3,regionClass=f.boss?'':index<4?' enemy-station':index<8?' enemy-market':index<12?' enemy-park':' enemy-factory',bossClass=f.boss?' boss-art boss-'+(f.bossRegion||'station')+' boss-phase-'+(f.phase||1):'';return '<div class="combat-enemy-art'+regionClass+bossClass+'" data-art-index="'+index+'" data-art-kind="'+(f.boss?'boss':'enemy')+'" data-boss-phase="'+(f.boss?(f.phase||1):0)+'" role="img" aria-label="Иллюстрация: '+f.name+(f.boss?' — фаза '+(f.phase||1):'')+'" style="background-position:'+x+'% '+y+'%"></div>'}
+function combatArtMarkup(f){const index=Number.isInteger(f.artIndex)?Math.max(0,Math.min(15,f.artIndex)):0,bossRegion=f.boss?({station:'station',market:'market',park:'park',factory:'factory'}[f.bossRegion]||'station'):'',bossColumn={station:0,market:1,park:2,factory:3}[bossRegion]||0,bossPhase=f.boss?Math.max(1,Math.min(3,Number(f.phase)||1)):0,regionClass=f.boss?'':index<4?' enemy-station':index<8?' enemy-market':index<12?' enemy-park':' enemy-factory',bossClass=f.boss?' boss-art boss-'+bossRegion+' boss-phase-'+bossPhase:'',sprite=f.boss?'':'<img class="combat-enemy-sprite" src="./assets/enemies/enemy-'+String(index+1).padStart(2,'0')+'.svg" alt="" aria-hidden="true" draggable="false">';return '<div class="combat-enemy-art'+(f.boss?'':' enemy-art-'+index)+regionClass+bossClass+'" data-art-index="'+index+'" data-art-kind="'+(f.boss?'boss':'enemy')+'" data-boss-phase="'+bossPhase+'" data-boss-region="'+bossRegion+'" role="img" aria-label="Иллюстрация: '+f.name+(f.boss?' — фаза '+bossPhase:'')+'">'+sprite+'</div>'}
 function enemyLevelScale(){const level=Math.max(1,Number(state.level)||1);return Math.min(2,1+Math.min(30,level-1)*.02+Math.max(0,level-31)*.005)}
 function combatHitChance(f,action){const base=action==='heavy'?.78:action==='power'?.86:.94,evasion=Math.max(0,(Number(f.agility)||5)-5)*.008;return Math.max(.6,base-evasion)}
 function combatTacticsMarkup(f,st){const crit=Math.round(Math.min(.6,talentBonus('crit')/100)*100),double=Math.round(Math.min(.5,talentBonus('double')/100)*100),dodge=Math.round(Math.min(.65,st.agility*.012+talentBonus('dodge')/100)*100);const accuracy=[Math.round(combatHitChance(f,'attack')*100),Math.round(combatHitChance(f,'heavy')*100),Math.round(combatHitChance(f,'power')*100)],nextTurn=(f.turns||0)+1,specialDue=!!f.enemySkill&&nextTurn%3===0&&!(f.enemyStatuses?.stun?.turns>0),turnHint=specialDue?'⚠️ враг готовит особый приём': 'после действия враг отвечает';return '<div class="combat-tactics"><div><small>КРИТИЧЕСКИЙ УДАР</small><b>'+crit+'%</b></div><div><small>ДВОЙНОЙ УДАР</small><b>'+double+'%</b></div><div><small>УКЛОНЕНИЕ</small><b>'+dodge+'%</b></div><div><small>ТОЧНОСТЬ АТАК</small><b>'+accuracy[0]+'% / '+accuracy[1]+'% / '+accuracy[2]+'%</b><em>обычная / сильная / разрывная</em></div></div><div class="combat-round '+(specialDue?'warning':'')+'">ХОД '+nextTurn+' · '+turnHint+'</div>'}
@@ -3492,46 +3881,55 @@ async function submitServerCombatAction(action){
  f.serverBusy=true;
  document.querySelectorAll('#missionArea .combat-actions button').forEach(button=>{button.disabled=true;button.setAttribute('aria-busy','true')});
  const activeCombat=document.querySelector('#missionArea .combat-box');if(activeCombat)activeCombat.setAttribute('aria-busy','true');
+ const runId=activeRun.serverRunId;
+ const expectedSeq=Number(f.actionSeq)||0;
+ f.notice='Сервер применяет ход…';
+ renderRegionMissions();
  try{
-  const runId=activeRun.serverRunId;
-  const actionId='act-'+(crypto.randomUUID?crypto.randomUUID().replaceAll('-',''):Date.now().toString(36)+Math.random().toString(36).slice(2));
-  const result=await window.VEK_ONLINE.submitCombatAction(runId,actionId,Number(f.actionSeq)||0,action);
+  const pendingAction=f.pendingCombatAction;
+  const actionId=pendingAction&&pendingAction.seq===expectedSeq&&pendingAction.action===action
+   ?pendingAction.id
+   :'act-'+(crypto.randomUUID?crypto.randomUUID().replaceAll('-',''):Date.now().toString(36)+Math.random().toString(36).slice(2));
+  f.pendingCombatAction={seq:expectedSeq,action,id:actionId};
+  const result=await window.VEK_ONLINE.submitCombatAction(runId,actionId,expectedSeq,action);
   const artIndex=f.artIndex;
   Object.assign(f,result.combat,{serverAuthoritative:true,actionSeq:result.actionSeq,enemySkill:result.combat.skill||f.enemySkill,artIndex,pending:false,serverBusy:false});
-  const snapshot=await window.VEK_ONLINE.refreshCloudSnapshot();
-  applyOnlineSnapshot(snapshot);
-  window.VEK_ONLINE.acceptLocalState(state);
+  delete f.pendingCombatAction;
+  // Reuse the committed snapshot returned with the combat action; no second save request per turn.
+  const snapshot=result.snapshot||window.VEK_ONLINE.snapshot;
+  if(snapshot){applyOnlineSnapshot(snapshot);window.VEK_ONLINE.acceptLocalState(state);}
   if(result.status==='completed'){f.defeated=true;f.reward=result.reward||f.reward||{};f.notice=result.notice||'Противник повержен. Награда сохранена сервером.';f.effect='win';}
   else if(result.status==='abandoned'){f.avoided=!!result.combat.avoided;f.lost=!!result.combat.lost&&!f.avoided;f.notice=result.notice||(f.avoided?'Ты сумел скрыться.':'Экспедиция завершена отступлением.');}
   else f.notice=result.notice||'Ход принят сервером.';
   refresh();renderRegionMissions();
  }catch(error){
   f.serverBusy=false;
-  if(error.message==='stale_action'||error.message==='concurrent_action_conflict'){
-   try{
-    const [latest,snapshot]=await Promise.all([window.VEK_ONLINE.getActiveExpedition(),window.VEK_ONLINE.refreshCloudSnapshot()]);
-    applyOnlineSnapshot(snapshot);window.VEK_ONLINE.acceptLocalState(state);
-    if(latest?.runId===activeRun?.serverRunId){f.actionSeq=latest.actionSeq;if(latest.combat)Object.assign(f,latest.combat,{serverAuthoritative:true,actionSeq:latest.actionSeq,enemySkill:latest.combat.skill||f.enemySkill,artIndex:f.artIndex,pending:false,serverBusy:false});f.notice='Состояние боя синхронизировано с сервером. Повтори действие, если ход не был принят.';}
-   }catch{}
-  }else if(error.message==='expedition_not_active'||error.message==='expedition_not_found'){
-   try{
-    const [latest,snapshot]=await Promise.all([window.VEK_ONLINE.getActiveExpedition(),window.VEK_ONLINE.refreshCloudSnapshot()]);
-    applyOnlineSnapshot(snapshot);window.VEK_ONLINE.acceptLocalState(state);
-    if(latest){
-     activeRun.serverRunId=latest.runId;
-     if(latest.combat)Object.assign(f,latest.combat,{serverAuthoritative:true,actionSeq:latest.actionSeq,enemySkill:latest.combat.skill||f.enemySkill,artIndex:f.artIndex,pending:false,serverBusy:false,serverExpired:false});
-     else if(latest.enemy)Object.assign(f,latest.enemy,{hp:latest.enemy.hp,maxHp:latest.enemy.maxHp,serverAuthoritative:true,actionSeq:latest.actionSeq,artIndex:f.artIndex,pending:false,serverBusy:false,serverExpired:false});
-     f.actionSeq=Number(latest.actionSeq)||0;
-     f.notice=latest.runId===runId?'Бой синхронизирован с сервером. Повтори действие.':'Обнаружена актуальная вылазка на сервере. Состояние боя обновлено.';
+  try{
+   const [latest,snapshot]=await Promise.all([window.VEK_ONLINE.getActiveExpedition(runId),window.VEK_ONLINE.refreshCloudSnapshot()]);
+   applyOnlineSnapshot(snapshot);window.VEK_ONLINE.acceptLocalState(state);
+   if(latest?.runId===runId){
+    const latestSeq=Number(latest.actionSeq)||0;
+    if(latest.combat)Object.assign(f,latest.combat,{serverAuthoritative:true,actionSeq:latestSeq,enemySkill:latest.combat.skill||f.enemySkill,artIndex:f.artIndex,pending:false,serverBusy:false,serverExpired:false});
+    else if(latest.enemy)Object.assign(f,latest.enemy,{hp:latest.enemy.hp,maxHp:latest.enemy.maxHp,serverAuthoritative:true,actionSeq:latestSeq,artIndex:f.artIndex,pending:false,serverBusy:false,serverExpired:false});
+    f.actionSeq=latestSeq;
+    if(latestSeq>expectedSeq||latest.status!=='active')delete f.pendingCombatAction;
+    if(latest.status==='completed'&&latest.combat?.defeated){
+     f.defeated=true;f.lost=false;f.avoided=false;f.reward=latest.combat.lastResult?.reward||latest.combat.reward||{};
+     f.notice=latest.combat.lastResult?.notice||'Противник повержен. Сервер сохранил результат и награду.';
+    }else if(latest.status==='abandoned'){
+     f.avoided=!!latest.combat?.avoided;f.lost=!f.avoided;f.serverExpired=false;
+     f.notice=latest.combat?.lastResult?.notice||(f.avoided?'Встреча завершена.':'Бой завершён поражением.');
     }else{
-     f.serverExpired=true;
-     f.notice='Сервер больше не считает эту вылазку активной. Вернись к точкам исследования и начни новую.';
+     f.notice=latestSeq>expectedSeq?'Ход подтверждён сервером. Бой восстановлен.':'Ответ потерялся, но состояние боя сохранено. Повтори то же действие.';
     }
-   }catch{
-    f.serverExpired=true;
-    f.notice='Не удалось восстановить состояние вылазки с сервера. Локальный бой остановлен, чтобы не начислять награды без подтверждения.';
+   }else if(error.message==='expedition_not_found'){
+    f.serverExpired=true;f.notice='Сервер не нашёл эту вылазку. Награды без подтверждения не начислялись.';
+   }else{
+    f.notice='Не удалось получить ответ сервера. Бой не будет завершён локально; проверь связь и повтори последнее действие.';
    }
-  }else f.notice='Сервер не подтвердил ход ('+(error.message||'ошибка сети')+'). Повторная локальная атака не выполнялась.';
+  }catch{
+   f.notice='Связь с сервером временно прервана. Состояние боя не сброшено — повтори последнее действие после восстановления связи.';
+  }
   renderRegionMissions();
  }
 }
@@ -3544,7 +3942,7 @@ async function combatAction(action){
  if(f.pending)return;
  if(f.serverAuthoritative){await submitServerCombatAction(action);return}
  if(action==='flee'){state.health=Math.max(1,state.health-applyIncomingDamage(Math.max(3,Math.round(f.attack*.45))));f.lost=true;state.log.unshift('Отступление от противника: '+f.name);state.log=state.log.slice(0,6);refresh();renderRegionMissions();return}
- const costs={attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:3,heal:2,artifact:3},cost=costs[action];if(cost===undefined)return;
+ const costs={attack:1,heavy:3,power:3,quickstep:3,surge:2,defend:0,heal:2,artifact:3},cost=costs[action];if(cost===undefined)return;
  const equipped=getEquippedArtifact();
  if(action==='heal'&&!(state.inventory.medkit>0||state.inventory.bandage>0)){f.notice='Нет аптечки или бинтов.';renderRegionMissions();return}if(action==='heal'&&state.health>=maxHealth()){f.notice='Здоровье уже полностью восстановлено.';renderRegionMissions();return}
  if(action==='artifact'&&(!equipped||!['rare','epic','legendary'].includes(equipped.rarity))){f.notice='Надень редкий, эпический или легендарный артефакт.';renderRegionMissions();return}
@@ -3605,20 +4003,36 @@ function chooseRegion(id,source){
  document.querySelectorAll('.region').forEach(x=>x.classList.toggle('selected',x.dataset.region===id));
  renderRegionMissions();
 }
+function waitForOnlineCombatReady(timeoutMs=15000){
+ const ready=()=>{const online=window.VEK_ONLINE;return online?.ready&&online.connected&&online.combatReady?online:null};
+ const immediate=ready();if(immediate)return Promise.resolve(immediate);
+ return new Promise((resolve,reject)=>{
+  let timer=null,settled=false;
+  const cleanup=()=>{if(timer!==null)clearTimeout(timer);window.removeEventListener('vek-online-ready',check);window.removeEventListener('vek-online-error',onError)};
+  const finish=(fn,value)=>{if(settled)return;settled=true;cleanup();fn(value)};
+  const check=()=>{const online=ready();if(online)finish(resolve,online)};
+  const onError=event=>{const error=event.detail?.error;if(error)finish(reject,new Error(String(error)))};
+  window.addEventListener('vek-online-ready',check);
+  window.addEventListener('vek-online-error',onError);
+  timer=setTimeout(()=>finish(reject,new Error('server_sync_timeout')),timeoutMs);
+  check();
+ });
+}
 async function startMission(index){
  if(VEK_TEST_MODE)return startMissionLocal(index);
  if(missionStarting)return;
- const online=window.VEK_ONLINE,area=document.getElementById('missionArea'),regionId=chosen,r=regions[regionId];
- if(!online?.ready||!online.connected||!online.combatReady){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Облачный профиль ещё синхронизируется или серверный бой недоступен. Экспедиция не запущена.';area.appendChild(note)}return}
- if(!online.matchesBaseline(state)){online.disableCombat();online.setStatus('СЕТЬ: ТРЕБУЕТСЯ СИНХРОНИЗАЦИЯ','warning');if(area){const note=document.createElement('p');note.className='notice';note.textContent='Профиль изменился после последней облачной операции. Обнови игру перед следующей серверной экспедицией.';area.appendChild(note)}return}
+ const area=document.getElementById('missionArea'),regionId=chosen,r=regions[regionId];
  if(!r||!Number.isInteger(index)||index<0||index>=r.tasks.length||activeRun)return;
  if(state.health<=0){if(area){const note=document.createElement('p');note.className='notice';note.textContent='Недостаточно здоровья для экспедиции. Восстанови здоровье серверным лечением и попробуй снова.';area.appendChild(note)}return}
  missionStarting=true;
  area?.querySelectorAll('.mission-option').forEach(button=>{button.disabled=true;button.setAttribute('aria-busy','true')});
- if(area){let status=area.querySelector('.mission-start-status');if(!status){status=document.createElement('p');status.className='notice mission-start-status';status.textContent='Связь с сектором… подтверждаем выход на маршрут.';area.appendChild(status)}}
- const chapter=state.story&&state.story.chapter>=1&&state.story.chapter<=4?storyChapters[state.story.chapter-1]:null;
- const storyBoss=!!(chapter&&state.story.step===3&&chapter.region===regionId&&index===(chapter.taskIndices?chapter.taskIndices[2]:2));
+ if(area){let status=area.querySelector('.mission-start-status');if(!status){status=document.createElement('p');status.className='notice mission-start-status';status.textContent='Синхронизация с сервером… готовим выход на маршрут.';area.appendChild(status)}}
  try{
+  const online=await waitForOnlineCombatReady();
+  if(!online.matchesBaseline(state)){
+   online.disableCombat();online.setStatus('СЕТЬ: ТРЕБУЕТСЯ СИНХРОНИЗАЦИЯ','warning');
+   throw new Error('cloud_profile_sync_required');
+  }
   const expedition=await online.startExpedition(regionId,index,{worldBoss:online.worldBossRegion===regionId});
   if(!expedition.enemy&&!expedition.event){await online.abandonExpedition(expedition.runId);throw new Error('server_encounter_missing')}
   const names={station:['Туннельный мародёр','Бродячий дрон','Сборщик металлолома'],market:['Неоновый рейдер','Охотник за головами','Боевой дрон'],park:['Одичавший мутант','Заражённый охотник','Панцирный зверь'],factory:['Заводской ликвидатор','Тяжёлый охранный робот','Экспериментальный мутант']};
@@ -3633,7 +4047,26 @@ async function startMission(index){
   }:null};
   missionStarting=false;
   renderRegionMissions();
- }catch(error){missionStarting=false;if(area){const status=area.querySelector('.mission-start-status');if(status)status.remove();area.querySelectorAll('.mission-option').forEach(button=>{button.disabled=false;button.removeAttribute('aria-busy')});const note=document.createElement('p');note.className='notice';note.textContent='Сервер не разрешил экспедицию ('+(error.message||'ошибка')+'). Локальный бой не запускался.';area.appendChild(note)}}
+ }catch(error){
+  const online=window.VEK_ONLINE;
+  if(online?.ready&&!activeRun){
+   try{
+    const recovered=await online.getActiveExpedition();
+    if(recovered?.runId&&recovered.regionId===regionId&&Number(recovered.taskIndex)===index&&resumeServerExpedition(recovered)){
+     missionStarting=false;
+     renderRegionMissions();
+     return;
+    }
+   }catch{}
+  }
+  missionStarting=false;
+  if(area){
+   const status=area.querySelector('.mission-start-status');if(status)status.remove();
+   area.querySelectorAll('.mission-option').forEach(button=>{button.disabled=false;button.removeAttribute('aria-busy')});
+   const messages={server_sync_timeout:'Сервер ещё не ответил. Проверь подключение и попробуй снова.',cloud_profile_sync_required:'Облачный профиль изменился. Обнови игру перед новой экспедицией.',server_combat_not_ready:'Серверный бой пока не готов. Повтори попытку после синхронизации.'};
+   const note=document.createElement('p');note.className='notice';note.textContent=messages[error.message]||('Сервер не разрешил экспедицию ('+(error.message||'ошибка')+'). Локальный бой не запускался.');area.appendChild(note);
+  }
+ }
 }
 function startMissionLocal(index){
  const area=document.getElementById('missionArea');
@@ -3656,6 +4089,25 @@ const scoutRouteCatalog={
 };
 function applyShelterScoutRoutes(){const rank=shelterStaffRank("scout");Object.entries(scoutRouteCatalog).forEach(([regionId,routes])=>{const region=regions[regionId],loot=taskLoot[regionId];if(!region||!loot)return;while(region.tasks.length<5+rank){const route=routes[region.tasks.length-5];if(!route)break;region.tasks.push([route[0],route[1],"⌖"]);loot.push(route[2]);}});}
 
+function missionItemRarityTag(itemId){
+ const rarity=itemInfo[itemId]?.rarity,info=rarityInfo[rarity];
+ return rarity&&info?'<span class="rarity '+info.cls+' loot-rarity">'+info.name+'</span>':'';
+}
+function missionRewardItemMarkup(itemId,quantity=1){
+ const it=itemInfo[itemId];if(!it)return '';
+ const qty=Math.max(1,Math.floor(Number(quantity)||1));
+ return '<div class="loot loot-item"><span class="item-art">'+itemArt(it,itemId)+'</span><b>'+it.name+(qty>1?' ×'+qty:'')+'</b>'+missionItemRarityTag(itemId)+'</div>';
+}
+function repeatMission(index){
+ const point=Number(index);
+ if(!Number.isInteger(point)||!chosen||!regions[chosen]?.tasks?.[point])return;
+ missionStarting=false;
+ activeRun=null;
+ selectedTaskIndex=null;
+ state.selectedTaskIndex=null;
+ renderRegionMissions();
+ void startMission(point);
+}
 async function resolveEvent(choice){
  if(!chosen||!activeRun||activeRun.serverEventBusy)return;
  if(!VEK_TEST_MODE&&activeRun.serverAuthoritative&&activeRun.serverEvent){
@@ -3664,6 +4116,7 @@ async function resolveEvent(choice){
   activeRun.serverEventChoice=choice;
   activeRun.serverEventBusy=true;
   activeRun.serverEventActionId=activeRun.serverEventActionId||crypto.randomUUID();
+  renderRegionMissions();
   const missionArea=document.getElementById('missionArea');
   missionArea?.querySelectorAll('.event-choice').forEach(button=>{button.disabled=true;button.setAttribute('aria-busy','true')});
   try{
@@ -3672,7 +4125,7 @@ async function resolveEvent(choice){
    const o=result.outcome,event=activeRun.event;
    activeRun=null;
    const detail=document.getElementById('missionDetail');
-   if(detail)detail.innerHTML='<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Награда получена</h3><p>'+event.title+' — сервер подтвердил последствия твоего выбора.</p><div class="loot-row"><div class="loot"><span>🪙</span><b>+'+o.coins+' ₡</b></div><div class="loot"><span>✨</span><b>+'+o.xp+' XP</b></div><div class="loot"><span>❤️</span><b>−'+o.damage+' HP</b></div><div class="loot"><span>📦</span><b>'+itemInfo[o.guaranteedItem]?.name+' ×'+o.guaranteedQty+'</b></div>'+(o.drop?'<div class="loot"><span>🎁</span><b>'+itemInfo[o.drop]?.name+'</b></div>':'')+(o.gearDrop?'<div class="loot"><span>🛡️</span><b>'+itemInfo[o.gearDrop]?.name+'</b></div>':'')+'</div><button class="action" onclick="startMission('+selectedTaskIndex+')">Повторить исследование</button><button class="event-choice" onclick="clearMissionSelection()">Выбрать другую точку</button></div>';
+   if(detail)detail.innerHTML='<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Награда получена</h3><p>'+event.title+' — сервер подтвердил последствия твоего выбора.</p><div class="loot-row"><div class="loot"><span>🪙</span><b>+'+o.coins+' ₡</b></div><div class="loot"><span>✨</span><b>+'+o.xp+' XP</b></div><div class="loot"><span>❤️</span><b>−'+o.damage+' HP</b></div>'+missionRewardItemMarkup(o.guaranteedItem,o.guaranteedQty)+(o.drop?missionRewardItemMarkup(o.drop,1):'')+(o.gearDrop?missionRewardItemMarkup(o.gearDrop,1):'')+'</div><button class="action" onclick="repeatMission('+selectedTaskIndex+')">Повторить исследование</button><button class="event-choice" onclick="clearMissionSelection()">Выбрать другую точку</button></div>';
    refresh();return;
   }catch(error){activeRun.serverEventBusy=false;renderRegionMissions();const area=document.getElementById('missionArea');if(area){const note=document.createElement('p');note.className='notice';note.textContent='Сервер не подтвердил выбор события ('+(error.message||'ошибка сети')+'). Повтори тот же выбор — сервер защитит награду от дублирования.';area.appendChild(note)}return;}
  }
@@ -3706,7 +4159,7 @@ async function resolveEvent(choice){
  state.log.unshift(r.name+': '+e.title+' ('+ri.name+') — +'+coins+' ₡, +'+xp+' XP, '+guaranteedInfo.name+' ×'+guaranteedQty+(gearIt?' · Экипировка: '+gearIt.name:'')+(regen?' · восстановлено '+regen+' HP':''));state.log=state.log.slice(0,6);
  activeRun=null;
  const detail=document.getElementById('missionDetail');
- if(detail)detail.innerHTML='<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Награда получена</h3><p>'+e.title+' — твой выбор повлиял на исход.</p><div class="loot-row"><div class="loot"><span>🪙</span><b>+'+coins+' ₡</b></div><div class="loot"><span>✨</span><b>+'+xp+' XP</b></div><div class="loot"><span>❤️</span><b>−'+damage+' HP</b></div>'+(regen?'<div class="loot"><span>💚</span><b>+'+regen+' HP</b></div>':'')+'<div class="loot"><span class="loot-art">'+itemArt(guaranteedInfo,guaranteedItem)+'</span><b>'+guaranteedInfo.name+' ×'+guaranteedQty+'</b></div>'+(it?'<div class="loot"><span class="loot-art">'+itemArt(it,drop)+'</span><b>'+it.name+'</b></div>':'')+(gearIt?'<div class="loot"><span class="loot-art">'+itemArt(gearIt,gearDrop)+'</span><b>'+gearIt.name+' · '+rarityInfo[gearIt.rarity].name+'</b></div>':'')+'</div><button class="action" onclick="startMission('+selectedTaskIndex+')">Повторить исследование</button><button class="event-choice" onclick="clearMissionSelection()">Выбрать другую точку</button></div>';
+ if(detail)detail.innerHTML='<div class="mission-card result-card"><div class="eyebrow">✓ ИССЛЕДОВАНИЕ ЗАВЕРШЕНО</div><h3>Награда получена</h3><p>'+e.title+' — твой выбор повлиял на исход.</p><div class="loot-row"><div class="loot"><span>🪙</span><b>+'+coins+' ₡</b></div><div class="loot"><span>✨</span><b>+'+xp+' XP</b></div><div class="loot"><span>❤️</span><b>−'+damage+' HP</b></div>'+(regen?'<div class="loot"><span>💚</span><b>+'+regen+' HP</b></div>':'')+missionRewardItemMarkup(guaranteedItem,guaranteedQty)+(it?missionRewardItemMarkup(drop,1):'')+(gearIt?missionRewardItemMarkup(gearDrop,1):'')+'</div><button class="action" onclick="startMission('+selectedTaskIndex+')">Повторить исследование</button><button class="event-choice" onclick="clearMissionSelection()">Выбрать другую точку</button></div>';
  refresh();
 }
 function clearMissionSelection(){activeRun=null;selectedTaskIndex=null;renderRegionMissions()}
@@ -3741,7 +4194,8 @@ function shopHourKey(){return Math.floor(Date.now()/3600000)}
 function ensureShopPeriod(){const hour=shopHourKey();if(state.shopHour!==hour){state.shopHour=hour;state.shopPurchases={};save()}if(!state.shopPurchases||typeof state.shopPurchases!=='object')state.shopPurchases={}}
 function currentShopProducts(){const hour=shopHourKey();return shopProducts.map((p,i)=>({product:p,rank:((hour*9301+i*49297+233280)%233280)})).sort((a,b)=>a.rank-b.rank).slice(0,SHOP_VISIBLE_COUNT).map(x=>x.product)}
 function shopTimeLeft(){const total=Math.ceil((3600000-(Date.now()%3600000))/1000);return {minutes:String(Math.floor(total/60)).padStart(2,'0'),seconds:String(total%60).padStart(2,'0')}}
-function renderShop(){const stock=document.getElementById('shopStock');if(!stock)return;ensureShopPeriod();const products=currentShopProducts();const count=document.getElementById('shopStockCount');if(count)count.textContent=products.length+' товаров';stock.innerHTML=products.map(p=>{const it=itemInfo[p.id],bought=state.shopPurchases[p.id]||0,left=Math.max(0,SHOP_HOURLY_LIMIT-bought),rarity=rarityInfo[it.rarity]||rarityInfo.common,detail=it.slot?bonusText(it.bonus):it.desc||'Товар торговца',disabled=left===0||state.credits<p.price,action=left===0?'Лимит исчерпан':state.credits<p.price?'Недостаточно кредитов':'Купить за '+p.price+' ₡';return '<article class="shop-product rarity-'+it.rarity+'"><div class="shop-product-art">'+itemArt(it,p.id)+'</div><div class="shop-product-info"><div class="shop-product-top"><span class="rarity '+rarity.cls+'">'+rarity.name+'</span><span class="shop-limit '+(left===0?'empty':'')+'">Осталось: '+left+'/'+SHOP_HOURLY_LIMIT+'</span></div><b>'+it.name+'</b><small>'+detail+'</small><div class="shop-product-bottom"><strong>'+p.price+' ₡</strong><button class="shop-buy-btn" '+(disabled?'disabled':'')+' onclick="buy(\''+p.id+'\')">'+action+'</button></div></div></article>'}).join('');const clock=shopTimeLeft(),timer=document.getElementById('shopCountdown');if(timer)timer.textContent=clock.minutes+':'+clock.seconds}
+function shopAdjustedPrice(basePrice){const decisions=state.story?.decisionIds||{},ending=state.story?.finalEnding;let factor=1;if(decisions[2]==='deal')factor*=.88;if(ending==='rewrite')factor*=.96;if(ending==='merge')factor*=.92;factor=Math.max(.75,factor);return Math.max(1,Math.round((Number(basePrice)||0)*factor))}
+function renderShop(){const stock=document.getElementById('shopStock');if(!stock)return;ensureShopPeriod();const products=currentShopProducts();const count=document.getElementById('shopStockCount');if(count)count.textContent=products.length+' товаров';stock.innerHTML=products.map(p=>{const it=itemInfo[p.id],price=shopAdjustedPrice(p.price),bought=state.shopPurchases[p.id]||0,left=Math.max(0,SHOP_HOURLY_LIMIT-bought),rarity=rarityInfo[it.rarity]||rarityInfo.common,detail=it.slot?bonusText(it.bonus):it.desc||'Товар торговца',disabled=left===0||state.credits<price,action=left===0?'Лимит исчерпан':state.credits<price?'Недостаточно кредитов':'Купить за '+price+' ₡';return '<article class="shop-product rarity-'+it.rarity+'"><div class="shop-product-art">'+itemArt(it,p.id)+'</div><div class="shop-product-info"><div class="shop-product-top"><span class="rarity '+rarity.cls+'">'+rarity.name+'</span><span class="shop-limit '+(left===0?'empty':'')+'">Осталось: '+left+'/'+SHOP_HOURLY_LIMIT+'</span></div><b>'+it.name+'</b><small>'+detail+'</small><div class="shop-product-bottom"><strong>'+price+' ₡</strong><button class="shop-buy-btn" '+(disabled?'disabled':'')+' onclick="buy(\''+p.id+'\')">'+action+'</button></div></div></article>'}).join('');const clock=shopTimeLeft(),timer=document.getElementById('shopCountdown');if(timer)timer.textContent=clock.minutes+':'+clock.seconds}
 function updateShopClock(){const previous=state.shopHour;ensureShopPeriod();if(previous!==state.shopHour)renderShop();else{const clock=shopTimeLeft(),timer=document.getElementById('shopCountdown');if(timer)timer.textContent=clock.minutes+':'+clock.seconds}}
 
 function showShopTab(tab){
@@ -3829,13 +4283,13 @@ async function buy(id){
  if(!product){if(result)result.textContent='Этот товар уже исчез из текущей поставки.';renderShop();return}
  if(!VEK_TEST_MODE){
   const online=window.VEK_ONLINE;if(!online?.ready||typeof online.request!=='function'){if(result)result.textContent='Серверный персонаж ещё не загружен. Покупка временно недоступна.';return}
-  try{const response=await online.request('/api/player/shop/buy',{itemId:id,expectedRevision:online.cloudSave.revision});online.snapshot=response.snapshot;online.cloudSave=response.cloudSave;applyOnlineSnapshot(response.snapshot);if(result)result.textContent='Покупка получена: '+itemInfo[id].name+'. Осталось купить в этом часу: '+(SHOP_HOURLY_LIMIT-(state.shopPurchases[id]||0))+'.';refresh()}
+  try{const response=await online.request('/api/player/shop/buy',{itemId:id,expectedRevision:online.cloudSave.revision});online.snapshot=response.snapshot;online.cloudSave=response.cloudSave;applyOnlineSnapshot(response.snapshot);if(result)result.textContent='Покупка получена: '+itemInfo[id].name+' за '+response.price+' кредитов. Осталось купить в этом часу: '+(SHOP_HOURLY_LIMIT-(state.shopPurchases[id]||0))+'.';refresh()}
   catch(error){if(result)result.textContent=error.message==='shop_hourly_limit'?'Лимит покупки этого товара на текущий час исчерпан.':error.message==='insufficient_credits'?'Недостаточно кредитов.':'Сервер отклонил покупку: '+error.message;renderShop()}
   return;
  }
- const bought=state.shopPurchases[id]||0;if(bought>=SHOP_HOURLY_LIMIT){if(result)result.textContent='Лимит покупки этого товара на текущий час исчерпан.';renderShop();return}
- if(state.credits<product.price){if(result)result.textContent='Недостаточно кредитов.';return}
- state.credits-=product.price;state.inventory[id]=(state.inventory[id]||0)+1;state.shopPurchases[id]=bought+1;state.log.unshift('Покупка: '+(itemInfo[id]?.name||id)+' за '+product.price+' кредитов.');state.log=state.log.slice(0,6);if(result)result.textContent='Покупка получена: '+itemInfo[id].name+'. Осталось купить в этом часу: '+(SHOP_HOURLY_LIMIT-state.shopPurchases[id])+'.';refresh()
+ const price=shopAdjustedPrice(product.price),bought=state.shopPurchases[id]||0;if(bought>=SHOP_HOURLY_LIMIT){if(result)result.textContent='Лимит покупки этого товара на текущий час исчерпан.';renderShop();return}
+ if(state.credits<price){if(result)result.textContent='Недостаточно кредитов.';return}
+ state.credits-=price;state.inventory[id]=(state.inventory[id]||0)+1;state.shopPurchases[id]=bought+1;state.log.unshift('Покупка: '+(itemInfo[id]?.name||id)+' за '+price+' кредитов.');state.log=state.log.slice(0,6);if(result)result.textContent='Покупка получена: '+itemInfo[id].name+' за '+price+' кредитов. Осталось купить в этом часу: '+(SHOP_HOURLY_LIMIT-state.shopPurchases[id])+'.';refresh()
 }
 function classIncomingDamage(amount){return Math.round(amount*(state.playerClass==='soldier'?.88:1))}
 function applyIncomingDamage(amount){const value=Math.max(0,Number(amount)||0);if(value<=0)return 0;const reduction=Math.max(0,Math.min(.6,talentBonus('reduction')/100));return classIncomingDamage(Math.max(1,Math.round(value*(1-reduction))))}
@@ -4035,12 +4489,12 @@ function gearSetStatusMarkup(){
 function gearComparisonMarkup(id){const it=itemInfo[id],oldId=state.equipment?.[it.slot],old=oldId?itemInfo[oldId]:null,stats=[['strength','Сила'],['defense','Защита'],['agility','Ловкость'],['health','Здоровье']];return '<div class="gear-comparison">'+stats.map(([key,label])=>{const diff=(it.bonus?.[key]||0)-(old?.bonus?.[key]||0),arrow=diff>0?'↑':diff<0?'↓':'→',cls=diff>0?'better':diff<0?'worse':'equal';return '<span class="gear-delta '+cls+'"><small>'+label+'</small><b>'+arrow+' '+(diff>0?'+':'')+diff+'</b></span>'}).join('')+'</div><small class="gear-compared">Сравнение с: '+(old?old.name:'пустым слотом')+'</small>'}
 function renderInventory(){
  const slots=[['head','ШЛЕМ'],['body','НАГРУДНИК'],['legs','ШТАНЫ'],['feet','БОТИНКИ'],['hands','ПЕРЧАТКИ'],['back','РЮКЗАК']];
- document.getElementById('equipmentSlots').innerHTML=slots.map(([slot,label])=>{const id=state.equipment[slot],it=id?itemInfo[id]:null,rr=it?rarityInfo[it.rarity]:null;return '<div class="gear-slot gear-slot-'+slot+' '+(it?'equipped'+(it.gearArt?' gear-style-'+it.gearVariant:''):'empty')+'"><small>'+label+'</small><div class="gear-slot-body">'+(it?'<div class="gear-slot-visual">'+itemArt(it,id)+'</div><div class="gear-slot-copy"><b>'+it.name+'</b>':'<div class="gear-slot-visual empty-visual"><span>＋</span></div><div class="gear-slot-copy"><b>Пусто</b>')+'</div>'+(it?'<span class="rarity '+rr.cls+'">'+rr.name+'</span>'+(it.gearArt?'<span class="gear-archetype-tag v'+it.gearVariant+'">'+['⚡ РАЗВЕДЧИК','⚒ СБОРЩИК','⬟ СТРАЖ'][it.gearVariant]+'</span>':'')+'<small>'+bonusText(it.bonus)+'</small><small>'+gearEffectsText(it.gearEffects)+'</small><button type="button" class="unequip-gear-btn" aria-label="Снять: '+label+'" onclick="unequip(&quot;'+slot+'&quot;)">СНЯТЬ СНАРЯЖЕНИЕ</button></div>':'<span class="muted">Слот свободен</span></div>')+'</div>'}).join('');
+ document.getElementById('equipmentSlots').innerHTML=slots.map(([slot,label])=>{const id=state.equipment[slot],it=id?itemInfo[id]:null,rr=it?rarityInfo[it.rarity]:null;return '<div class="gear-slot gear-slot-'+slot+' '+(it?'equipped'+(it.gearArt?' gear-style-'+it.gearVariant:''):'empty')+'"><small>'+label+'</small><div class="gear-slot-body">'+(it?'<div class="gear-slot-visual">'+itemArt(it,id)+'</div><div class="gear-slot-copy"><b>'+it.name+'</b>':'<div class="gear-slot-visual empty-visual"><span>＋</span></div><div class="gear-slot-copy"><b>Пусто</b><small class="muted">Слот свободен</small>')+'</div>'+(it?'<span class="rarity '+rr.cls+'">'+rr.name+'</span>'+(it.gearArt?'<span class="gear-archetype-tag v'+it.gearVariant+'">'+['⚡ РАЗВЕДЧИК','⚒ СБОРЩИК','⬟ СТРАЖ'][it.gearVariant]+'</span>':'')+'<small>'+bonusText(it.bonus)+'</small><small>'+gearEffectsText(it.gearEffects)+'</small><button type="button" class="unequip-gear-btn" aria-label="Снять: '+label+'" onclick="unequip(&quot;'+slot+'&quot;)">СНЯТЬ СНАРЯЖЕНИЕ</button></div>':'</div>')+'</div>'}).join('');
  renderCharacter();
  if(!document.getElementById('gearSetStatus'))document.getElementById('equipmentSlots').insertAdjacentHTML('afterend','<div id="gearSetStatus"></div>');
  document.getElementById('gearSetStatus').innerHTML=gearSetStatusMarkup();
  const equippedArtifact=getEquippedArtifact();
- const artifactPanel='<div class="artifact-panel"><h3>✦ АРТЕФАКТ — СЛОТ ЭКИПИРОВКИ</h3><div class="gear-slot artifact-gear-slot"><small>АРТЕФАКТ</small>'+(equippedArtifact?'<b>'+equippedArtifact.icon+' '+equippedArtifact.name+'</b><span class="rarity r-'+equippedArtifact.rarity+'">'+artifactTierNames[equippedArtifact.rarity]+'</span><small>'+bonusText(equippedArtifact.bonus)+'</small><small class="artifact-active-note">'+equippedArtifact.ability+'</small><button class="equip-btn" onclick="unequipArtifact()">Снять артефакт</button>':'<b>Слот свободен</b><small>Выбери артефакт из коллекции ниже.</small>')+'</div>'+(state.artifacts.length?state.artifacts.map(a=>'<div class="artifact-item"><span>'+a.icon+'</span><div><b>'+a.name+'</b><small><span class="rarity r-'+a.rarity+'">'+artifactTierNames[a.rarity]+'</span> · '+bonusText(a.bonus)+'</small><small>'+a.ability+'</small></div>'+(state.equippedArtifact===a.uid?'<b>НАДЕТ</b>':'<button class="equip-btn" onclick="equipArtifact(&quot;'+a.uid+'&quot;)">Экипировать</button>')+'</div>').join(''):'<small>Побеждай боссов локаций, чтобы собрать коллекцию.</small>')+'</div>';
+ const artifactPanel='<div class="artifact-panel"><h3>✦ АРТЕФАКТ — СЛОТ ЭКИПИРОВКИ</h3><div class="gear-slot artifact-gear-slot"><small>АРТЕФАКТ</small>'+(equippedArtifact?'<b>'+equippedArtifact.icon+' '+equippedArtifact.name+'</b><span class="rarity r-'+equippedArtifact.rarity+'">'+artifactTierNames[equippedArtifact.rarity]+'</span><small>'+bonusText(equippedArtifact.bonus)+'</small><small class="artifact-active-note">'+equippedArtifact.ability+'</small><button class="equip-btn" onclick="unequipArtifact()">Снять артефакт</button>':'<b>Слот свободен</b><small>Выбери артефакт из коллекции ниже.</small>')+'</div>'+(state.artifacts.length?state.artifacts.map(a=>'<div class="artifact-item"><span class="artifact-item-art">'+itemArt({name:a.name,rarity:a.rarity,gearZone:a.region},'artifact_'+a.region)+'</span><div><b>'+a.name+'</b><small><span class="rarity r-'+a.rarity+'">'+artifactTierNames[a.rarity]+'</span> · '+bonusText(a.bonus)+'</small><small>'+a.ability+'</small></div>'+(state.equippedArtifact===a.uid?'<b>НАДЕТ</b>':'<button class="equip-btn" onclick="equipArtifact(&quot;'+a.uid+'&quot;)">Экипировать</button>')+'</div>').join(''):'<small>Побеждай боссов локаций, чтобы собрать коллекцию.</small>')+'</div>';
  const inventoryEntries=Object.entries(state.inventory).filter(([k,v])=>v>0);
  const filteredEntries=inventoryEntries.filter(([id])=>{const it=itemInfo[id]||{name:id,type:'Предмет'},category=inventoryCategory(id,it),q=inventorySearchQuery;return (inventoryFilterMode==='all'||category===inventoryFilterMode)&&(!q||[it.name,it.type,it.desc,id].join(' ').toLocaleLowerCase('ru').includes(q))});
  const resultCount=document.getElementById('inventoryResultCount');if(resultCount)resultCount.textContent=filteredEntries.length+' из '+inventoryEntries.length+' позиций';
@@ -4049,7 +4503,7 @@ function renderInventory(){
  const rarityOrder={common:1,uncommon:2,rare:3,epic:4,legendary:5};
  const gearScore=it=>['strength','defense','agility','health'].reduce((n,key)=>n+(it.bonus?.[key]||0),0);
  filteredEntries.sort((a,b)=>{const ia=itemInfo[a[0]]||{},ib=itemInfo[b[0]]||{};if(inventorySortMode==='rarity')return (rarityOrder[ib.rarity]||0)-(rarityOrder[ia.rarity]||0)||ia.name?.localeCompare(ib.name||'')||0;if(inventorySortMode==='power')return (gearScore(ib)-gearScore(ia))||((rarityOrder[ib.rarity]||0)-(rarityOrder[ia.rarity]||0));if(inventorySortMode==='slot')return (ia.slot||'zzz').localeCompare(ib.slot||'zzz')||(ia.name||a[0]).localeCompare(ib.name||b[0]);return (ia.name||a[0]).localeCompare(ib.name||b[0])});
- const inventoryHtml=filteredEntries.map(([k,v])=>{const it=itemInfo[k]||{name:k,icon:'📦',rarity:'common',type:'Предмет'},rr=rarityInfo[it.rarity]||rarityInfo.common;const compare=it.slot?gearComparisonMarkup(k):'';return '<div class="item'+(it.gearArt?' gear-item gear-item-v'+it.gearVariant:'')+'"><div class="item-art">'+itemArt(it,k)+'</div><div class="item-info"><b>'+it.name+'</b><small>'+it.type+' · <span class="rarity '+rr.cls+'">'+rr.name+'</span></small>'+(it.gearArt?'<span class="gear-archetype-tag v'+it.gearVariant+'">'+['⚡ РАЗВЕДЧИК','⚒ СБОРЩИК','⬟ СТРАЖ'][it.gearVariant]+'</span>':'')+'<small>'+(it.desc||'')+'</small><small>'+bonusText(it.bonus)+'</small><small>'+gearEffectsText(it.gearEffects)+'</small><small>Комплект: '+(it.gearSetName||'—')+'</small>'+compare+'</div>'+(it.slot?'<div class="gear-actions"><button class="equip-btn" onclick="equip(&quot;'+k+'&quot;)">Надеть</button></div>':(['medkit','bandage','herb','water'].includes(k)?'<div class="gear-actions"><b>×'+v+'</b><button class="equip-btn" onclick="useItem(&quot;'+k+'&quot;)">Использовать</button></div>':'<div class="gear-actions"><b>×'+v+'</b></div>'))+'</div>'}).join('');
+ const inventoryHtml=filteredEntries.map(([k,v])=>{const it=itemInfo[k]||{name:k,icon:'📦',rarity:'common',type:'Предмет'},rr=rarityInfo[it.rarity]||rarityInfo.common;const compare=it.slot?gearComparisonMarkup(k):'';return '<div class="item'+(it.gearArt?' gear-item gear-item-v'+it.gearVariant:'')+'"><div class="item-art">'+itemArt(it,k)+'</div><div class="item-info"><b>'+it.name+'</b><small>'+it.type+' · <span class="rarity '+rr.cls+'">'+rr.name+'</span></small>'+(it.gearArt?'<span class="gear-archetype-tag v'+it.gearVariant+'">'+['⚡ РАЗВЕДЧИК','⚒ СБОРЩИК','⬟ СТРАЖ'][it.gearVariant]+'</span>':'')+'<details class="item-details"><summary>ХАРАКТЕРИСТИКИ И СРАВНЕНИЕ</summary><small>'+(it.desc||'')+'</small><small>'+bonusText(it.bonus)+'</small><small>'+gearEffectsText(it.gearEffects)+'</small><small>Комплект: '+(it.gearSetName||'—')+'</small>'+compare+'</details></div>'+(it.slot?'<div class="gear-actions"><button class="equip-btn" onclick="equip(&quot;'+k+'&quot;)">Надеть</button></div>':(['medkit','bandage','herb','water'].includes(k)?'<div class="gear-actions"><b>×'+v+'</b><button class="equip-btn" onclick="useItem(&quot;'+k+'&quot;)">Использовать</button></div>':'<div class="gear-actions"><b>×'+v+'</b></div>'))+'</div>'}).join('');
  const sortBar='<div class="inventory-sort"><label for="inventorySort">СОРТИРОВКА</label><select id="inventorySort" onchange="setInventorySort(this.value)"><option value="slot" '+(inventorySortMode==='slot'?'selected':'')+'>По типу снаряжения</option><option value="rarity" '+(inventorySortMode==='rarity'?'selected':'')+'>По редкости</option><option value="power" '+(inventorySortMode==='power'?'selected':'')+'>По сумме характеристик</option><option value="name" '+(inventorySortMode==='name'?'selected':'')+'>По названию</option></select><small>Стрелки показывают разницу с надетым предметом того же слота.</small></div>';
  document.getElementById('inventoryList').innerHTML=artifactPanel+sortBar+(inventoryHtml||'<p class="muted">По выбранной категории предметов нет.</p>');
 }
@@ -5213,6 +5667,439 @@ document.addEventListener('click',event=>{const menu=document.getElementById('mo
 .gear-archetype-tag.v0{color:#8de6ef;background:#15303a}.gear-archetype-tag.v1{color:#efc17e;background:#342819}.gear-archetype-tag.v2{color:#c7d7e8;background:#273444}
 .item.gear-item-v0{border-color:#477f8b}.item.gear-item-v1{border-color:#87653c}.item.gear-item-v2{border-color:#687d92}
 .item.gear-item-v0 .item-art{background:radial-gradient(circle,#3b879044,#142432 70%)}.item.gear-item-v1 .item-art{background:radial-gradient(circle,#a8753c44,#2c2118 70%)}.item.gear-item-v2 .item-art{background:radial-gradient(circle,#718ba644,#1c2837 70%)}
+</style>
+
+
+<style id="vek-district-scenes-restored-v8">
+/* Prefer the full-resolution district paintings over the small multi-scene atlas for district hero panels. */
+#adventure .atlas-mission.station,
+#missionArea .atlas-mission.station{
+  background-image:linear-gradient(180deg,#07100b12 0%,#07100b24 48%,#07100bd9 100%),url("./assets/location-station.webp")!important;
+  background-size:cover!important;background-position:center 44%!important;
+}
+#adventure .atlas-mission.market,
+#missionArea .atlas-mission.market{
+  background-image:linear-gradient(180deg,#07100b12 0%,#07100b24 48%,#07100bd9 100%),url("./assets/location-market.webp")!important;
+  background-size:cover!important;background-position:center 44%!important;
+}
+#adventure .atlas-mission.park,
+#missionArea .atlas-mission.park{
+  background-image:linear-gradient(180deg,#07100b12 0%,#07100b24 48%,#07100bd9 100%),url("./assets/location-park.webp")!important;
+  background-size:cover!important;background-position:center 44%!important;
+}
+#adventure .atlas-mission.factory,
+#missionArea .atlas-mission.factory{
+  background-image:linear-gradient(180deg,#07100b12 0%,#07100b24 48%,#07100bd9 100%),url("./assets/location-factory.webp")!important;
+  background-size:cover!important;background-position:center 44%!important;
+}
+#missionArea .location-card .atlas-mission{height:clamp(210px,58vw,300px)!important;filter:saturate(.92) contrast(1.1)!important}
+@media(max-width:430px){#missionArea .location-card .atlas-mission{height:224px!important}}
+</style>
+<style id="vek-combat-creature-stage-v8">
+/* Give each individual creature portrait enough screen presence in the compact combat HUD. */
+.combat-enemy-art:not(.boss-art){
+  min-height:0!important;aspect-ratio:1/1.12!important;
+  border:1px solid #9a956b!important;border-radius:12px!important;
+  background:radial-gradient(ellipse at 50% 42%,#9a956b25 0%,#263329 48%,#0a100d 100%)!important;
+  box-shadow:inset 0 0 24px #d2c49a18,0 8px 18px #0009!important;
+}
+.combat-enemy-art:not(.boss-art) .combat-enemy-sprite{
+  position:absolute!important;left:-14%!important;top:-14%!important;
+  width:128%!important;height:128%!important;max-width:none!important;max-height:none!important;
+  object-fit:contain!important;object-position:center!important;
+  filter:drop-shadow(0 10px 12px #000c) saturate(1.08) contrast(1.06)!important;
+}
+@media(max-width:600px){
+  .combat-enemy{grid-template-columns:112px minmax(0,1fr)!important;column-gap:11px!important}
+  .combat-enemy-art:not(.boss-art){grid-column:1!important;grid-row:1/5!important;width:112px!important;height:136px!important}
+}
+@media(max-width:380px){
+  .combat-enemy{grid-template-columns:98px minmax(0,1fr)!important;column-gap:8px!important}
+  .combat-enemy-art:not(.boss-art){width:98px!important;height:122px!important}
+}
+@media(min-width:700px){
+  .combat-enemy-art:not(.boss-art){min-height:220px!important;height:230px!important}
+}
+@media(prefers-reduced-motion:reduce){.combat-enemy-art:not(.boss-art) .combat-enemy-sprite{transition:none!important}}
+</style>
+
+
+<style id="vek-combat-detailed-creature-sheet-v9">
+/* The authored 4x4 creature sheet contains the fully illustrated, armored enemy designs. Crop one unique cell per artIndex. */
+.combat-enemy-art:not(.boss-art){aspect-ratio:1/1!important}
+.combat-enemy-art:not(.boss-art) .combat-enemy-sprite{
+  position:absolute!important;left:0!important;top:0!important;
+  width:400%!important;height:400%!important;max-width:none!important;max-height:none!important;
+  object-fit:fill!important;object-position:left top!important;
+  transform:translate(var(--enemy-x,0%),var(--enemy-y,0%))!important;
+  filter:drop-shadow(0 8px 12px #000d) saturate(1.08) contrast(1.08)!important;
+  pointer-events:none!important;user-select:none!important;
+}
+@media(max-width:600px){
+ .combat-enemy-art:not(.boss-art){width:112px!important;height:112px!important;min-height:0!important;aspect-ratio:1/1!important}
+ #adventure .combat-enemy-art[class*="enemy-art-"]{width:112px!important;height:clamp(180px,58vw,250px)!important;min-height:0!important;aspect-ratio:auto!important}
+}
+@media(max-width:380px){
+ .combat-enemy-art:not(.boss-art){width:98px!important;height:98px!important;min-height:0!important}
+ #adventure .combat-enemy-art[class*="enemy-art-"]{width:98px!important;height:clamp(180px,58vw,250px)!important}
+}
+@media(min-width:700px){
+ #adventure .combat-enemy-art[class*="enemy-art-"]{height:220px!important;min-height:220px!important}
+}
+</style>
+
+
+<style id="vek-boss-atlas-priority-fix-v10">
+/* The phase atlas must win over legacy remote boss sprite layers. */
+.combat-enemy-art.boss-art.boss-station,
+.combat-enemy-art.boss-art.boss-market,
+.combat-enemy-art.boss-art.boss-park,
+.combat-enemy-art.boss-art.boss-factory{
+ background-image:url("./assets/boss-phase-atlas.svg")!important;
+ background-size:400% 300%!important;
+ background-repeat:no-repeat!important;
+}
+.combat-enemy-art.boss-art.boss-station.boss-phase-1{background-position:0% 0%!important}
+.combat-enemy-art.boss-art.boss-station.boss-phase-2{background-position:0% 50%!important}
+.combat-enemy-art.boss-art.boss-station.boss-phase-3{background-position:0% 100%!important}
+.combat-enemy-art.boss-art.boss-market.boss-phase-1{background-position:33.333% 0%!important}
+.combat-enemy-art.boss-art.boss-market.boss-phase-2{background-position:33.333% 50%!important}
+.combat-enemy-art.boss-art.boss-market.boss-phase-3{background-position:33.333% 100%!important}
+.combat-enemy-art.boss-art.boss-park.boss-phase-1{background-position:66.667% 0%!important}
+.combat-enemy-art.boss-art.boss-park.boss-phase-2{background-position:66.667% 50%!important}
+.combat-enemy-art.boss-art.boss-park.boss-phase-3{background-position:66.667% 100%!important}
+.combat-enemy-art.boss-art.boss-factory.boss-phase-1{background-position:100% 0%!important}
+.combat-enemy-art.boss-art.boss-factory.boss-phase-2{background-position:100% 50%!important}
+.combat-enemy-art.boss-art.boss-factory.boss-phase-3{background-position:100% 100%!important}
+</style>
+
+<style id="vek-visual-repair-2027-01">
+/* Mobile home identity block: reserve a real column for the shelter seal. */
+@media(max-width:650px){
+ .command-home-copy{width:calc(100% - 78px)!important;max-width:calc(100% - 78px)!important;margin:24px 0 25px!important}
+ .command-home-copy h1{font-size:clamp(23px,6.8vw,28px)!important;letter-spacing:-.9px!important;overflow-wrap:normal}
+ .command-home-copy p{font-size:10px!important;line-height:1.45!important}
+ .command-home-seal{width:64px!important;height:64px!important;right:11px!important;top:24%!important;font-size:26px!important;letter-spacing:-2px!important}
+ .command-home-seal span{font-size:9px!important;margin:17px 0 0 -2px!important}
+}
+/* Full-width district paintings replace miniature event sprites in campaign plates. */
+.story-chapter-art{position:relative!important;min-height:180px!important;aspect-ratio:16/7!important;background:#101713!important}
+.story-chapter-art>img{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-height:0!important;object-fit:cover!important;object-position:center 48%!important;filter:saturate(.88) contrast(1.08) brightness(.88)!important;transform:none!important;z-index:0!important}
+.story-chapter-art:after{z-index:1!important}
+.story-chapter-art-overlay{z-index:2!important}
+/* Boss illustrations are cropped from the local 4 × 3 atlas as real images.
+   This avoids older remote background rules silently replacing the boss art. */
+.combat-enemy-art.boss-art{position:relative!important;isolation:isolate!important;overflow:hidden!important;background-image:none!important;aspect-ratio:1/1!important}
+.combat-enemy-art.boss-art .combat-boss-sprite{position:absolute!important;left:0!important;top:0!important;display:block!important;width:400%!important;height:300%!important;max-width:none!important;max-height:none!important;object-fit:fill!important;transform:translate(var(--boss-x,0%),var(--boss-y,0%))!important;pointer-events:none!important;user-select:none!important;z-index:0!important;filter:drop-shadow(0 7px 10px #000d) saturate(1.06) contrast(1.08)!important}
+@media(max-width:600px){
+ .combat-enemy-art.boss-art{grid-column:1!important;grid-row:1/5!important;width:112px!important;height:112px!important;min-height:0!important;aspect-ratio:1/1!important}
+}
+@media(max-width:380px){.combat-enemy-art.boss-art{width:98px!important;height:98px!important}}
+@media(min-width:700px){.combat-enemy-art.boss-art{width:100%!important;height:auto!important;min-height:0!important;aspect-ratio:1/1!important}}
+/* During an active encounter, keep the selected district visible without pushing the HUD below the fold. */
+@media(max-width:600px){
+ #missionArea:has(.combat-box) .location-card{display:grid!important;grid-template-columns:92px minmax(0,1fr)!important;align-items:stretch!important;min-height:96px!important}
+ #missionArea:has(.combat-box) .location-card .atlas-mission{grid-column:1!important;grid-row:1!important;height:auto!important;min-height:96px!important;margin:0!important;border-radius:0!important;border-right:1px solid #8e966f55;filter:saturate(.92) contrast(1.1)!important}
+ #missionArea:has(.combat-box) .location-overlay{grid-column:2!important;grid-row:1!important;display:flex!important;flex-direction:column!important;justify-content:center!important;min-width:0!important;margin:0!important;padding:7px 9px!important;background:linear-gradient(90deg,#101710,#0b110cf5)!important}
+ #missionArea:has(.combat-box) .location-overlay>.eyebrow{font-size:6px!important;letter-spacing:.7px!important}
+ #missionArea:has(.combat-box) .location-overlay h3{margin:2px 0!important;font-size:14px!important;line-height:1.15!important}
+ #missionArea:has(.combat-box) .location-overlay>p{display:none!important}
+ #missionArea:has(.combat-box) .sector-readout{grid-template-columns:minmax(0,1fr)!important;gap:0!important;margin:2px 0 0!important;padding:2px 4px!important;border:0!important;background:transparent!important;box-shadow:none!important}
+ #missionArea:has(.combat-box) .sector-readout>span:first-child small{display:none!important}
+ #missionArea:has(.combat-box) .sector-threat,#missionArea:has(.combat-box) .sector-signal{display:none!important}
+ #missionArea:has(.combat-box) .location-overlay .back{width:fit-content!important;max-width:100%!important;min-height:25px!important;margin-top:4px!important;padding:4px 6px!important;font-size:7px!important;line-height:1.15!important}
+}
+/* The class atlas cells are portrait paintings, not landscape banners. */
+#profile .class-card .class-art{width:100%!important;height:auto!important;aspect-ratio:1/1!important;max-width:190px!important;margin:0 auto 8px!important;background-size:100% 100%,400% 300%!important}
+@media(max-width:650px){#profile .class-card .class-art{max-width:100%!important}}
+/* Every common enemy uses its own authored, painterly local portrait. */
+.combat-enemy-art:not(.boss-art){background-image:none!important}
+.combat-enemy-art:not(.boss-art) .combat-enemy-sprite{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;object-position:center!important;transform:none!important;padding:4px!important;filter:drop-shadow(0 8px 12px #000d) sepia(.08) saturate(.9) contrast(1.08)!important;pointer-events:none!important;user-select:none!important;z-index:0!important}
+/* Make the equipped survivor rig legible over the field portrait so armor changes are visible. */
+.character-silhouette{right:2%!important;bottom:20px!important;width:58%!important;height:86%!important;opacity:.9!important;filter:drop-shadow(0 6px 12px #000d) drop-shadow(0 0 16px #a5b88a30)!important}
+.character-silhouette .character-svg{max-height:330px!important;filter:drop-shadow(0 2px 3px #d8d0b355)!important}
+@media(max-width:390px){.character-silhouette{width:56%!important;height:84%!important;opacity:.9!important}}
+/* Readable expedition thumbnails retain their authored district/event art. */
+#adventure .mission-option-art{filter:brightness(1.13) saturate(.94) contrast(1.04)!important;box-shadow:inset 0 0 12px #d4d0a022,0 4px 12px #0009!important}
+</style>
+
+<style id="vek-story-viewport-clamp-2027-01">
+/* Story dossier stays inside the handset viewport; its atlas-like text rows may wrap but never widen the page. */
+@media(max-width:600px){
+ #story.panel{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;overflow-x:hidden!important}
+ #story.panel:before{width:auto!important;max-width:100%!important;box-sizing:border-box!important}
+ #story .story-classified,#story #storyContent,#story #storyContent>*,
+ #story #storyContent .story-chapter-list,#story #storyContent .story-chapter-row,
+ #story #storyContent .story-chapter-art,#story #storyContent .story-mission-card,
+ #story #storyContent .story-clues,#story #storyContent .story-unlock{
+  max-width:100%!important;min-width:0!important;box-sizing:border-box!important
+ }
+ #story #storyContent .story-chapter-art{width:100%!important;overflow:hidden!important}
+ #story #storyContent .story-chapter-art-overlay{min-width:0!important;overflow-wrap:anywhere!important}
+ #story #storyContent .story-chapter-row{width:100%!important}
+ #story #storyContent .story-chapter-row>div{min-width:0!important;overflow-wrap:anywhere}
+ #story #storyContent .story-chapter-row em{flex:0 0 auto;white-space:nowrap}
+ #story .story-classified blockquote,#story .page-intro{overflow-wrap:anywhere}
+}
+</style>
+
+<style id="vek-combat-art-legibility-2027-01">
+/* The authored SVG is square: do not letterbox it into the legacy portrait-shaped enemy frame. */
+@media(max-width:600px){
+ #adventure .combat-enemy-art[class*="enemy-art-"]{width:112px!important;height:112px!important;min-height:0!important;aspect-ratio:1/1!important}
+}
+@media(max-width:380px){
+ #adventure .combat-enemy-art[class*="enemy-art-"]{width:98px!important;height:98px!important;min-height:0!important}
+}
+/* Boss atlases are rendered once, by the cropped image element; remove the duplicate CSS background layer. */
+#adventure .combat-enemy-art.boss-art{background-image:none!important;background-size:auto!important;background-position:initial!important}
+#adventure .combat-enemy-art.boss-art .combat-boss-sprite{transform-origin:top left!important}
+#adventure .combat-enemy-art.boss-art.boss-phase-1 .combat-boss-sprite{transform:translate(var(--boss-x,0%),var(--boss-y,0%)) scale(1.18)!important}
+</style>
+
+<style id="vek-staff-portrait-atlas-priority-2027-01">
+/* Four staff portraits must address their own column in the shared local portrait atlas. */
+#shelter .shelter-staff-person>span.staff-portrait.staff-portrait-engineer{background-position:0% center!important}
+#shelter .shelter-staff-person>span.staff-portrait.staff-portrait-medic{background-position:33.333% center!important}
+#shelter .shelter-staff-person>span.staff-portrait.staff-portrait-quartermaster{background-position:66.667% center!important}
+#shelter .shelter-staff-person>span.staff-portrait.staff-portrait-scout{background-position:100% center!important}
+</style>
+
+<style id="vek-story-image-hierarchy-2027-01">
+/* The story page banner is the city overview; chapter art below carries the active district. */
+#story:before{background-image:linear-gradient(90deg,#0b120de8,#0b120d55 58%,#0b120d22),url("./assets/city-map.webp")!important;background-position:center 42%!important}
+#story .story-classified{background:radial-gradient(ellipse at 52% 32%,#263729,#111a14 72%)!important;border-color:#687653!important;box-shadow:inset 0 1px #e2d7a51a,0 12px 28px #0008!important}
+#story .story-signal-mark{box-shadow:0 0 28px #d1b87535,0 0 70px #95b67d18!important}
+</style>
+
+<style id="vek-story-art-contrast-2027-01">
+/* Keep the district painting readable behind the archive caption on narrow screens. */
+.story-chapter-art>img{filter:saturate(.98) contrast(1.08) brightness(1.08)!important}
+.story-chapter-art:after{background:linear-gradient(90deg,rgba(5,10,9,.42),rgba(5,10,9,.12) 58%,rgba(5,10,9,.02)),linear-gradient(0deg,rgba(5,10,9,.24),transparent 65%)!important}
+.story-chapter-art-overlay{text-shadow:0 2px 8px #000,0 1px 3px #000!important}
+</style>
+
+<style id="vek-boss-sprite-layering-2027-01">
+/* The boss sprite must sit above the atmospheric district wash, never behind it. */
+#adventure .combat-enemy-art.boss-art:before{
+ z-index:1!important;opacity:.24!important;mix-blend-mode:normal!important;
+ background-image:linear-gradient(180deg,rgba(8,13,12,.06),rgba(8,13,12,.18))!important;
+}
+#adventure .combat-enemy-art.boss-art .combat-boss-sprite{
+ z-index:2!important;filter:drop-shadow(0 10px 12px #000e) saturate(1.12) contrast(1.14)!important;
+}
+#adventure .combat-enemy-art.boss-art:after{z-index:3!important}
+</style>
+<style id="vek-story-district-backgrounds-2027-01">
+/* Retain a visible full-resolution district image even when a browser delays compositing the child image layer. */
+.story-chapter-art.story-art-station{background-image:linear-gradient(90deg,rgba(5,10,9,.20),rgba(5,10,9,.03) 65%),url("./assets/location-station.webp")!important}
+.story-chapter-art.story-art-market{background-image:linear-gradient(90deg,rgba(5,10,9,.20),rgba(5,10,9,.03) 65%),url("./assets/location-market.webp")!important}
+.story-chapter-art.story-art-park{background-image:linear-gradient(90deg,rgba(5,10,9,.20),rgba(5,10,9,.03) 65%),url("./assets/location-park.webp")!important}
+.story-chapter-art.story-art-factory{background-image:linear-gradient(90deg,rgba(5,10,9,.20),rgba(5,10,9,.03) 65%),url("./assets/location-factory.webp")!important}
+.story-chapter-art{background-size:cover!important;background-position:center 48%!important}
+.story-chapter-art:after{background:linear-gradient(90deg,rgba(5,10,9,.24),rgba(5,10,9,.06) 58%,rgba(5,10,9,.01)),linear-gradient(0deg,rgba(5,10,9,.18),transparent 65%)!important}
+</style>
+
+<style id="vek-boss-css-atlas-crop-2027-01">
+/* Crop the native 4 × 3 atlas as CSS backgrounds: one 300 × 300 tile per combat frame. */
+#adventure .combat-enemy-art.boss-art{
+ background-color:#101e25!important;
+ background-image:linear-gradient(180deg,rgba(5,10,9,.06),rgba(5,10,9,.15)),url("./assets/boss-phase-atlas.svg")!important;
+ background-size:100% 100%,400% 300%!important;
+ background-repeat:no-repeat!important;
+}
+#adventure .combat-enemy-art.boss-art .combat-boss-sprite{display:none!important}
+#adventure .combat-enemy-art.boss-art:before{
+ z-index:1!important;opacity:.16!important;mix-blend-mode:normal!important;
+ background-image:linear-gradient(180deg,rgba(8,13,12,.01),rgba(8,13,12,.10))!important;
+}
+#adventure .combat-enemy-art.boss-art:after{z-index:2!important}
+</style>
+
+<style id="vek-boss-atlas-layer-positions-2027-01">
+/* Explicitly position both backgrounds: neutral tint first, correct atlas tile second. */
+#adventure .combat-enemy-art.boss-art.boss-station.boss-phase-1{background-position:0% 0%,0% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-station.boss-phase-2{background-position:0% 0%,0% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-station.boss-phase-3{background-position:0% 0%,0% 100%!important}
+#adventure .combat-enemy-art.boss-art.boss-market.boss-phase-1{background-position:0% 0%,33.333% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-market.boss-phase-2{background-position:0% 0%,33.333% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-market.boss-phase-3{background-position:0% 0%,33.333% 100%!important}
+#adventure .combat-enemy-art.boss-art.boss-park.boss-phase-1{background-position:0% 0%,66.667% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-park.boss-phase-2{background-position:0% 0%,66.667% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-park.boss-phase-3{background-position:0% 0%,66.667% 100%!important}
+#adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-1{background-position:0% 0%,100% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-2{background-position:0% 0%,100% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-3{background-position:0% 0%,100% 100%!important}
+</style>
+
+<style id="vek-combat-scroll-clearance-2027-01">
+/* Keep the last combat command clear of the fixed navigation on short phone screens. */
+@media(max-width:600px){
+ .app:has(#missionArea .combat-box){padding-bottom:calc(116px + env(safe-area-inset-bottom))!important}
+}
+</style>
+
+
+<style id="vek-boss-mobile-presence-2027-01">
+/* Bosses are the encounter's focal point: give their full illustrated silhouette more area
+   while keeping the name, health and combat controls in the adjacent column. */
+@media(max-width:600px){
+ #adventure .combat-enemy:has(.boss-art){
+  grid-template-columns:clamp(112px,34vw,136px) minmax(0,1fr)!important;
+  column-gap:10px!important;align-items:start!important;
+ }
+ #adventure .combat-enemy-art.boss-art{
+  grid-column:1!important;grid-row:1/6!important;
+  width:clamp(112px,34vw,136px)!important;
+  height:clamp(112px,34vw,136px)!important;
+  min-height:0!important;aspect-ratio:1/1!important;
+  border-width:2px!important;
+  box-shadow:0 0 0 3px #d5bd7130,inset 0 0 25px #e6d6a01c,0 10px 24px #000b!important;
+ }
+ #adventure .combat-enemy:has(.boss-art)>h3,
+ #adventure .combat-enemy:has(.boss-art)>p,
+ #adventure .combat-enemy:has(.boss-art)>.combat-hint,
+ #adventure .combat-enemy:has(.boss-art)>.combat-health-line,
+ #adventure .combat-enemy:has(.boss-art)>.combat-hp,
+ #adventure .combat-enemy:has(.boss-art) .combat-enemy-name,
+ #adventure .combat-enemy:has(.boss-art) .combat-enemy-health,
+ #adventure .combat-enemy:has(.boss-art) .combat-enemy-description,
+ #adventure .combat-enemy:has(.boss-art) .combat-enemy-intent{grid-column:2!important;min-width:0!important}
+}
+@media(max-width:380px){
+ #adventure .combat-enemy:has(.boss-art){grid-template-columns:112px minmax(0,1fr)!important}
+ #adventure .combat-enemy-art.boss-art{width:112px!important;height:112px!important}
+}
+@media(min-width:700px){
+ #adventure .combat-enemy:has(.boss-art){grid-template-columns:minmax(230px,290px) minmax(0,1fr)!important;column-gap:18px!important}
+ #adventure .combat-enemy-art.boss-art{width:100%!important;height:auto!important;min-height:0!important;aspect-ratio:1/1!important}
+}
+</style>
+
+
+<style id="vek-combat-fixed-nav-clearance-2027-01">
+/* The fixed bottom dock overlays the document scrollport. Keep the final combat command
+   inside the safe visual area when Playwright or a player scrolls it into view. */
+@media(max-width:600px){
+ html{scroll-padding-bottom:calc(154px + env(safe-area-inset-bottom))!important}
+ body{scroll-padding-bottom:calc(154px + env(safe-area-inset-bottom))!important}
+ .app:has(#missionArea .combat-box){padding-bottom:calc(166px + env(safe-area-inset-bottom))!important}
+ #missionArea .combat-actions{scroll-margin-bottom:calc(154px + env(safe-area-inset-bottom))!important}
+ #missionArea .combat-actions{row-gap:6px!important;column-gap:7px!important}
+ #missionArea .combat-actions .event-choice{min-height:34px!important;padding:7px 7px!important;line-height:1.2!important;font-size:10px!important}
+ #missionArea .combat-actions .event-choice span{min-width:0!important}
+
+}
+</style>
+
+
+<style id="vek-story-remove-empty-banner-gap-2027-01">
+/* The district painting now lives in .story-chapter-art above the briefing.
+   Remove the obsolete empty 126px pseudo-banner from the mission card. */
+#storyContent .story-mission-card:first-of-type{
+ padding-top:13px!important;
+ background-image:linear-gradient(145deg,#1c281e,#111912)!important;
+}
+#storyContent .story-mission-card:first-of-type:before{display:none!important;content:none!important}
+</style>
+
+
+<style id="vek-boss-image-cell-crop-2027-01">
+/* Crop the 4 × 3 boss atlas with one real image element. Percentage translation is
+   relative to the 400% × 300% sprite itself, so every boss/phase shows exactly one tile. */
+#adventure .combat-enemy-art.boss-art{
+ background-image:none!important;background-size:auto!important;background-position:initial!important;
+}
+#adventure .combat-enemy-art.boss-art .combat-boss-sprite{
+ position:absolute!important;left:0!important;top:0!important;display:block!important;
+ width:400%!important;height:300%!important;min-width:0!important;min-height:0!important;
+ max-width:none!important;max-height:none!important;object-fit:fill!important;
+ object-position:left top!important;transform-origin:top left!important;
+ transform:translate(var(--boss-x,0%),var(--boss-y,0%))!important;
+}
+#adventure .combat-enemy-art.boss-art.boss-phase-1 .combat-boss-sprite,
+#adventure .combat-enemy-art.boss-art.boss-phase-2 .combat-boss-sprite,
+#adventure .combat-enemy-art.boss-art.boss-phase-3 .combat-boss-sprite{
+ transform:translate(var(--boss-x,0%),var(--boss-y,0%)) scale(1)!important;
+
+ padding:0!important;border:0!important;border-radius:0!important;
+ pointer-events:none!important;user-select:none!important;z-index:0!important;
+ filter:drop-shadow(0 10px 12px #000d) saturate(1.12) contrast(1.14)!important;
+}
+</style>
+
+
+<style id="vek-boss-single-layer-atlas-crop-2027-01">
+/* One background layer avoids gradient-layer offsets: every boss/phase maps to one exact 300px tile. */
+#adventure .combat-enemy-art.boss-art{
+ background-color:#101e25!important;
+ background-image:url("./assets/boss-phase-atlas.svg")!important;
+ background-size:400% 300%!important;
+ background-repeat:no-repeat!important;
+}
+#adventure .combat-enemy-art.boss-art.boss-station.boss-phase-1{background-position:0% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-station.boss-phase-2{background-position:0% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-station.boss-phase-3{background-position:0% 100%!important}
+#adventure .combat-enemy-art.boss-art.boss-market.boss-phase-1{background-position:33.333% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-market.boss-phase-2{background-position:33.333% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-market.boss-phase-3{background-position:33.333% 100%!important}
+#adventure .combat-enemy-art.boss-art.boss-park.boss-phase-1{background-position:66.667% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-park.boss-phase-2{background-position:66.667% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-park.boss-phase-3{background-position:66.667% 100%!important}
+#adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-1{background-position:100% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-2{background-position:100% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-3{background-position:100% 100%!important}
+#adventure .combat-enemy-art.boss-art .combat-boss-sprite{display:none!important}
+
+/* Mobile density pass: keep inventory and workshop readable without long oversized cards. */
+@media(max-width:560px){
+ #inventoryList .item{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:start;gap:8px;padding:9px 0;margin:5px 0}
+ #inventoryList .item-art{width:42px;height:42px;min-width:42px;flex-basis:42px;border-radius:10px}
+ #inventoryList .item-info{min-width:0}
+ #inventoryList .item-info>b{display:block;font-size:12px;line-height:1.25}
+ #inventoryList .item-info small{font-size:9px;line-height:1.35;margin-top:3px}
+ #inventoryList .gear-actions{grid-column:2;display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}
+ #inventoryList .gear-actions button{flex:1 1 92px;min-height:34px;padding:6px;font-size:10px}
+ .craft-resources{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .craft-resource{gap:7px;padding:8px;min-width:0}
+ .craft-resource .resource-icon{font-size:21px;flex:0 0 28px}
+ .craft-resource b{font-size:10px;line-height:1.25}
+ .craft-resource small{font-size:9px;line-height:1.25}
+ .craft-resource strong{font-size:15px}
+ .recipe-card{padding:10px;border-radius:12px}
+ .recipe-head{gap:8px;align-items:flex-start}
+ .recipe-icon{width:40px;height:40px;flex-basis:40px;font-size:23px;border-radius:10px}
+ .recipe-head b{font-size:12px;line-height:1.25}
+ .recipe-head small{font-size:9px;line-height:1.35}
+ .recipe-costs{gap:5px;margin:8px 0}
+ .recipe-cost{font-size:9px;padding:4px 6px}
+ .craft-btn{min-height:38px;font-size:11px}
+}
+</style>
+
+
+
+
+<style id="vek-boss-atlas-final-cascade-2027-01">
+/* Final boss renderer: one dedicated 4×3 atlas background; suppress legacy sprite layers. */
+#adventure .combat-enemy-art.boss-art{
+ background-image:url("./assets/boss-phase-atlas.svg")!important;
+ background-size:400% 300%!important;
+ background-repeat:no-repeat!important;
+}
+#adventure .combat-enemy-art.boss-art .combat-boss-sprite{display:none!important}
+#adventure .combat-enemy-art.boss-art.boss-station.boss-phase-1{background-position:0% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-station.boss-phase-2{background-position:0% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-station.boss-phase-3{background-position:0% 100%!important}
+#adventure .combat-enemy-art.boss-art.boss-market.boss-phase-1{background-position:33.333% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-market.boss-phase-2{background-position:33.333% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-market.boss-phase-3{background-position:33.333% 100%!important}
+#adventure .combat-enemy-art.boss-art.boss-park.boss-phase-1{background-position:66.667% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-park.boss-phase-2{background-position:66.667% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-park.boss-phase-3{background-position:66.667% 100%!important}
+#adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-1{background-position:100% 0%!important}
+#adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-2{background-position:100% 50%!important}
+#adventure .combat-enemy-art.boss-art.boss-factory.boss-phase-3{background-position:100% 100%!important}
 </style>
 
 </body>

@@ -266,7 +266,7 @@ test('Telegram skill upgrades use the server snapshot and revision', async ({ pa
   }));
   await page.route('**/api/player/me', route => route.fulfill({
     json: { ok: true, cloudSave: { schemaVersion: 1, revision: 7, updatedAt: 1 }, snapshot: {
-      credits: 100, xp: 0, level: 1, health: 100, playerClass: 'scout', classSelectionConfirmed: true,
+      credits: 100, xp: 0, level: 1, health: 100, playerClass: 'scout', classSelectionConfirmed: true, tutorialCompleted: true,
       skillPoints: 3, skills: {}, inventory: { jacket: 1, medkit: 1, cell: 2, scrap: 4, fabric: 3 }
     } }
   }));
@@ -279,6 +279,10 @@ test('Telegram skill upgrades use the server snapshot and revision', async ({ pa
   });
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('ПЕРСОНАЖ ПОЛУЧЕН');
+  await page.evaluate(() => show('profile'));
+  const assaultBranch = page.locator('details.talent-branch[data-branch="assault"]');
+  await assaultBranch.locator('summary').click();
+  await expect(assaultBranch).toHaveAttribute('open', '');
   await page.evaluate(() => upgradeSkill('power'));
   await expect.poll(() => upgradePayload).toEqual({ skillId: 'power', expectedRevision: 7 });
   const result = await page.evaluate(() => ({
@@ -287,6 +291,7 @@ test('Telegram skill upgrades use the server snapshot and revision', async ({ pa
     revision: window.VEK_ONLINE.cloudSave.revision
   }));
   expect(result).toEqual({ level: 1, points: 2, revision: 8 });
+  await expect(page.locator('details.talent-branch[data-branch="assault"]')).toHaveAttribute('open', '');
 });
 
 
@@ -319,14 +324,15 @@ test('clean-start Telegram player gets server combat without importing any local
     ok:true,runId:'run-clean-0001',regionId:'station',taskIndex:0,
     enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,agility:8,skill:'ambush',rarity:'common'}
   }}));
+  const updated={...starter,health:93,xp:23,credits:108,inventory:{...starter.inventory,scrap:5}};
   await page.route('**/api/expeditions/action', async route => {
     actionCalls++;actionPayload=route.request().postDataJSON();
     await new Promise(resolve=>setTimeout(resolve,120));
     await route.fulfill({json:{ok:true,action:'attack',actionSeq:1,status:'completed',notice:'Победа: +23 XP, +8 ₡.',reward:{xp:23,coins:8,drop:'scrap',qty:1},
       combat:{name:'Туннельный мародёр',hp:0,maxHp:40,attack:7,agility:8,skill:'ambush',energy:3,maxEnergy:6,turns:1,defeated:true,reward:{xp:23,coins:8,drop:'scrap',qty:1},enemyStatuses:{},playerStatuses:{}},
-      player:{health:93,maxHealth:100,xp:23,level:1,credits:108,inventory:{...starter.inventory,scrap:5}}}});
+      player:{health:93,maxHealth:100,xp:23,level:1,credits:108,inventory:{...starter.inventory,scrap:5}},
+      snapshot:updated,cloudSave:{schemaVersion:1,revision:2,updatedAt:2}}});
   });
-  const updated={...starter,health:93,xp:23,credits:108,inventory:{...starter.inventory,scrap:5}};
   await page.route('**/api/player/save', route => route.fulfill({json:{ok:true,schemaVersion:1,revision:2,updatedAt:2,snapshot:updated}}));
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
@@ -341,7 +347,46 @@ test('clean-start Telegram player gets server combat without importing any local
   await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
   await page.locator('#missionArea .mission-option').first().click();
   await page.getByRole('button',{name:/Вступить в бой/}).click();
+  if(testInfo.project.name.includes('mobile')) {
+    const finalCommand=page.locator('#missionArea .combat-actions button').last();
+    await finalCommand.scrollIntoViewIfNeeded();
+    const clearance=await page.evaluate(()=>{
+      const button=document.querySelector('#missionArea .combat-actions button:last-child');
+      const nav=document.querySelector('.nav');
+      const b=button?.getBoundingClientRect(),n=nav?.getBoundingClientRect();
+      return {buttonBottom:b?.bottom||0,navTop:n?.top||0,paddingBottom:parseFloat(getComputedStyle(document.querySelector('.app')).paddingBottom)};
+    });
+    expect(clearance.paddingBottom).toBeGreaterThanOrEqual(116);
+    expect(clearance.buttonBottom).toBeLessThanOrEqual(clearance.navTop+1);
+  }
   await page.locator('#missionArea').screenshot({path:testInfo.outputPath('combat-before-turn.png'),animations:'disabled'});
+  const enemyArtDiagnostics = await page.locator('#missionArea .combat-enemy-art').evaluate(async element => {
+    const image = element.querySelector('.combat-enemy-sprite');
+    const rect = element.getBoundingClientRect();
+    if (image && !image.complete) await new Promise((resolve, reject) => {
+      image.addEventListener('load', resolve, { once: true });
+      image.addEventListener('error', reject, { once: true });
+    });
+    const style=image?getComputedStyle(image):null;
+    return {className:element.className,artIndex:element.dataset.artIndex,imageSrc:image?.getAttribute('src'),imageComplete:image?.complete,naturalWidth:image?.naturalWidth,naturalHeight:image?.naturalHeight,imageWidth:image?Math.round(image.getBoundingClientRect().width):0,imageHeight:image?Math.round(image.getBoundingClientRect().height):0,opacity:style?.opacity,visibility:style?.visibility,display:style?.display,width:Math.round(rect.width),height:Math.round(rect.height)};
+  });
+  expect(enemyArtDiagnostics.imageSrc, 'live enemy must use its unique authored local portrait: ' + JSON.stringify(enemyArtDiagnostics)).toBe('./assets/enemies/enemy-01.svg');
+  expect(enemyArtDiagnostics.imageComplete).toBeTruthy();
+  expect(enemyArtDiagnostics.naturalWidth).toBe(600);
+  expect(enemyArtDiagnostics.naturalHeight).toBe(600);
+  expect(enemyArtDiagnostics.imageWidth).toBeGreaterThan(40);
+  expect(enemyArtDiagnostics.imageHeight).toBeGreaterThan(40);
+  if(testInfo.project.name.includes('mobile')) {
+    expect(enemyArtDiagnostics.width).toBeLessThanOrEqual(120);
+    expect(enemyArtDiagnostics.height).toBeGreaterThanOrEqual(98);
+    expect(enemyArtDiagnostics.height).toBeLessThanOrEqual(120);
+    expect(Math.abs(enemyArtDiagnostics.height / enemyArtDiagnostics.width - 1)).toBeLessThanOrEqual(.1);
+  } else {
+    expect(Math.abs(enemyArtDiagnostics.width-enemyArtDiagnostics.height)).toBeLessThanOrEqual(1);
+  }
+  expect(enemyArtDiagnostics.opacity).toBe('1');
+  expect(enemyArtDiagnostics.visibility).toBe('visible');
+  await page.locator('#missionArea .combat-enemy-art').screenshot({path:testInfo.outputPath('combat-enemy-art-only.png'),animations:'disabled'});
   const attackButton=page.getByRole('button',{name:/Обычная атака/});
   await attackButton.evaluate(button=>{button.click();button.click();});
   await expect(page.locator('#missionArea')).toContainText('Противник повержен!');
@@ -360,7 +405,7 @@ test('clean-start Telegram player gets server combat without importing any local
 });
 
 
-test('Telegram campaign final mission starts a server-authored story boss', async ({ page }) => {
+test('Telegram campaign final mission starts a server-authored story boss', async ({ page }, testInfo) => {
   await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
     contentType:'application/javascript',
     body:'window.Telegram = { WebApp: { initData: "signed-boss-data", ready() {}, expand() {} } };'
@@ -370,7 +415,7 @@ test('Telegram campaign final mission starts a server-authored story boss', asyn
   }));
   const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
     inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
-    artifacts:[],story:{chapter:1,step:3,clues:['a','b','c'],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
+    tutorialCompleted:true,tutorialStep:0,artifacts:[],story:{chapter:1,step:3,clues:['a','b','c'],decisions:{},decisionIds:{},rewardsClaimed:[],completed:false}};
   await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:3,updatedAt:1},snapshot:starter}}));
   await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
   let startPayload=null;
@@ -383,10 +428,29 @@ test('Telegram campaign final mission starts a server-authored story boss', asyn
   await page.goto('/');
   await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
   await expect.poll(()=>page.evaluate(()=>window.VEK_ONLINE?.combatReady)).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>state.tutorialCompleted)).toBe(true);
+  await page.evaluate(()=>show('adventure'));
+  await expect(page.locator('#adventure')).toHaveClass(/active/);
   await page.evaluate(async()=>{chosen='station';await startMission(2)});
   await expect.poll(()=>startPayload).toEqual({regionId:'station',taskIndex:2});
   const combat=await page.evaluate(()=>({boss:activeRun?.combat?.boss,name:activeRun?.combat?.name,artIndex:activeRun?.combat?.artIndex}));
   expect(combat).toEqual({boss:true,name:'Смотритель Нулевой платформы',artIndex:3});
+  const bossArt=page.locator('#missionArea .combat-enemy-art.boss-art');
+  await expect(bossArt).toBeVisible();
+  const renderedBoss=await bossArt.evaluate(el=>{
+    const style=getComputedStyle(el),frame=el.getBoundingClientRect();
+    return {backgroundImage:style.backgroundImage,backgroundSize:style.backgroundSize,backgroundPosition:style.backgroundPosition,spriteCount:el.querySelectorAll('img.combat-boss-sprite').length,width:frame.width,height:frame.height,phase:el.dataset.bossPhase,region:el.dataset.bossRegion};
+  });
+  expect(renderedBoss.backgroundImage,'boss must render the dedicated 12-frame local atlas: '+JSON.stringify(renderedBoss)).toContain('boss-phase-atlas.svg');
+  expect(renderedBoss.backgroundSize).toContain('400% 300%');
+  expect(renderedBoss.backgroundPosition).toBe('0% 0%');
+  expect(renderedBoss.spriteCount).toBe(0);
+  expect(renderedBoss.width).toBeGreaterThan(80);
+  expect(Number(renderedBoss.phase)).toBeGreaterThanOrEqual(1);
+  expect(Number(renderedBoss.phase)).toBeLessThanOrEqual(3);
+  expect(['station','market','park','factory']).toContain(renderedBoss.region);
+  expect(renderedBoss.height).toBeGreaterThan(80);
+  await page.locator('#missionArea').screenshot({path:testInfo.outputPath('boss-combat-before-turn.png'),animations:'disabled'});
 });
 
 test('Telegram cloud character with zero health cannot start a local expedition', async ({ page }) => {
@@ -424,10 +488,14 @@ test('Telegram non-combat expedition event is resolved by the server', async ({ 
     shelterStaff:{},shelterStaffProgress:{},shelterStaffStories:{},artifacts:[],runs:0,log:[]};
   await page.route('**/api/player/me', route => route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
   await page.route('**/api/expeditions/active', route => route.fulfill({json:{ok:true,expedition:null}}));
-  await page.route('**/api/expeditions/start', route => route.fulfill({json:{ok:true,runId:'event-run-0001',regionId:'station',taskIndex:0,enemy:null,
-    event:{rarity:'common',title:'Брошенный рюкзак',place:'Платформа станции «Эхо»',desc:'У колонны забыли потёртый рюкзак.',choices:[
-      ['careful','Проверить рюкзак','Осмотреть находку.'],['search','Вскрыть на месте','Забрать всё ценное.']
-    ]},serverAuthoritative:true}}));
+  let startCalls=0;
+  await page.route('**/api/expeditions/start', route => {
+    startCalls++;
+    return route.fulfill({json:{ok:true,runId:'event-run-000'+startCalls,regionId:'station',taskIndex:0,enemy:null,
+      event:{rarity:'common',title:'Брошенный рюкзак',place:'Платформа станции «Эхо»',desc:'У колонны забыли потёртый рюкзак.',choices:[
+        ['careful','Проверить рюкзак','Осмотреть находку.'],['search','Вскрыть на месте','Забрать всё ценное.']
+      ]},serverAuthoritative:true}});
+  });
   let payload=null,eventCalls=0;
   const updated={...starter,credits:112,health:99,xp:17,inventory:{...starter.inventory,cell:3},runs:1};
   await page.route('**/api/expeditions/event/resolve', async route => {
@@ -452,6 +520,11 @@ test('Telegram non-combat expedition event is resolved by the server', async ({ 
   expect(payload).toMatchObject({runId:'event-run-0001',expectedSeq:0,expectedRevision:1,choiceId:'careful'});
   const result=await page.evaluate(()=>({credits:window.VEK_ONLINE.snapshot.credits,revision:window.VEK_ONLINE.cloudSave.revision}));
   expect(result).toEqual({credits:112,revision:2});
+  await expect(page.locator('#missionArea .loot-item .item-art')).toBeVisible();
+  await expect(page.locator('#missionArea .loot-item .item-art .item-gear-art svg')).toHaveAttribute('viewBox', '0 0 100 100');
+  await page.getByRole('button',{name:'Повторить исследование'}).click();
+  await expect.poll(()=>startCalls).toBe(2);
+  await expect(page.locator('#missionArea .event-box')).toContainText('Брошенный рюкзак');
 });
 
 
@@ -737,4 +810,161 @@ test('post-campaign contract claim is server-backed and refreshes the board',asy
   await expect(page.locator('#postCampaignBoard')).toContainText('0/2');
   await expect(page.locator('#credits')).toHaveText('285');
   await expect(page.locator('#postCampaignBoard .operation-claim')).toHaveCount(0);
+});
+
+
+test('mobile first tap waits for cloud bootstrap and starts the expedition exactly once', async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.name.includes('mobile'), 'Touch regression is exercised in the mobile Chromium project.');
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-mobile-first-tap", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'mobile-first-tap-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'mobile-first-tap-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
+    artifacts:[],tutorialCompleted:true};
+  let releaseMe,meStarted=false,startCalls=0;
+  const meGate=new Promise(resolve=>{releaseMe=resolve;});
+  await page.route('**/api/player/me',async route=>{
+    meStarted=true;
+    await meGate;
+    await route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}});
+  });
+  await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
+  await page.route('**/api/expeditions/start',async route=>{
+    startCalls++;
+    await route.fulfill({json:{ok:true,runId:'mobile-first-tap-run',regionId:'station',taskIndex:0,
+      enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,agility:8,skill:'ambush',rarity:'common'},
+      combatFeatures:['stealthAvoid']}});
+  });
+  await page.goto('/');
+  await expect.poll(()=>meStarted).toBe(true);
+  await page.locator('.nav button[data-page="worldmap"]').tap();
+  await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).tap();
+  const mission=page.locator('#missionArea .mission-option').first();
+  await expect(mission).toBeVisible();
+  await mission.tap();
+  await expect(page.locator('.mission-start-status')).toContainText('Синхронизация с сервером');
+  releaseMe();
+  await expect(page.locator('#missionArea')).toContainText('Туннельный мародёр');
+  await expect.poll(()=>startCalls).toBe(1);
+  expect(await page.locator('#missionArea .mission-option').count()).toBe(0);
+});
+
+test('avoid encounter abandons the server expedition and the duplicate bottom exit is removed', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-abandon-on-avoid", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'abandon-on-avoid-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'abandon-on-avoid-player'}}
+  }));
+  const starter={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
+    artifacts:[],tutorialCompleted:true};
+  await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot:starter}}));
+  await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
+  await page.route('**/api/expeditions/start',route=>route.fulfill({json:{ok:true,runId:'abandon-on-avoid-run',regionId:'station',taskIndex:0,
+    enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,agility:8,skill:'ambush',rarity:'common'},combatFeatures:['stealthAvoid']}}));
+  let abandonCalls=0,abandonPayload=null;
+  await page.route('**/api/expeditions/abandon',async route=>{
+    abandonCalls++;abandonPayload=route.request().postDataJSON();
+    await route.fulfill({json:{ok:true,status:'abandoned'}});
+  });
+  page.on('dialog',dialog=>dialog.accept());
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await page.locator('.nav button[data-page="worldmap"]').click();
+  await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
+  await page.locator('#missionArea .mission-option').first().click();
+  await expect(page.getByRole('button',{name:/Избежать встречи/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Покинуть текущую вылазку/})).toHaveCount(0);
+  await page.getByRole('button',{name:/Избежать встречи/}).click();
+  await expect(page.locator('#missionArea .mission-options')).toBeVisible();
+  expect(abandonCalls).toBe(1);
+  expect(abandonPayload).toEqual({runId:'abandon-on-avoid-run'});
+});
+
+test('post-campaign shop displays the exact story-adjusted price charged by the server', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-discount-shop-data", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram', route => route.fulfill({
+    json:{ok:true,token:'discount-shop-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'discount-shop-player'}}
+  }));
+  let revision=1,expectedPrice=0,purchase=null;
+  let snapshot={credits:5000,xp:0,level:10,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},
+    artifacts:[],claimedMiniTasks:[],miniTaskBaselines:{runs_1:0},tutorialCompleted:true,
+    story:{chapter:4,step:3,clues:[],decisions:{},decisionIds:{2:'deal'},finalEnding:'rewrite',rewardsClaimed:[],completed:true}};
+  await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision,updatedAt:1},snapshot}}));
+  await page.route('**/api/expeditions/active',route=>route.fulfill({json:{ok:true,expedition:null}}));
+  await page.route('**/api/player/shop/buy',async route=>{
+    purchase=route.request().postDataJSON();
+    const itemId=purchase.itemId;
+    snapshot={...snapshot,credits:snapshot.credits-expectedPrice,inventory:{...snapshot.inventory,[itemId]:(snapshot.inventory[itemId]||0)+1},
+      shopHour:Math.floor(Date.now()/3600000),shopPurchases:{[itemId]:1}};
+    revision++;
+    await route.fulfill({json:{ok:true,itemId,price:expectedPrice,snapshot,cloudSave:{schemaVersion:1,revision,updatedAt:revision}}});
+  });
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  const selected=await page.evaluate(()=>{
+    const item=currentShopProducts()[0];let factor=1;
+    if(state.story?.decisionIds?.[2]==='deal')factor*=.88;
+    if(state.story?.finalEnding==='rewrite')factor*=.96;
+    if(state.story?.finalEnding==='merge')factor*=.92;
+    return {id:item.id,expected:Math.max(1,Math.round(item.price*Math.max(.75,factor)))};
+  });
+  expectedPrice=selected.expected;
+  await page.evaluate(()=>show('shop'));
+  const firstCard=page.locator('.shop-product').first();
+  await expect(firstCard.locator('.shop-product-bottom strong')).toHaveText(selected.expected+' ₡');
+  await expect(firstCard.locator('.shop-buy-btn')).toContainText('Купить за '+selected.expected+' ₡');
+  await firstCard.locator('.shop-buy-btn').click();
+  await expect.poll(()=>purchase).toEqual({itemId:selected.id,expectedRevision:1});
+  await expect(page.locator('#shopResult')).toContainText('за '+selected.expected+' кредитов');
+  const final=await page.evaluate(()=>({credits:state.credits,revision:window.VEK_ONLINE.cloudSave.revision}));
+  expect(final.credits).toBe(5000-selected.expected);
+  expect(final.revision).toBe(2);
+});
+
+
+test('expedition start recovers the server run when the start response is lost',async({page})=>{
+  await page.route('https://telegram.org/js/telegram-web-app.js',route=>route.fulfill({
+    contentType:'application/javascript',
+    body:'window.Telegram = { WebApp: { initData: "signed-start-recovery", ready() {}, expand() {} } };'
+  }));
+  await page.route('**/api/auth/telegram',route=>route.fulfill({json:{
+    ok:true,token:'start-recovery-token',expiresAt:Math.floor(Date.now()/1000)+3600,player:{id:'start-recovery-player'}
+  }}));
+  const snapshot={credits:100,xp:0,level:1,health:100,playerClass:'scout',classSelectionConfirmed:true,skillPoints:0,skills:{},
+    inventory:{jacket:1,medkit:1,cell:2,scrap:4,fabric:3},equipment:{},shelter:{},shelterStaffProgress:{},artifacts:[],tutorialCompleted:true};
+  await page.route('**/api/player/me',route=>route.fulfill({json:{ok:true,cloudSave:{schemaVersion:1,revision:1,updatedAt:1},snapshot}}));
+  let activeReads=0,startCalls=0;
+  const recovered={runId:'start-recovery-run',regionId:'station',taskIndex:0,
+    enemy:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,baseAttack:7,agility:8,skill:'ambush',rarity:'common'},
+    combat:{name:'Туннельный мародёр',hp:40,maxHp:40,attack:7,baseAttack:7,agility:8,skill:'ambush',rarity:'common',
+      energy:2,maxEnergy:6,turns:0,phase:1,enemyStatuses:{},playerStatuses:{}},actionSeq:0,combatFeatures:['stealthAvoid']};
+  await page.route('**/api/expeditions/active',async route=>{
+    activeReads++;
+    await route.fulfill({json:{ok:true,expedition:activeReads===1?null:recovered}});
+  });
+  await page.route('**/api/expeditions/start',async route=>{
+    startCalls++;
+    await route.abort('failed');
+  });
+  await page.goto('/');
+  await expect(page.locator('#onlineStatus')).toContainText('СЕРВЕРНЫЙ ПЕРСОНАЖ ПОЛУЧЕН');
+  await page.locator('.nav button[data-page="worldmap"]').click();
+  await page.getByRole('button',{name:/Открыть экспедиции: Станция/}).click();
+  await page.locator('#missionArea .mission-option').first().click();
+  await expect(page.locator('#missionArea')).toContainText('Туннельный мародёр');
+  await expect.poll(()=>startCalls).toBe(1);
+  await expect.poll(()=>activeReads).toBe(2);
+  await expect(page.locator('.mission-start-status')).toHaveCount(0);
+  await expect(page.locator('#missionArea')).not.toContainText('Сервер не разрешил экспедицию');
 });

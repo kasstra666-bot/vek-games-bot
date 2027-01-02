@@ -137,7 +137,7 @@ test('visible local images load successfully', async ({ page }) => {
   expect(brokenImages, 'broken images already requested by the page').toEqual([]);
 });
 
-test('inventory and workshop filters preserve all gameplay actions', async ({ page }) => {
+test('inventory and workshop filters preserve all gameplay actions', async ({ page }, testInfo) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.goto('/');
@@ -146,6 +146,53 @@ test('inventory and workshop filters preserve all gameplay actions', async ({ pa
   await expect(page.locator('#inventoryToolbar')).toBeVisible();
   await page.locator('#inventoryFilters button[data-filter="equipment"]').click();
   await expect(page.locator('#inventoryFilters button[data-filter="equipment"]')).toHaveClass(/active/);
+
+  const emptyGearSlot = page.locator('#equipmentSlots .gear-slot.empty').first();
+  await expect(emptyGearSlot.locator('.gear-slot-copy b')).toHaveText('Пусто');
+  await expect(emptyGearSlot.locator('.gear-slot-copy .muted')).toHaveText('Слот свободен');
+  const emptyStatusGeometry = await emptyGearSlot.locator('.gear-slot-copy .muted').evaluate(node => {
+    const status = node.getBoundingClientRect();
+    const card = node.closest('.gear-slot').getBoundingClientRect();
+    return {left: status.left, right: status.right, cardLeft: card.left, cardRight: card.right, width: status.width, scrollWidth: node.scrollWidth, clientWidth: node.clientWidth};
+  });
+  expect(emptyStatusGeometry.width, 'empty-slot status must have usable width').toBeGreaterThan(20);
+  expect(emptyStatusGeometry.left).toBeGreaterThanOrEqual(emptyStatusGeometry.cardLeft - 1);
+  expect(emptyStatusGeometry.right).toBeLessThanOrEqual(emptyStatusGeometry.cardRight + 1);
+  expect(emptyStatusGeometry.scrollWidth).toBeLessThanOrEqual(emptyStatusGeometry.clientWidth + 1);
+
+  const starterJacket = page.locator('#inventoryList .item').filter({ hasText: 'Куртка новичка' });
+  await expect(starterJacket.getByRole('button', { name: 'Надеть' })).toBeVisible();
+  await starterJacket.getByRole('button', { name: 'Надеть' }).click();
+  const equippedJacketSlot = page.locator('#equipmentSlots .gear-slot.gear-slot-body > .gear-slot-body').filter({ hasText: 'Куртка новичка' });
+  await expect(equippedJacketSlot).toBeVisible();
+  await expect(page.locator('#inventoryList .item').filter({ hasText: 'Куртка новичка' })).toHaveCount(0);
+  await equippedJacketSlot.locator('.unequip-gear-btn').click();
+  await expect(page.locator('#inventoryList .item').filter({ hasText: 'Куртка новичка' }).getByRole('button', { name: 'Надеть' })).toBeVisible();
+
+  const artifactFilter = page.locator('#inventoryFilters button[data-filter="artifacts"]');
+  await expect(artifactFilter).toBeVisible();
+  if (testInfo.project.name === 'mobile-chromium') {
+    const filterGeometry = await page.locator('#inventoryFilters').evaluate(node => ({
+      clientWidth: node.clientWidth,
+      scrollWidth: node.scrollWidth,
+      rowLeft: node.getBoundingClientRect().left,
+      rowRight: node.getBoundingClientRect().right,
+      buttons: [...node.querySelectorAll('button')].map(button => {
+        const rect = button.getBoundingClientRect();
+        return {left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom};
+      })
+    }));
+    expect(filterGeometry.scrollWidth, 'all inventory filters should fit without horizontal scrolling on mobile').toBeLessThanOrEqual(filterGeometry.clientWidth + 1);
+    expect(new Set(filterGeometry.buttons.map(button => button.top)).size, 'mobile filters should wrap into multiple visible rows').toBeGreaterThan(1);
+    for (const button of filterGeometry.buttons) {
+      expect(button.left).toBeGreaterThanOrEqual(filterGeometry.rowLeft - 1);
+      expect(button.right).toBeLessThanOrEqual(filterGeometry.rowRight + 1);
+    }
+  }
+  await artifactFilter.click();
+  await expect(artifactFilter).toHaveClass(/active/);
+  await page.locator('#inventoryFilters button[data-filter="all"]').click();
+
   await page.locator('#inventorySearch').fill('no-such-item-vek');
   await expect(page.locator('#inventoryList')).toContainText('По выбранной категории предметов нет');
   await page.locator('#inventorySearch').fill('');
@@ -242,4 +289,177 @@ test('personal character page is isolated from social systems',async({page})=>{
   await expect(page.locator('#network')).toHaveClass(/active/);
   await expect(page.locator('#network #socialPanel')).toHaveCount(1);
   await expect(page.locator('#playerprofile #publicProfileContent')).toHaveCount(1);
+});
+
+
+test('mobile home seal never overlaps the shelter title', async ({ page }) => {
+  await page.goto('/');
+  if ((page.viewportSize()?.width || 0) > 650) test.skip();
+  const geometry = await page.evaluate(() => {
+    const title = document.querySelector('.command-home-copy h1').getBoundingClientRect();
+    const seal = document.querySelector('.command-home-seal').getBoundingClientRect();
+    return {
+      overlap: title.left < seal.right && title.right > seal.left &&
+        title.top < seal.bottom && title.bottom > seal.top,
+      titleRight: title.right, sealLeft: seal.left,
+      titleWidth: title.width, sealWidth: seal.width
+    };
+  });
+  expect(geometry.overlap, JSON.stringify(geometry)).toBeFalsy();
+});
+
+test('story chapter art uses a full district painting rather than the event atlas', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="story"]').click();
+  const art = page.locator('#storyContent .story-chapter-art');
+  await expect(art).toBeVisible();
+  const image = art.locator('img');
+  await expect(image).toHaveAttribute('src', /assets\/location-station\.webp/);
+  await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+  const geometry = await art.evaluate(node => {
+    const panel = node.getBoundingClientRect();
+    const image = node.querySelector('img').getBoundingClientRect();
+    return { ratio: panel.width / panel.height, imageWidth: image.width, imageHeight: image.height, panelWidth: panel.width, panelHeight: panel.height };
+  });
+  expect(geometry.ratio).toBeGreaterThan(1.9);
+  expect(geometry.imageWidth).toBeGreaterThanOrEqual(geometry.panelWidth - 2);
+  expect(geometry.imageHeight).toBeGreaterThanOrEqual(geometry.panelHeight - 2);
+  await art.screenshot({ path: testInfo.outputPath('story-district-art.png'), animations: 'disabled' });
+});
+
+test('active mobile combat compresses the district header without hiding navigation', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    show('adventure');
+    window.openRegionFromMap('station');
+    const area = document.getElementById('missionArea');
+    const combat = document.createElement('div');
+    combat.className = 'combat-box';
+    combat.setAttribute('aria-hidden', 'true');
+    area.appendChild(combat);
+  });
+  const card = page.locator('#missionArea .location-card');
+  await expect(card).toBeVisible();
+  const result = await card.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    const art = node.querySelector('.atlas-mission').getBoundingClientRect();
+    const mapButton = node.querySelector('.location-overlay .back');
+    return {
+      height: rect.height,
+      columns: style.gridTemplateColumns,
+      artHeight: art.height,
+      mapButtonVisible: !!mapButton && getComputedStyle(mapButton).display !== 'none',
+      mapButtonText: mapButton?.textContent || ''
+    };
+  });
+  if ((page.viewportSize()?.width || 0) <= 600) {
+    expect(result.height).toBeLessThan(150);
+    expect(result.artHeight).toBeGreaterThan(0);
+    expect(result.mapButtonVisible).toBeTruthy();
+    expect(result.mapButtonText).toContain('карту');
+  }
+});
+
+
+test('class portraits preserve their square atlas cells on phone and desktop', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="profile"]').click();
+  const ratios = await page.locator('#profile .class-card .class-art').evaluateAll(nodes =>
+    nodes.map(node => {
+      const rect = node.getBoundingClientRect();
+      return { width: rect.width, height: rect.height, ratio: rect.width / rect.height };
+    })
+  );
+  expect(ratios).toHaveLength(4);
+  for (const item of ratios) {
+    expect(item.width).toBeGreaterThan(40);
+    expect(item.height).toBeGreaterThan(40);
+    expect(item.ratio).toBeGreaterThan(0.9);
+    expect(item.ratio).toBeLessThan(1.1);
+  }
+});
+
+test('shelter staff portraits render as four distinct local character dossiers', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.nav button[data-page="shelter"]').click();
+  const portraits = await page.locator('#shelterStaff .shelter-staff-person > span.staff-portrait').evaluateAll(nodes =>
+    nodes.map(node => {
+      const rect = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return {
+        width: rect.width,
+        height: rect.height,
+        position: style.backgroundPosition,
+        image: style.backgroundImage
+      };
+    })
+  );
+  expect(portraits).toHaveLength(4);
+  expect(new Set(portraits.map(item => item.position)).size).toBe(4);
+  for (const portrait of portraits) {
+    expect(portrait.width).toBeGreaterThanOrEqual(60);
+    expect(portrait.height).toBeGreaterThanOrEqual(80);
+    expect(portrait.image).toContain('shelter-personnel-atlas.svg');
+  }
+});
+
+
+test('boss combat portrait keeps a readable phase atlas beside the combat stats', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    show('adventure');
+    const area = document.getElementById('missionArea');
+    const art = window.combatArtMarkup({name:'Смотритель Нулевой платформы',boss:true,bossRegion:'station',phase:1,artIndex:0});
+    area.innerHTML = '<section class="combat-box"><div class="combat-enemy">'+art+'<h3>Смотритель Нулевой платформы</h3><div class="combat-hint">ФАЗА 1 / 3 · Сбой системы</div><div class="combat-health-line"><span>СОСТОЯНИЕ ЦЕЛИ</span><b>100 / 100 HP</b></div><div class="combat-hp"><i style="width:100%"></i></div></div></section>';
+  });
+  const portrait = page.locator('#missionArea .boss-art');
+  await expect(portrait).toBeVisible();
+  const result = await page.evaluate(() => {
+    const art = document.querySelector('#missionArea .boss-art');
+    const enemy = art.parentElement;
+    const rect = art.getBoundingClientRect();
+    const title = enemy.querySelector('h3').getBoundingClientRect();
+    const style = getComputedStyle(art);
+    return {
+      width: rect.width, height: rect.height,
+      titleLeft: title.left, titleTop: title.top,
+      artRight: rect.right,
+      backgroundImage: style.backgroundImage,
+      backgroundSize: style.backgroundSize,
+      backgroundPosition: style.backgroundPosition,
+      spriteCount: art.querySelectorAll('img.combat-boss-sprite').length,
+      columns: getComputedStyle(enemy).gridTemplateColumns
+    };
+  });
+  expect(result.backgroundImage).toContain('boss-phase-atlas.svg');
+  expect(result.backgroundSize).toContain('400% 300%');
+  expect(result.backgroundPosition).toBe('0% 0%');
+  expect(result.spriteCount).toBe(0);
+  expect(result.width).toBeGreaterThanOrEqual((page.viewportSize()?.width || 0) <= 600 ? 108 : 180);
+  expect(result.height).toBeGreaterThanOrEqual((page.viewportSize()?.width || 0) <= 600 ? 108 : 180);
+  if ((page.viewportSize()?.width || 0) <= 600) {
+    expect(result.titleLeft).toBeGreaterThanOrEqual(result.artRight - 1);
+  }
+});
+
+
+test('story briefing has no empty duplicate district banner above its text', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.more-nav-trigger').click();
+  await page.locator('#moreNav button[data-page="story"]').click();
+  const result = await page.locator('#storyContent .story-mission-card').evaluate(card => {
+    const first = card.querySelector(':scope > small');
+    const cardRect = card.getBoundingClientRect();
+    const firstRect = first.getBoundingClientRect();
+    return {
+      topInset: firstRect.top - cardRect.top,
+      pseudoDisplay: getComputedStyle(card, '::before').display,
+      paddingTop: parseFloat(getComputedStyle(card).paddingTop)
+    };
+  });
+  expect(result.topInset).toBeLessThanOrEqual(32);
+  expect(result.pseudoDisplay).toBe('none');
 });

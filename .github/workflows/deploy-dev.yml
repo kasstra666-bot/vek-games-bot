@@ -1,0 +1,126 @@
+name: Deploy VEK GAMES developer sandbox
+
+on:
+  push:
+    branches: [dev/sandbox]
+    paths:
+      - 'site/**'
+      - 'workers/api/**'
+      - 'migrations/**'
+      - 'tests/**'
+      - 'wrangler.dev.toml'
+      - '.github/workflows/deploy-dev.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'workers/api/**'
+      - 'migrations/**'
+      - 'tests/**'
+      - 'wrangler.dev.toml'
+      - '.github/workflows/deploy-dev.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vek-games-developer-sandbox
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify isolated developer build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install test dependencies
+        run: npm install --no-package-lock
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Check online API syntax
+        run: npm run check:online
+      - name: Check developer gameplay smoke test syntax
+        run: node --check tests/dev-sandbox-smoke.cjs
+      - name: Validate isolated API Worker configuration
+        run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/vek-dev-api --config wrangler.dev.toml
+      - name: Validate isolated site Worker configuration
+        run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/vek-dev-site --config site/wrangler.dev.jsonc
+      - name: Test online API authorization and expedition rules
+        run: npm run test:online
+      - name: Test authoritative server combat
+        run: npm run test:combat
+      - name: Test server-authoritative PvP duel turns
+        run: npm run test:pvp
+      - name: Run desktop and mobile browser tests
+        run: npm run test:e2e
+        env:
+          CI: true
+
+  deploy:
+    name: Publish isolated developer sandbox
+    needs: verify
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/dev/sandbox') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'dev/sandbox')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate Cloudflare credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+      - name: Configure PostHog token for isolated developer Workers
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${POSTHOG_PROJECT_TOKEN:-}" ]]; then
+            echo "::warning::POSTHOG_PROJECT_TOKEN is not configured; VEK GAMES analytics remains safely disabled."
+            exit 0
+          fi
+          printf '%s' "$POSTHOG_PROJECT_TOKEN" | npx --yes wrangler@latest secret put POSTHOG_PROJECT_TOKEN --config wrangler.dev.toml
+          printf '%s' "$POSTHOG_PROJECT_TOKEN" | npx --yes wrangler@latest secret put POSTHOG_PROJECT_TOKEN --config site/wrangler.dev.jsonc
+      - name: Apply schema migrations to preview database only
+        run: npx --yes wrangler@latest d1 migrations apply vek-games-online-preview --remote --config wrangler.dev.toml --force
+      - name: Deploy isolated API Worker
+        run: npx --yes wrangler@latest deploy --config wrangler.dev.toml
+      - name: Deploy isolated game site
+        run: npx --yes wrangler@latest deploy --config site/wrangler.dev.jsonc
+      - name: Verify developer API gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error https://vek-games-dev.kasstra666.workers.dev/api/health | grep -q '"service":"vek-games-online"'; then
+              echo "Developer sandbox health check passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Developer sandbox did not become healthy."
+          exit 1
+      - name: Install browser smoke-test dependencies
+        run: |
+          npm install --no-package-lock
+          npx playwright install --with-deps chromium
+      - name: Verify no-login developer browser session
+        run: node tests/dev-sandbox-smoke.cjs
